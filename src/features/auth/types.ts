@@ -1,0 +1,62 @@
+// Feature-level types for auth workflows and actions, plus the
+// authenticated business profile model. This file is the single source of
+// truth for the auth feature's public TypeScript types.
+//
+// Supabase Auth manages identity (auth.users) — who is signed in.
+// Profile represents the application's business profile (public.users) —
+// role, verification status, account status, etc. These are intentionally
+// separate concepts: a valid session does not imply a profile exists, and
+// a profile carries no information about session/credential state.
+
+export type AuthMode = 'sign-in' | 'sign-up'
+
+export interface SignInInput {
+  email: string
+  password: string
+}
+
+export interface SignUpInput {
+  email: string
+  password: string
+  role: UserRole
+}
+
+export type AuthResult =
+  | {
+      success: true
+      requiresEmailVerification: boolean
+    }
+  | {
+      success: false
+      error: string
+    }
+
+// Business profile types (public.users). Literal values mirror the
+// PostgreSQL enums/check constraints already defined in the project's
+// migrations — not redefined independently.
+
+// Matches public.users.role (raw_user_meta_data.role at signup).
+export type UserRole = 'Supplier' | 'Reseller' | 'Admin'
+
+// Matches the public.supplier_verification_status enum.
+export type SupplierVerificationStatus =
+  | 'NotApplied'
+  | 'Pending'
+  | 'Verified'
+  | 'Rejected'
+
+// Matches public.users.status check constraint.
+export type AccountStatus = 'active' | 'suspended' | 'deactivated'
+
+// Mirrors public.users. Identity (auth.users) is intentionally not part of
+// this shape — see note above.
+export interface Profile {
+  id: string
+  role: UserRole
+  display_name: string | null
+  avatar_url: string | null
+  status: AccountStatus
+  supplier_verification_status: SupplierVerificationStatus
+  created_at: string
+  updated_at: string
+}
