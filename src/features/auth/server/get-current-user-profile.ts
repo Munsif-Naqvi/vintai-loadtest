@@ -1,5 +1,5 @@
-import { createClient } from '@/src/lib/supabase/server'
-import type { Profile } from '@/src/features/auth/types'
+import { createClient } from '@/lib/supabase/server'
+import type { Profile } from '@/features/auth/types'
 // Canonical way to load the current authenticated user's business profile.
 // Identity (Supabase Auth) and profile (public.users) are fetched as two
 // distinct steps on purpose: a valid session does not imply a profile row

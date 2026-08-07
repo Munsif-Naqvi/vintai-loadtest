@@ -1,4 +1,4 @@
-import { SignUpForm } from '@/src/features/auth/components/sign-up-form'
+import { SignUpForm } from '@/features/auth/components/SignUpForm'
 
 export default function SignUpPage() {
   return (

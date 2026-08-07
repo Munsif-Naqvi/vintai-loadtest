@@ -36,7 +36,7 @@ export type AuthResult =
 // migrations — not redefined independently.
 
 // Matches public.users.role (raw_user_meta_data.role at signup).
-export type UserRole = 'Supplier' | 'Reseller' | 'Admin'
+export type UserRole = 'supplier' | 'reseller' | 'admin'
 
 // Matches the public.supplier_verification_status enum.
 export type SupplierVerificationStatus =
