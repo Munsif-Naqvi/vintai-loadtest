@@ -1,5 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
-import type { Profile } from '@/features/auth/types'
+import { getProfileById } from '../queries/get-profile-by-id'
+import type { Profile } from '../types'
+
 // Canonical way to load the current authenticated user's business profile.
 // Identity (Supabase Auth) and profile (public.users) are fetched as two
 // distinct steps on purpose: a valid session does not imply a profile row
@@ -15,17 +17,5 @@ export async function getCurrentUserProfile(): Promise<Profile | null> {
     return null
   }
 
-  const { data, error } = await supabase
-    .from('users')
-    .select(
-      'id, role, display_name, avatar_url, status, supplier_verification_status, created_at, updated_at'
-    )
-    .eq('id', user.id)
-    .single()
-
-  if (error) {
-    return null
-  }
-
-  return data as Profile
+  return getProfileById(supabase, user.id)
 }
