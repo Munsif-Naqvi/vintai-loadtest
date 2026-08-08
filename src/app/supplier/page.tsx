@@ -1,4 +1,4 @@
-import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
+import { getCurrentUserProfile } from '@/features/auth/queries/get-current-user-profile'
 import { LogoutButton } from '@/features/auth/components/logout-button'
 
 // Authentication and authorization for this route are already enforced by

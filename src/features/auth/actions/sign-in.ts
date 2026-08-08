@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
+import { getCurrentUserProfile } from '@/features/auth/queries/get-current-user-profile'
 import { signInSchema } from '../validation/sign-in'
 import { getPostAuthRoute } from '../routing/get-post-auth-route'
 import type { AuthResult } from '../types'
