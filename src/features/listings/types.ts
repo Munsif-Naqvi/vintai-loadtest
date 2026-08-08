@@ -34,3 +34,12 @@ export interface ListingDetail {
   declared_grade: 'A' | 'B'
   status: 'Draft' | 'Published' | 'OutOfStock' | 'Archived'
 }
+
+// Mirrors public.listing_media.
+export interface ListingMedia {
+  id: string
+  listing_id: string
+  storage_path: string
+  is_cover: boolean
+  created_at: string
+}

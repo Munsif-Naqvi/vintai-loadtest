@@ -77,6 +77,12 @@ export default async function SupplierListingsPage() {
                   >
                     Edit
                   </Link>
+                  <Link
+                    href={`/supplier/listings/${listing.id}/media`}
+                    className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                  >
+                    Media
+                  </Link>
                   {listing.status === 'Draft' && (
                     <PublishListingButton listingId={listing.id} />
                   )}
