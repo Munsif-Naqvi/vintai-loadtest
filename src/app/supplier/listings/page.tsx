@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
+import { PublishListingButton } from '@/features/listings/components/publish-listing-button'
 
 // Authentication and authorization for this route are already enforced by
 // the Proxy + authorizeRoute() before this page renders. This page only
@@ -67,12 +68,17 @@ export default async function SupplierListingsPage() {
                 <p className="text-xs text-muted-foreground">
                   Created {new Date(listing.created_at).toLocaleDateString()}
                 </p>
-                <Link
-                  href={`/supplier/listings/${listing.id}/edit`}
-                  className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-                >
-                  Edit
-                </Link>
+                <div className="flex items-center gap-3">
+                  <Link
+                    href={`/supplier/listings/${listing.id}/edit`}
+                    className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                  >
+                    Edit
+                  </Link>
+                  {listing.status === 'Draft' && (
+                    <PublishListingButton listingId={listing.id} />
+                  )}
+                </div>
               </div>
             </li>
           ))}
