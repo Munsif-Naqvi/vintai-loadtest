@@ -1,0 +1,108 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
+import { getListingMedia } from '@/features/listings/queries/get-listing-media'
+
+const STORAGE_BUCKET = 'listing-media'
+
+interface ListingDetailPageProps {
+  params: Promise<{ id: string }>
+}
+
+// Public route: not under /supplier/* or /reseller/*, so the Proxy's
+// authentication boundary does not apply here. No supabase.auth.getUser()
+// call, no profile lookup — this page renders identically regardless of
+// who's visiting.
+export default async function ListingDetailPage({ params }: ListingDetailPageProps) {
+  const { id } = await params
+
+  const supabase = await createClient()
+  const listing = await getPublishedListingById(supabase, id)
+
+  // A missing, Draft, Archived, or OutOfStock listing all resolve to the
+  // same null here and the same generic not-found page — nothing
+  // distinguishes "doesn't exist" from "exists but isn't public."
+  if (!listing) {
+    notFound()
+  }
+
+  // The listing is already confirmed public at this point, so fetching
+  // its media by listing_id (no ownership check) is appropriate here —
+  // reuses the same query the supplier media surface uses.
+  const media = await getListingMedia(supabase, id)
+
+  const mediaWithUrls = media.map((item) => ({
+    ...item,
+    publicUrl: supabase.storage.from(STORAGE_BUCKET).getPublicUrl(item.storage_path)
+      .data.publicUrl,
+  }))
+
+  const cover = mediaWithUrls.find((item) => item.is_cover) ?? mediaWithUrls[0] ?? null
+  const secondaryImages = mediaWithUrls.filter((item) => item.id !== cover?.id)
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-12">
+      <Link
+        href="/"
+        className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+      >
+        ← Back to marketplace
+      </Link>
+
+      <div className="flex flex-col gap-4">
+        <div className="aspect-video w-full overflow-hidden rounded-md bg-muted">
+          {cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={cover.publicUrl}
+              alt={listing.title}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
+              No image available
+            </div>
+          )}
+        </div>
+
+        {secondaryImages.length > 0 && (
+          <div className="flex gap-3">
+            {secondaryImages.map((item) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={item.id}
+                src={item.publicUrl}
+                alt={listing.title}
+                className="h-20 w-20 rounded-md object-cover"
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold">{listing.title}</h1>
+        <p className="text-sm text-muted-foreground">
+          {listing.brand} · {listing.category} · Grade {listing.declared_grade}
+        </p>
+        {listing.description && (
+          <p className="text-sm text-muted-foreground">{listing.description}</p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1 rounded-md border border-input p-4">
+        <p className="text-lg font-medium">
+          ${listing.price.toFixed(2)}{' '}
+          <span className="text-sm font-normal text-muted-foreground">per bale</span>
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {listing.pieces_per_bale} pieces per bale
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {listing.available_quantity} bales available
+        </p>
+      </div>
+    </main>
+  )
+}

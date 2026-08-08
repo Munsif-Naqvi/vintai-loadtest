@@ -43,3 +43,26 @@ export interface ListingMedia {
   is_cover: boolean
   created_at: string
 }
+
+// Public/marketplace-safe subset of public.listings. Deliberately
+// excludes supplier_id and anything supplier- or auth-related — this is
+// what anonymous discovery is allowed to see.
+export interface PublicListing {
+  id: string
+  title: string
+  description: string | null
+  brand: string
+  category: string
+  pieces_per_bale: number
+  price: number
+  available_quantity: number
+  declared_grade: 'A' | 'B'
+  created_at: string
+}
+
+// Cover image reference for a publicly discoverable listing. Only
+// listing_id + storage_path — no supplier or other listing data.
+export interface PublicListingCover {
+  listing_id: string
+  storage_path: string
+}
