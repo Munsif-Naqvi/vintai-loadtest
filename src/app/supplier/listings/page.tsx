@@ -3,6 +3,8 @@ import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-p
 import { createClient } from '@/lib/supabase/server'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { PublishListingButton } from '@/features/listings/components/publish-listing-button'
+import { ArchiveListingButton } from '@/features/listings/components/archive-listing-button'
+import { RestoreListingButton } from '@/features/listings/components/restore-listing-button'
 
 // Authentication and authorization for this route are already enforced by
 // the Proxy + authorizeRoute() before this page renders. This page only
@@ -77,6 +79,12 @@ export default async function SupplierListingsPage() {
                   </Link>
                   {listing.status === 'Draft' && (
                     <PublishListingButton listingId={listing.id} />
+                  )}
+                  {(listing.status === 'Draft' || listing.status === 'Published') && (
+                    <ArchiveListingButton listingId={listing.id} />
+                  )}
+                  {listing.status === 'Archived' && (
+                    <RestoreListingButton listingId={listing.id} />
                   )}
                 </div>
               </div>
