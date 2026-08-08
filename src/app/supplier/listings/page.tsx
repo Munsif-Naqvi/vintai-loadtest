@@ -63,9 +63,17 @@ export default async function SupplierListingsPage() {
                 bales available
               </p>
 
-              <p className="text-xs text-muted-foreground">
-                Created {new Date(listing.created_at).toLocaleDateString()}
-              </p>
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-xs text-muted-foreground">
+                  Created {new Date(listing.created_at).toLocaleDateString()}
+                </p>
+                <Link
+                  href={`/supplier/listings/${listing.id}/edit`}
+                  className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                >
+                  Edit
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

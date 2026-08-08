@@ -19,3 +19,18 @@ export interface Listing {
   status: 'Draft' | 'Published' | 'OutOfStock' | 'Archived'
   created_at: string
 }
+
+// Shape for the edit surface: the editable fields plus id/status for
+// context. status is included for display only — editing never changes it.
+export interface ListingDetail {
+  id: string
+  title: string
+  description: string | null
+  brand: string
+  category: string
+  pieces_per_bale: number
+  price: number
+  available_quantity: number
+  declared_grade: 'A' | 'B'
+  status: 'Draft' | 'Published' | 'OutOfStock' | 'Archived'
+}
