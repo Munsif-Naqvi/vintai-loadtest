@@ -45,24 +45,22 @@ export async function endLiveSession(
     }
   }
 
-  // Ownership and current status are enforced directly in this single
-  // mutation's WHERE conditions — not checked in a separate read
-  // beforehand, which would leave a race window between the check and
-  // the write. Scheduled -> Ended, Ended -> Ended, and Expired -> Ended
-  // are all excluded by the status = 'Live' condition alone.
-  const { data, error } = await supabase
-    .from('live_sessions')
-    .update({ status: 'Ended', ended_at: new Date().toISOString() })
-    .eq('id', sessionId)
-    .eq('supplier_id', user.id)
-    .eq('status', 'Live')
-    .select('id')
+  // Ownership, current status, AND closing any active Presentation are
+  // all handled atomically inside this one function call — see
+  // end_live_session() in the migrations. This replaces the previous
+  // plain .update(...) now that ending a session must also close its
+  // active Presentation in the same transaction.
+  const { data, error } = await supabase.rpc('end_live_session', {
+    p_live_session_id: sessionId,
+  })
 
   if (error) {
     return { success: false, error: 'This live session could not be ended.' }
   }
 
-  if (!data || data.length === 0) {
+  const ended = Array.isArray(data) ? data[0]?.ended : false
+
+  if (!ended) {
     // Covers: session doesn't exist, belongs to another supplier, or
     // isn't currently Live — all collapse to one message rather than
     // leaking which case it was.

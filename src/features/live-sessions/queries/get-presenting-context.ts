@@ -1,0 +1,62 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+// Both queries follow the same pattern as getListingForEdit()/
+// getMyLiveSessions(): accept an already-created client, express
+// ownership directly in the query (.eq('supplier_id', ...)), no Next.js
+// coupling.
+
+export interface OwnedLiveSession {
+  id: string
+  title: string
+  status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
+}
+
+// Ownership-checked lookup for the "present" page: confirms the session
+// belongs to this supplier before anything else is fetched or rendered.
+export async function getOwnedLiveSession(
+  supabase: SupabaseClient,
+  liveSessionId: string,
+  supplierId: string
+): Promise<OwnedLiveSession | null> {
+  const { data, error } = await supabase
+    .from('live_sessions')
+    .select('id, title, status')
+    .eq('id', liveSessionId)
+    .eq('supplier_id', supplierId)
+    .single()
+
+  if (error) {
+    return null
+  }
+
+  return data as OwnedLiveSession
+}
+
+export interface ActivePresentation {
+  id: string
+  listing_id: string
+}
+
+// The active Presentation for a session is derived from ended_at IS NULL
+// — there is no status column and no current_presentation_id anywhere.
+// Uses .limit(1) rather than .single() so zero rows (no active
+// presentation) resolves to null instead of a query error; the one-active-
+// per-session invariant (partial unique index) guarantees at most one row
+// could match anyway.
+export async function getActivePresentation(
+  supabase: SupabaseClient,
+  liveSessionId: string
+): Promise<ActivePresentation | null> {
+  const { data, error } = await supabase
+    .from('presentations')
+    .select('id, listing_id')
+    .eq('live_session_id', liveSessionId)
+    .is('ended_at', null)
+    .limit(1)
+
+  if (error || !data || data.length === 0) {
+    return null
+  }
+
+  return data[0] as ActivePresentation
+}

@@ -101,6 +101,14 @@ export default async function SupplierLiveSessionsPage() {
                 <p className="text-xs text-muted-foreground">
                   Created {new Date(session.created_at).toLocaleDateString()}
                 </p>
+                {session.status === 'Live' && (
+                  <Link
+                    href={`/supplier/live-sessions/${session.id}/present`}
+                    className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                  >
+                    Present
+                  </Link>
+                )}
                 {isEligibleToStart(session) && (
                   <StartLiveSessionButton sessionId={session.id} />
                 )}
