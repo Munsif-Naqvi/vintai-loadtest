@@ -2,6 +2,23 @@ import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getMyLiveSessions } from '@/features/live-sessions/queries/get-my-live-sessions'
+import { StartLiveSessionButton } from '@/features/live-sessions/components/start-live-session-button'
+
+const START_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
+
+// UI-only convenience check mirroring the Server Action's real rule —
+// this decides whether to render the Start button, it does not enforce
+// anything. startLiveSession() independently re-checks status, ownership,
+// and this same window in its own database mutation regardless of what
+// this function returns.
+function isEligibleToStart(session: { status: string; scheduled_start_at: string }) {
+  if (session.status !== 'Scheduled') {
+    return false
+  }
+  const graceWindowEnd =
+    new Date(session.scheduled_start_at).getTime() + START_GRACE_PERIOD_MS
+  return Date.now() <= graceWindowEnd
+}
 
 // Authentication and authorization for this route are already enforced by
 // the Proxy + authorizeRoute() before this page renders (role = supplier
@@ -73,9 +90,20 @@ export default async function SupplierLiveSessionsPage() {
                 Scheduled for {new Date(session.scheduled_start_at).toLocaleString()}
               </p>
 
-              <p className="text-xs text-muted-foreground">
-                Created {new Date(session.created_at).toLocaleDateString()}
-              </p>
+              {session.started_at && (
+                <p className="text-sm text-muted-foreground">
+                  Started {new Date(session.started_at).toLocaleString()}
+                </p>
+              )}
+
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-xs text-muted-foreground">
+                  Created {new Date(session.created_at).toLocaleDateString()}
+                </p>
+                {isEligibleToStart(session) && (
+                  <StartLiveSessionButton sessionId={session.id} />
+                )}
+              </div>
             </li>
           ))}
         </ul>

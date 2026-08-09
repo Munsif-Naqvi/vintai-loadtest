@@ -19,7 +19,7 @@ export async function getMyLiveSessions(
 ): Promise<LiveSession[]> {
   const { data, error } = await supabase
     .from('live_sessions')
-    .select('id, title, status, scheduled_start_at, created_at')
+    .select('id, title, status, scheduled_start_at, started_at, created_at')
     .eq('supplier_id', supplierId)
     .order('scheduled_start_at', { ascending: true })
 
