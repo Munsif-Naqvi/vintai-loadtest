@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getCurrentUserProfile } from '@/features/auth/queries/get-current-user-profile'
+import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getListingForEdit } from '@/features/listings/queries/get-listing-for-edit'
 import { getListingMedia } from '@/features/listings/queries/get-listing-media'
