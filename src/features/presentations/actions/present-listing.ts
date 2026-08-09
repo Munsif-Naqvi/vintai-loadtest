@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import type { CreateLiveSessionResult } from '../types'
+import type { CreateLiveSessionResult } from '@/features/live-sessions/types'
 
 // Bound with the target liveSessionId and listingId via
 // .bind(null, liveSessionId, listingId) at the call site.

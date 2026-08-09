@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { presentListing } from '../actions/present-listing'
-import type { CreateLiveSessionResult } from '../types'
+import type { CreateLiveSessionResult } from '@/features/live-sessions/types'
 
 interface PresentListingButtonProps {
   liveSessionId: string

@@ -4,9 +4,10 @@ import { createClient } from '@/lib/supabase/server'
 import {
   getOwnedLiveSession,
   getActivePresentation,
-} from '@/features/live-sessions/queries/get-presenting-context'
+} from '@/features/presentations/queries/get-presenting-context'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
-import { PresentListingButton } from '@/features/live-sessions/components/present-listing-button'
+import { PresentListingButton } from '@/features/presentations/components/present-listing-button'
+import { RunGradingButton } from '@/features/grading-jobs/components/run-grading-button'
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
@@ -37,7 +38,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
+          This live session does not exist, or you do not have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -87,9 +88,11 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
         </p>
       </div>
 
+      {activePresentation && <RunGradingButton liveSessionId={sessionId} />}
+
       {listings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          You don&apos;t have any listings yet.
+          You don't have any listings yet.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
