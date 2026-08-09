@@ -3,6 +3,7 @@ import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-p
 import { createClient } from '@/lib/supabase/server'
 import { getMyLiveSessions } from '@/features/live-sessions/queries/get-my-live-sessions'
 import { StartLiveSessionButton } from '@/features/live-sessions/components/start-live-session-button'
+import { EndLiveSessionButton } from '@/features/live-sessions/components/end-live-session-button'
 
 const START_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
 
@@ -102,6 +103,9 @@ export default async function SupplierLiveSessionsPage() {
                 </p>
                 {isEligibleToStart(session) && (
                   <StartLiveSessionButton sessionId={session.id} />
+                )}
+                {session.status === 'Live' && (
+                  <EndLiveSessionButton sessionId={session.id} />
                 )}
               </div>
             </li>
