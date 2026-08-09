@@ -5,6 +5,8 @@ export type CreateLiveSessionResult =
   | { success: true }
   | { success: false; error: string }
 
+
+
 // Minimal shape for "My Live Sessions" — only the fields this slice
 // displays. Deliberately excludes cloudflare_stream_id, ended_at,
 // updated_at, and supplier_id (not needed for display; the query itself

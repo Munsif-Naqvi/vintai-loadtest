@@ -3,22 +3,21 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { createGradingJob } from '../actions/create-grading-job'
-import type { CreateLiveSessionResult } from '@/features/live-sessions/types'
+import type { CreateGradingJobResult } from '@/features/grading-jobs/types'
 
 interface RunGradingButtonProps {
   liveSessionId: string
 }
 
 // The server resolves which Presentation is active; this component never
-// collects or sends a presentation_id. UI visibility (only rendered when
-// the page has an active presentation) is a convenience — the Server
-// Action / create_grading_job() function independently re-verifies an
-// active Presentation exists regardless.
+// collects or sends a presentation_id. On success, createGradingJob()
+// redirects straight into the capture page itself (see the action) —
+// there is no client-side success state to render here, only errors.
 export function RunGradingButton({ liveSessionId }: RunGradingButtonProps) {
   const runGradingForThisSession = createGradingJob.bind(null, liveSessionId)
 
   const [state, formAction, isPending] = useActionState<
-    CreateLiveSessionResult | null,
+    CreateGradingJobResult | null,
     FormData
   >(runGradingForThisSession, null)
 
@@ -33,12 +32,6 @@ export function RunGradingButton({ liveSessionId }: RunGradingButtonProps) {
       {state?.success === false && (
         <p role="alert" className="text-xs text-destructive">
           {state.error}
-        </p>
-      )}
-
-      {state?.success === true && (
-        <p role="status" className="text-xs text-emerald-600">
-          Grading job started.
         </p>
       )}
     </div>

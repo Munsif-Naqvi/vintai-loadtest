@@ -1,9 +1,10 @@
 'use server'
 
+import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import type { CreateLiveSessionResult } from '@/features/live-sessions/types'
+import type { CreateGradingJobResult } from '../types'
 
 // Bound with the target liveSessionId via .bind(null, liveSessionId) at
 // the call site. Deliberately takes a liveSessionId, not a
@@ -20,9 +21,9 @@ import type { CreateLiveSessionResult } from '@/features/live-sessions/types'
 // RLS, since grading_jobs intentionally has no client INSERT policy.
 export async function createGradingJob(
   liveSessionId: string,
-  _previousState: CreateLiveSessionResult | null,
+  _previousState: CreateGradingJobResult | null,
   _formData: FormData
-): Promise<CreateLiveSessionResult> {
+): Promise<CreateGradingJobResult> {
   const supabase = await createClient()
 
   const {
@@ -50,7 +51,7 @@ export async function createGradingJob(
     }
   }
 
-  const { error } = await supabase.rpc('create_grading_job', {
+  const { data, error } = await supabase.rpc('create_grading_job', {
     p_live_session_id: liveSessionId,
   })
 
@@ -65,7 +66,13 @@ export async function createGradingJob(
     }
   }
 
+  const gradingJobId = Array.isArray(data) ? data[0]?.grading_job_id : undefined
+
+  if (!gradingJobId) {
+    return { success: false, error: 'Grading could not be started.' }
+  }
+
   revalidatePath(`/supplier/live-sessions/${liveSessionId}/present`)
 
-  return { success: true }
+  redirect(`/supplier/grading/${gradingJobId}`)
 }
