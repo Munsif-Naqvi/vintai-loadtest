@@ -1,3 +1,9 @@
+import type {
+  ObservedGrade,
+  AssessmentStatus,
+  DefectObservation,
+} from './validation/grading-response'
+
 // Unlike the plain success/error shapes reused elsewhere (AuthResult,
 // CreateListingResult, CreateLiveSessionResult), this genuinely needs to
 // return progress data — the client-side camera component tracks capture
@@ -17,42 +23,33 @@ export type CreateGradingJobResult =
   | { success: false; error: string }
 
 // Domain type for public.grading_jobs, reflecting the finalized AI
-// observation contract (Milestone 4.9.1). Every AI-produced/explanatory
-// field is nullable: a freshly created job (status = 'Pending') has none
-// of them populated yet, matching create_grading_job()'s actual insert
-// (only presentation_id + status are set). No AI processing logic is
+// observation contract (Milestone 4.9.1) and the finalized AI response
+// contract (Milestone 5.2). observed_grade/assessment_status/
+// defects_found are imported from validation/grading-response.ts (the
+// contract's single source of truth) rather than redeclared here, so the
+// persisted-row shape can't silently drift from what the AI is actually
+// contracted to return. Every AI-produced/explanatory field is nullable:
+// a freshly created job (status = 'Pending') has none of them populated
+// yet, matching create_grading_job()'s actual insert (only
+// presentation_id + status are set). No AI processing logic is
 // implemented against this type in this slice — it is representation
 // only.
 
-// Matches public.listing_grade — the AI's observed grade is drawn from
-// the same value space as a declared grade.
-export type ObservedGrade = 'A' | 'B'
-
-// Matches the new public.grading_assessment_status enum.
-export type AssessmentStatus = 'assessable' | 'uncertain'
-
-// Matches the existing public.verification_result enum.
+// Matches the existing public.verification_result enum. Application-
+// derived, not part of the AI response contract.
 export type VerificationResult = 'Match' | 'Mismatch' | 'Uncertain'
 
 // Matches the existing public.grading_job_status enum. Unchanged by this
 // milestone.
 export type GradingJobStatus = 'Pending' | 'Processing' | 'Completed' | 'Failed'
 
-// One structured defect observation within defects_found. Shape follows
-// the finalized AI contract's example; kept as a plain object (no nested
-// entity/table) per "do not introduce unnecessary normalization."
-export interface DefectObservation {
-  type: string
-  location: string
-  description: string
-}
-
 export interface GradingJob {
   id: string
   presentation_id: string
   status: GradingJobStatus
 
-  // AI-produced fields
+  // AI-produced fields (see validation/grading-response.ts for the exact
+  // contract and its cross-field invariants)
   observed_grade: ObservedGrade | null
   assessment_status: AssessmentStatus | null
   confidence: number | null
