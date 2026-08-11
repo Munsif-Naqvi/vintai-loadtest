@@ -34,7 +34,7 @@ export default async function GradingCapturePage({ params }: GradingCapturePageP
     return (
       <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This grading job doesn't exist, or you don't have permission to use it.
+          This grading job doesn&apos;t exist, or you don&apos;t have permission to use it.
         </p>
         <Link
           href="/supplier/live-sessions"

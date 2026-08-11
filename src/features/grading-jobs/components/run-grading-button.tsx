@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { createGradingJob } from '../actions/create-grading-job'
-import type { CreateGradingJobResult } from '@/features/grading-jobs/types'
+import type { CreateGradingJobResult } from '../types'
 
 interface RunGradingButtonProps {
   liveSessionId: string

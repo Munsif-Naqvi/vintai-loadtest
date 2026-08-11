@@ -5,6 +5,8 @@ import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { getOwnedGradingJob } from '../queries/get-owned-grading-job'
 import { getGradingJobMediaCount } from '../queries/get-grading-job-media-count'
+import { getGradingJobResult } from '../queries/get-grading-job-result'
+import { processGradingJob } from '../ai/process-grading-job'
 import { captureGradingMediaSchema, MIME_TYPE_EXTENSIONS } from '../validation/capture-media'
 import type { CaptureGradingMediaResult } from '../types'
 
@@ -125,9 +127,44 @@ export async function captureGradingJobMedia(
     return { success: false, error: 'The image could not be saved.' }
   }
 
+  const complete = imageNumber >= MAX_IMAGES
+
+  if (!complete) {
+    return { success: true, imageNumber, complete: false }
+  }
+
+  // Exactly 3 valid images now exist — invoke the existing grading
+  // processor (Milestone 5.3). This action is a Server Action: it
+  // already runs exclusively server-side, so calling processGradingJob()
+  // here never exposes it, OPENAI_API_KEY, or the service-role client to
+  // the browser, and does not duplicate the OpenAI request — it's the
+  // single existing processing entry point, invoked, not reimplemented.
+  //
+  // Called synchronously (awaited) rather than fired off in the
+  // background: this milestone deliberately avoids introducing queue/
+  // worker infrastructure, and processGradingJob() is contracted (and
+  // tested, 5.3) to always resolve to a result rather than throw. The
+  // try/catch below is a last-resort guard only — the 3rd image is
+  // already safely persisted regardless of how processing goes, so an
+  // unexpected throw here must not break this action's own success
+  // response.
+  try {
+    await processGradingJob(gradingJobId)
+  } catch {
+    // Deliberately swallowed — see comment above. The job's own
+    // persisted status/failure_reason (read below) is the source of
+    // truth for what happened, not this action's control flow.
+  }
+
+  // The UI reads the persisted result — verification_result and every
+  // AI field are read back exactly as processGradingJob() wrote them,
+  // never recomputed here.
+  const grading = await getGradingJobResult(supabase, gradingJobId)
+
   return {
     success: true,
     imageNumber,
-    complete: imageNumber >= MAX_IMAGES,
+    complete: true,
+    grading: grading ?? undefined,
   }
 }

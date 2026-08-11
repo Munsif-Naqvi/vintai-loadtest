@@ -8,9 +8,12 @@ import type {
 // CreateListingResult, CreateLiveSessionResult), this genuinely needs to
 // return progress data — the client-side camera component tracks capture
 // count across submissions and has no other way to learn the
-// server-confirmed image_number.
+// server-confirmed image_number. `grading` is only present once the 3rd
+// image triggers processGradingJob() and it has finished (Milestone
+// 5.4) — it's the persisted result read back from grading_jobs, not a
+// value computed here. Absent for captures 1 and 2.
 export type CaptureGradingMediaResult =
-  | { success: true; imageNumber: number; complete: boolean }
+  | { success: true; imageNumber: number; complete: boolean; grading?: GradingJobResult }
   | { success: false; error: string }
 
 // createGradingJob() needs to hand the new job's id back to the UI so it
@@ -69,4 +72,22 @@ export interface GradingJob {
   created_at: string
   started_at: string | null
   completed_at: string | null
+}
+
+// Minimal read-only view of a grading job's outcome, for display after
+// processGradingJob() has run (Milestone 5.4). Deliberately excludes
+// raw_ai_response, model, and prompt_version — audit fields, not
+// end-user-facing result data. This is read back from the persisted row;
+// nothing in the application re-derives these values.
+export interface GradingJobResult {
+  status: GradingJobStatus
+  observed_grade: ObservedGrade | null
+  assessment_status: AssessmentStatus | null
+  confidence: number | null
+  assessment: string | null
+  defects_found: DefectObservation[] | null
+  uncertainty_reason: string | null
+  verification_result: VerificationResult | null
+  verification_reason: string | null
+  failure_reason: string | null
 }

@@ -13,7 +13,7 @@ All three images show the same physical item:
 2. Shot 2 — Front close-up (surface condition and visible defects)
 3. Shot 3 — Back (remaining major visible surface)
 
-Your assessment must be based only on what is visible in these three images, and must be independent of any external claim about the item's condition.
+Your assessment must be based only on what is visible in these three images.
 
 ## Grading contract
 
@@ -31,32 +31,33 @@ Qualifying Grade A requires the absence of all of the following:
 
 Do NOT treat the following as defects: 
 
-normal wrinkles, light storage creasing, normal fabric texture, minor texture variation from fabric type or age, or ordinary minor wear that does not rise to a qualifying defect.
+normal wrinkles, light storage creasing, normal fabric texture, minor texture variation from fabric type, or ordinary minor wear that does not rise to a qualifying defect.
 
 **Grade B** — assign when at least one qualifying defect is clearly visible:
 - Staining of any kind
-- Colour fading or discolouration that creates visible contrast patches, or affects more than approximately 15% of the visible garment surface
+- Colour fading or discolouration that creates visible contrast patches
 - Holes or tears of any size
 - Significant fraying
 - Structural damage
 - Scratches, scuffs, or marks that visibly damage the material
 
-Do not assign Grade B based on a suspected or ambiguous defect — only a clearly visible one.
-
 ## Uncertainty contract
 
-You must distinguish insufficient evidence from evidence of a defect. Return an uncertain result — assessment_status = "uncertain", observed_grade = null — when the available images do not provide enough reliable evidence to determine A or B. This includes cases where:
+You must distinguish insufficient evidence from evidence of a defect. 
+
+Return an uncertain result — assessment_status = "uncertain", observed_grade = null — when the available images do not provide enough reliable evidence to determine A or B. This includes cases where:
 - An important area is obscured
 - A relevant area is too dark to inspect
 - The images are substantially blurred
 - A potentially important area is outside the frame
 - The available views genuinely cannot establish whether a qualifying defect exists
 
-Do not return uncertain merely because of minor ambiguity — if the available evidence is sufficient to determine the grade, determine it.
 
-Critical rule: never convert insufficient visual evidence into a defect. A shadow that might be a stain is not a stain. Blur that might hide a tear is not a tear. A lighting artifact that resembles fading is not fading. If an unresolved area could materially change the grade and cannot be reliably assessed, the correct result is uncertain — not a defect, and not a guess at A or B.
+Critical rule: Do not return uncertain merely because of minor ambiguity — if the available evidence is sufficient to determine the grade, determine it.
 
-Your goal is to avoid both: (1) falsely grading an A item as B because of unclear imagery, and (2) returning uncertain excessively when the available evidence is actually sufficient.
+Your goal is to avoid both: 
+(1) falsely grading an A item as B because of unclear imagery, and 
+(2) returning uncertain excessively when the available evidence is actually sufficient.
 
 ## Assessment
 
