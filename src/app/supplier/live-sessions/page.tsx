@@ -5,6 +5,7 @@ import { getMyLiveSessions } from '@/features/live-sessions/queries/get-my-live-
 import { StartLiveSessionButton } from '@/features/live-sessions/components/start-live-session-button'
 import { EndLiveSessionButton } from '@/features/live-sessions/components/end-live-session-button'
 import { GoLiveNowForm } from '@/features/live-sessions/components/go-live-now-form'
+import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
 
 const START_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
 
@@ -117,6 +118,9 @@ export default async function SupplierLiveSessionsPage() {
                 )}
                 {session.status === 'Live' && (
                   <EndLiveSessionButton sessionId={session.id} />
+                )}
+                {session.status === 'Live' && (
+                  <ViewBroadcastDetailsButton sessionId={session.id} />
                 )}
               </div>
             </li>

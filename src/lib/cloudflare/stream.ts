@@ -76,6 +76,42 @@ export async function createLiveInput(name?: string): Promise<CloudflareLiveInpu
   }
 }
 
+// Fetches an existing Cloudflare Stream Live Input's connection details.
+// Cloudflare returns the same rtmps/rtmp object (including the stream
+// key) on every GET, not just at creation time — this is what lets a
+// supplier retrieve their broadcast credentials again later, e.g. after
+// navigating away from the page that first showed them.
+export async function getLiveInput(uid: string): Promise<CloudflareLiveInput> {
+  const { apiToken, accountId } = getCloudflareCredentials()
+
+  const response = await fetch(
+    `${CLOUDFLARE_API_BASE}/accounts/${accountId}/stream/live_inputs/${uid}`,
+    {
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+      },
+    }
+  )
+
+  const body = await response.json()
+
+  if (!response.ok || !body?.success || !body?.result?.uid) {
+    throw new Error('Cloudflare live input lookup failed.')
+  }
+
+  const result = body.result
+
+  return {
+    uid: result.uid as string,
+    ingest: {
+      rtmpsUrl: result.rtmps?.url ?? '',
+      rtmpsStreamKey: result.rtmps?.streamKey ?? '',
+      rtmpUrl: result.rtmp?.url ?? '',
+      rtmpStreamKey: result.rtmp?.streamKey ?? '',
+    },
+  }
+}
+
 // Deletes (stops) a Cloudflare Stream Live Input. Used both for
 // deliberate end-of-session cleanup and for best-effort rollback when a
 // live input was created but could not be persisted to the database.

@@ -8,6 +8,7 @@ import {
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { PresentListingButton } from '@/features/presentations/components/present-listing-button'
 import { RunGradingButton } from '@/features/grading-jobs/components/run-grading-button'
+import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
@@ -18,9 +19,9 @@ interface PresentPageProps {
 // feature as-is rather than duplicating a listing query here.
 export default async function PresentListingPage({ params }: PresentPageProps) {
   const { sessionId } = await params
-
+ 
   const profile = await getCurrentUserProfile()
-
+ 
   if (!profile) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
@@ -30,15 +31,15 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
-
+ 
   const supabase = await createClient()
   const session = await getOwnedLiveSession(supabase, sessionId, profile.id)
-
+ 
   if (!session) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session does not exist, or you do not have permission to manage it.
+          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -49,7 +50,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
-
+ 
   if (session.status !== 'Live') {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
@@ -66,12 +67,12 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
-
+ 
   const [listings, activePresentation] = await Promise.all([
     getMyListings(supabase, profile.id),
     getActivePresentation(supabase, sessionId),
   ])
-
+ 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
       <div className="flex flex-col gap-2">
@@ -86,13 +87,14 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           Select a listing to present. Selecting a new listing ends the currently
           presented one.
         </p>
+        <ViewBroadcastDetailsButton sessionId={sessionId} />
       </div>
-
+ 
       {activePresentation && <RunGradingButton liveSessionId={sessionId} />}
-
+ 
       {listings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          You don't have any listings yet.
+          You don&apos;t have any listings yet.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -107,7 +109,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
                   {listing.brand} · {listing.category}
                 </span>
               </div>
-
+ 
               <PresentListingButton
                 liveSessionId={sessionId}
                 listingId={listing.id}
@@ -120,3 +122,4 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     </main>
   )
 }
+ 
