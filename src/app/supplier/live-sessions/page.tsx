@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getMyLiveSessions } from '@/features/live-sessions/queries/get-my-live-sessions'
 import { StartLiveSessionButton } from '@/features/live-sessions/components/start-live-session-button'
 import { EndLiveSessionButton } from '@/features/live-sessions/components/end-live-session-button'
+import { GoLiveNowForm } from '@/features/live-sessions/components/go-live-now-form'
 
 const START_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
 
@@ -60,6 +61,8 @@ export default async function SupplierLiveSessionsPage() {
           Create Live Session
         </Link>
       </div>
+
+      <GoLiveNowForm />
 
       {sessions.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-md border border-input p-6">

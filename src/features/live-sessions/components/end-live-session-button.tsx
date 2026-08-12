@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { endLiveSession } from '../actions/end-live-session'
-import type { CreateLiveSessionResult } from '../types'
+import type { EndLiveSessionResult } from '../types'
 
 interface EndLiveSessionButtonProps {
   sessionId: string
@@ -17,7 +17,7 @@ export function EndLiveSessionButton({ sessionId }: EndLiveSessionButtonProps) {
   const endThisSession = endLiveSession.bind(null, sessionId)
 
   const [state, formAction, isPending] = useActionState<
-    CreateLiveSessionResult | null,
+    EndLiveSessionResult | null,
     FormData
   >(endThisSession, null)
 
@@ -32,6 +32,15 @@ export function EndLiveSessionButton({ sessionId }: EndLiveSessionButtonProps) {
       {state?.success === false && (
         <p role="alert" className="text-xs text-destructive">
           {state.error}
+        </p>
+      )}
+
+      {/* The session IS Ended at this point regardless — this is a
+          non-blocking warning about Cloudflare-side cleanup, not an
+          error about the ending itself. */}
+      {state?.success === true && state.cloudflareCleanupWarning && (
+        <p role="status" className="text-xs text-amber-600">
+          {state.cloudflareCleanupWarning}
         </p>
       )}
     </div>

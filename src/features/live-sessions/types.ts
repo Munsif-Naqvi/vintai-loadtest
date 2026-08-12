@@ -5,7 +5,40 @@ export type CreateLiveSessionResult =
   | { success: true }
   | { success: false; error: string }
 
+// createGradingJob() needs to hand the new job's id back to the UI so it
+// can link into the grading capture page — the plain
+// CreateLiveSessionResult shape has no room for that, so this is a
+// separate, deliberately small extension rather than reshaping the
+// shared type for every other action.
+export type CreateGradingJobResult =
+  | { success: true; gradingJobId: string }
+  | { success: false; error: string }
 
+// Shared by startLiveSession() and goLiveNow() — both produce identical
+// success/failure shapes (going Live either way, via the same
+// Cloudflare-backed transition), so this is intentionally one type, not
+// two near-duplicates. Ingest credentials are returned exactly once,
+// here, on the response that actually created them — they are never
+// persisted or retrievable again afterward.
+export type LiveIngestResult =
+  | {
+      success: true
+      ingest: {
+        rtmpsUrl: string
+        rtmpsStreamKey: string
+        rtmpUrl: string
+        rtmpStreamKey: string
+      }
+    }
+  | { success: false; error: string }
+
+// Ending a session is DB-authoritative (the session IS Ended once this
+// returns success = true) even if Cloudflare-side cleanup didn't fully
+// succeed — cloudflareCleanupWarning surfaces that without blocking or
+// misrepresenting the outcome of the thing that actually matters most.
+export type EndLiveSessionResult =
+  | { success: true; cloudflareCleanupWarning?: string }
+  | { success: false; error: string }
 
 // Minimal shape for "My Live Sessions" — only the fields this slice
 // displays. Deliberately excludes cloudflare_stream_id, ended_at,
