@@ -9,11 +9,13 @@ import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { PresentListingButton } from '@/features/presentations/components/present-listing-button'
 import { RunGradingButton } from '@/features/grading-jobs/components/run-grading-button'
 import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
+import { getLivePlaybackInfo } from '@/features/live-sessions/queries/get-live-playback-info'
+import { CloudflareStreamPlayer } from '@/features/live-sessions/components/cloudflare-stream-player'
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
 }
-
+ 
 // Minimal UI to exercise the domain operation, per the milestone's scope
 // — not final visual design. Reuses getMyListings() from the listings
 // feature as-is rather than duplicating a listing query here.
@@ -39,7 +41,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
+          This live session doesn't exist, or you don't have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -68,9 +70,10 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     )
   }
  
-  const [listings, activePresentation] = await Promise.all([
+  const [listings, activePresentation, playbackInfo] = await Promise.all([
     getMyListings(supabase, profile.id),
     getActivePresentation(supabase, sessionId),
+    getLivePlaybackInfo(supabase, sessionId, profile.id),
   ])
  
   return (
@@ -90,11 +93,27 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
         <ViewBroadcastDetailsButton sessionId={sessionId} />
       </div>
  
+      {playbackInfo.status === 'ready' && (
+        <CloudflareStreamPlayer videoUid={playbackInfo.videoUid} />
+      )}
+ 
+      {playbackInfo.status === 'no_stream_id' && (
+        <p className="text-sm text-muted-foreground">
+          Playback is not currently available for this session.
+        </p>
+      )}
+ 
+      {playbackInfo.status === 'cloudflare_error' && (
+        <p className="text-sm text-muted-foreground">
+          Playback could not be resolved right now. Please try again shortly.
+        </p>
+      )}
+ 
       {activePresentation && <RunGradingButton liveSessionId={sessionId} />}
  
       {listings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          You don&apos;t have any listings yet.
+          You don't have any listings yet.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
