@@ -11,19 +11,20 @@ import { RunGradingButton } from '@/features/grading-jobs/components/run-grading
 import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
 import { getLivePlaybackInfo } from '@/features/live-sessions/queries/get-live-playback-info'
 import { CloudflareStreamPlayer } from '@/features/live-sessions/components/cloudflare-stream-player'
+import { BrowserBroadcaster } from '@/features/live-sessions/components/browser-broadcaster'
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
 }
- 
+
 // Minimal UI to exercise the domain operation, per the milestone's scope
 // — not final visual design. Reuses getMyListings() from the listings
 // feature as-is rather than duplicating a listing query here.
 export default async function PresentListingPage({ params }: PresentPageProps) {
   const { sessionId } = await params
- 
+
   const profile = await getCurrentUserProfile()
- 
+
   if (!profile) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
@@ -33,15 +34,15 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
- 
+
   const supabase = await createClient()
   const session = await getOwnedLiveSession(supabase, sessionId, profile.id)
- 
+
   if (!session) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session doesn't exist, or you don't have permission to manage it.
+          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -52,7 +53,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
- 
+
   if (session.status !== 'Live') {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
@@ -69,13 +70,13 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
- 
+
   const [listings, activePresentation, playbackInfo] = await Promise.all([
     getMyListings(supabase, profile.id),
     getActivePresentation(supabase, sessionId),
     getLivePlaybackInfo(supabase, sessionId, profile.id),
   ])
- 
+
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
       <div className="flex flex-col gap-2">
@@ -92,28 +93,34 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
         </p>
         <ViewBroadcastDetailsButton sessionId={sessionId} />
       </div>
- 
+
+      {/* Primary supplier broadcast path (Milestone C) — browser
+          camera/mic direct to Cloudflare. The RTMPS/OBS credentials
+          above remain available as a fallback for suppliers who prefer
+          a dedicated broadcaster app; neither replaces the other. */}
+      <BrowserBroadcaster sessionId={sessionId} />
+
       {playbackInfo.status === 'ready' && (
         <CloudflareStreamPlayer videoUid={playbackInfo.videoUid} />
       )}
- 
+
       {playbackInfo.status === 'no_stream_id' && (
         <p className="text-sm text-muted-foreground">
           Playback is not currently available for this session.
         </p>
       )}
- 
+
       {playbackInfo.status === 'cloudflare_error' && (
         <p className="text-sm text-muted-foreground">
           Playback could not be resolved right now. Please try again shortly.
         </p>
       )}
- 
+
       {activePresentation && <RunGradingButton liveSessionId={sessionId} />}
- 
+
       {listings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          You don't have any listings yet.
+          You don&apos;t have any listings yet.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -128,7 +135,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
                   {listing.brand} · {listing.category}
                 </span>
               </div>
- 
+
               <PresentListingButton
                 liveSessionId={sessionId}
                 listingId={listing.id}
@@ -141,4 +148,3 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     </main>
   )
 }
- 

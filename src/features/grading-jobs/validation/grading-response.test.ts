@@ -450,8 +450,7 @@ describe('processGradingJob — successful persistence', () => {
     const result = await processGradingJob('job-1')
     expect(result.success).toBe(true)
 
-    const gradingJobsCallCount = fromSpy.mock.calls.filter((call) => call[0] === 'grading_jobs')
-      .length
+    const gradingJobsCallCount = fromSpy.mock.calls.filter((call: [string, ...unknown[]]) => call[0] === 'grading_jobs').length
     expect(gradingJobsCallCount).toBeGreaterThanOrEqual(3)
   })
 })

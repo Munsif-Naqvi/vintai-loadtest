@@ -23,6 +23,7 @@ describe('createLiveInput', () => {
           uid: 'cf-uid-1',
           rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
           rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
+          webRTC: { url: 'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/publish' },
         },
       }),
     } as any)
@@ -32,9 +33,30 @@ describe('createLiveInput', () => {
     expect(result.uid).toBe('cf-uid-1')
     expect(result.ingest.rtmpsUrl).toBe('rtmps://example/live')
     expect(result.ingest.rtmpsStreamKey).toBe('key-rtmps')
+    expect(result.ingest.webRtcPublishUrl).toBe(
+      'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/publish'
+    )
   })
 
-  it('always sends a follow-up PUT (not PATCH) to guarantee recording.mode=automatic and preferLowLatency=true — confirmed required via live testing (2026-08-13): POST alone does not reliably persist preferLowLatency, and PATCH against this endpoint returns error 10405', async () => {
+  it('falls back to an empty string when webRTC is absent from the response, rather than throwing', async () => {
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        result: {
+          uid: 'cf-uid-1',
+          rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
+          rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
+        },
+      }),
+    } as any)
+
+    const result = await createLiveInput('test session')
+
+    expect(result.ingest.webRtcPublishUrl).toBe('')
+  })
+
+  it('always sends a follow-up PUT (not PATCH) to guarantee recording.mode=automatic, and does NOT force preferLowLatency — confirmed via live testing (2026-08-13): PATCH against this endpoint returns error 10405, and enabling preferLowLatency separately caused Cloudflare\'s own player SDK LL-HLS-beta negotiation to fail with a 405, breaking playback entirely', async () => {
     vi.mocked(global.fetch).mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -53,6 +75,8 @@ describe('createLiveInput', () => {
 
     const [, postInit] = vi.mocked(global.fetch).mock.calls[0]
     expect((postInit as RequestInit).method).toBe('POST')
+    const postBody = JSON.parse((postInit as RequestInit).body as string)
+    expect(postBody.preferLowLatency).toBeUndefined()
 
     const [putUrl, putInit] = vi.mocked(global.fetch).mock.calls[1]
     expect((putInit as RequestInit).method).toBe('PUT')
@@ -60,7 +84,7 @@ describe('createLiveInput', () => {
 
     const putBody = JSON.parse((putInit as RequestInit).body as string)
     expect(putBody.recording).toEqual({ mode: 'automatic' })
-    expect(putBody.preferLowLatency).toBe(true)
+    expect(putBody.preferLowLatency).toBeUndefined()
   })
 
   it('still returns the live input even if the follow-up PUT fails — non-fatal by design, since the input is still usable for ingest', async () => {

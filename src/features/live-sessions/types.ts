@@ -32,6 +32,15 @@ export type LiveIngestResult =
     }
   | { success: false; error: string }
 
+// Deliberately narrower than LiveIngestResult: the browser broadcaster
+// (Milestone C) needs only the WHIP publish URL to establish a WebRTC
+// connection — it has no use for RTMPS/RTMP credentials, so those are
+// not included here. "Provide only the minimum browser-safe information
+// required" is enforced by this type's shape, not just by convention.
+export type BroadcastConnectionInfo =
+  | { success: true; webRtcPublishUrl: string }
+  | { success: false; error: string }
+
 // Ending a session is DB-authoritative (the session IS Ended once this
 // returns success = true) even if Cloudflare-side cleanup didn't fully
 // succeed — cloudflareCleanupWarning surfaces that without blocking or

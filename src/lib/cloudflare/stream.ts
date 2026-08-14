@@ -29,6 +29,12 @@ export interface CloudflareIngest {
   rtmpsStreamKey: string
   rtmpUrl: string
   rtmpStreamKey: string
+  // WHIP (WebRTC-HTTP Ingestion Protocol) publish endpoint — confirmed
+  // present on every live input's create/get response throughout
+  // Milestones A and B (result.webRTC.url). This is the browser-native
+  // ingest mechanism: unlike rtmps/rtmp, browsers can establish this
+  // connection directly via RTCPeerConnection, with no server relay.
+  webRtcPublishUrl: string
 }
 
 export interface CloudflareLiveInput {
@@ -43,14 +49,13 @@ export interface CloudflareLiveInput {
 // goLiveNow.ts), matching the same throw-and-catch convention already
 // used for the OpenAI SDK call in process-grading-job.ts.
 //
-// The creation POST includes recording/preferLowLatency in its body, but
-// this was confirmed via live testing (2026-08-13) to NOT reliably
-// persist preferLowLatency — a live input could come back from creation
-// with preferLowLatency still false despite being included in the POST.
-// A follow-up PUT (not PATCH — PATCH was confirmed to fail with a
-// "Method not allowed for this authentication scheme" error against
-// this endpoint) reliably applies it. Rather than trust POST's
-// inconsistent handling, this always makes that follow-up call.
+// The creation POST includes recording.mode in its body. preferLowLatency
+// is deliberately NOT forced true (see setLiveInputPlaybackSettings below
+// for the full explanation) — confirmed via live testing (2026-08-13)
+// that Cloudflare's own player SDK's LL-HLS-beta negotiation request
+// fails with a 405, leaving playback stuck loading indefinitely. Standard
+// HLS (preferLowLatency left at Cloudflare's default, false) is what was
+// actually verified working end-to-end throughout this project.
 export async function createLiveInput(name?: string): Promise<CloudflareLiveInput> {
   const { apiToken, accountId } = getCloudflareCredentials()
 
@@ -65,7 +70,6 @@ export async function createLiveInput(name?: string): Promise<CloudflareLiveInpu
       body: JSON.stringify({
         ...(name ? { meta: { name } } : {}),
         recording: { mode: 'automatic' },
-        preferLowLatency: true,
       }),
     }
   )
@@ -80,13 +84,13 @@ export async function createLiveInput(name?: string): Promise<CloudflareLiveInpu
 
   // Guaranteed follow-up, not trusting the POST above to have applied
   // it. If this fails, the live input still exists and is usable for
-  // ingest — just without the low-latency guarantee — so this failure
-  // is intentionally not fatal to creation as a whole.
+  // ingest — this failure is intentionally not fatal to creation as a
+  // whole.
   try {
     await setLiveInputPlaybackSettings(result.uid as string)
   } catch {
     console.error(
-      `Failed to confirm recording/low-latency settings for Cloudflare live input ${result.uid}.`
+      `Failed to confirm recording settings for Cloudflare live input ${result.uid}.`
     )
   }
 
@@ -97,16 +101,35 @@ export async function createLiveInput(name?: string): Promise<CloudflareLiveInpu
       rtmpsStreamKey: result.rtmps?.streamKey ?? '',
       rtmpUrl: result.rtmp?.url ?? '',
       rtmpStreamKey: result.rtmp?.streamKey ?? '',
+      webRtcPublishUrl: result.webRTC?.url ?? '',
     },
   }
 }
 
-// Guaranteed-to-apply update of recording.mode and preferLowLatency on
-// an existing live input. Cloudflare's live input update endpoint
-// requires PUT here, not PATCH — confirmed via live testing (2026-08-13):
-// PATCH with this exact body returned error 10405 "Method not allowed
-// for this authentication scheme", while PUT with the same body
-// succeeded and the change was verifiable on a subsequent GET.
+// Guaranteed-to-apply update of recording.mode on an existing live
+// input. Cloudflare's live input update endpoint requires PUT here, not
+// PATCH — confirmed via live testing (2026-08-13): PATCH with this exact
+// body returned error 10405 "Method not allowed for this authentication
+// scheme", while PUT with the same body succeeded and the change was
+// verifiable on a subsequent GET.
+//
+// preferLowLatency is intentionally NOT set here. It was enabled
+// (via this same PUT mechanism) earlier in this project and appeared to
+// work (a [low-latency] badge showed, ~8s measured latency) — but was
+// then confirmed, via a reproducible browser console error, to break
+// playback entirely in a later session:
+//   POST .../manifest/video.m3u8?...&protocol=llhlsbeta  405 (Method Not Allowed)
+// This happens inside Cloudflare's own player SDK's LL-HLS-beta
+// negotiation, before it ever requests a manifest — the player never
+// falls back to standard HLS, so playback hangs indefinitely with no
+// visible error to the parent page. Given "beta" in the protocol name
+// and this reproducible failure, this looks like an unstable/incomplete
+// Cloudflare feature, not something fixable from our side. Reverted to
+// Cloudflare's default (preferLowLatency = false / standard HLS), which
+// is what was actually verified working end-to-end (video + audio,
+// laptop + application playback) earlier in this project. Re-enabling
+// this is a candidate for a future milestone, ideally after confirming
+// with Cloudflare support/community that the LL-HLS-beta 405 is resolved.
 async function setLiveInputPlaybackSettings(uid: string): Promise<void> {
   const { apiToken, accountId } = getCloudflareCredentials()
 
@@ -120,7 +143,6 @@ async function setLiveInputPlaybackSettings(uid: string): Promise<void> {
       },
       body: JSON.stringify({
         recording: { mode: 'automatic' },
-        preferLowLatency: true,
       }),
     }
   )
@@ -164,6 +186,7 @@ export async function getLiveInput(uid: string): Promise<CloudflareLiveInput> {
       rtmpsStreamKey: result.rtmps?.streamKey ?? '',
       rtmpUrl: result.rtmp?.url ?? '',
       rtmpStreamKey: result.rtmp?.streamKey ?? '',
+      webRtcPublishUrl: result.webRTC?.url ?? '',
     },
   }
 }
