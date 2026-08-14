@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 describe('createLiveInput', () => {
-  it('returns uid and ingest credentials on success', async () => {
+  it('returns uid, ingest credentials, and a derived HLS manifest URL on success', async () => {
     vi.mocked(global.fetch).mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -24,6 +24,7 @@ describe('createLiveInput', () => {
           rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
           rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
           webRTC: { url: 'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/publish' },
+          webRTCPlayback: { url: 'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/play' },
         },
       }),
     } as any)
@@ -36,6 +37,31 @@ describe('createLiveInput', () => {
     expect(result.ingest.webRtcPublishUrl).toBe(
       'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/publish'
     )
+    expect(result.ingest.hlsManifestUrl).toBe(
+      'https://customer-x.cloudflarestream.com/cf-uid-1/manifest/video.m3u8'
+    )
+    expect(result.ingest.webRtcPlaybackUrl).toBe(
+      'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/play'
+    )
+  })
+
+  it('falls back to empty hlsManifestUrl and webRtcPlaybackUrl when webRTCPlayback is absent, rather than throwing', async () => {
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        result: {
+          uid: 'cf-uid-1',
+          rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
+          rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
+        },
+      }),
+    } as any)
+
+    const result = await createLiveInput('test session')
+
+    expect(result.ingest.hlsManifestUrl).toBe('')
+    expect(result.ingest.webRtcPlaybackUrl).toBe('')
   })
 
   it('falls back to an empty string when webRTC is absent from the response, rather than throwing', async () => {

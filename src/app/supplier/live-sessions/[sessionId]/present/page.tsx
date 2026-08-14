@@ -10,7 +10,7 @@ import { PresentListingButton } from '@/features/presentations/components/presen
 import { RunGradingButton } from '@/features/grading-jobs/components/run-grading-button'
 import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
 import { getLivePlaybackInfo } from '@/features/live-sessions/queries/get-live-playback-info'
-import { CloudflareStreamPlayer } from '@/features/live-sessions/components/cloudflare-stream-player'
+import { WebRtcPlayer } from '@/features/live-sessions/components/webrtc-player'
 import { BrowserBroadcaster } from '@/features/live-sessions/components/browser-broadcaster'
 
 interface PresentPageProps {
@@ -101,7 +101,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       <BrowserBroadcaster sessionId={sessionId} />
 
       {playbackInfo.status === 'ready' && (
-        <CloudflareStreamPlayer videoUid={playbackInfo.videoUid} />
+        <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
       )}
 
       {playbackInfo.status === 'no_stream_id' && (

@@ -35,6 +35,43 @@ export interface CloudflareIngest {
   // ingest mechanism: unlike rtmps/rtmp, browsers can establish this
   // connection directly via RTCPeerConnection, with no server relay.
   webRtcPublishUrl: string
+  // Direct HLS manifest URL for playback via our own player (hls.js),
+  // replacing the Cloudflare-hosted iframe/SDK player entirely (Live
+  // Milestone C follow-up). No response from this account has included
+  // a "playback.hls" field directly — this is constructed from the
+  // customer subdomain embedded in webRTCPlayback.url, which every
+  // response has consistently included, plus the documented Cloudflare
+  // Stream manifest path convention.
+  // Direct HLS manifest URL. Confirmed via live testing (2026-08-13)
+  // that this does NOT work for WHIP/WebRTC-ingested live inputs — the
+  // manifest endpoint returns an empty 204 indefinitely even when the
+  // input is actively, healthily receiving a broadcast. It DOES work for
+  // RTMP-ingested (OBS) inputs. Kept for that path / potential future
+  // use; the browser broadcaster path uses webRtcPlaybackUrl instead.
+  hlsManifestUrl: string
+  // WHEP (the playback/subscribing counterpart to WHIP) endpoint.
+  // Confirmed working for WebRTC/WHIP-ingested content where HLS is not.
+  webRtcPlaybackUrl: string
+}
+
+// Derives https://customer-xxxx.cloudflarestream.com from a URL that
+// already contains it (e.g. webRTCPlayback.url), rather than requiring a
+// separate, unconfirmed field. Returns null if the URL is missing or
+// unparseable, in which case hlsManifestUrl falls back to ''.
+function extractCloudflareOrigin(url: string | undefined): string | null {
+  if (!url) {
+    return null
+  }
+  try {
+    return new URL(url).origin
+  } catch {
+    return null
+  }
+}
+
+function buildHlsManifestUrl(uid: string, webRtcPlaybackUrl: string | undefined): string {
+  const origin = extractCloudflareOrigin(webRtcPlaybackUrl)
+  return origin ? `${origin}/${uid}/manifest/video.m3u8` : ''
 }
 
 export interface CloudflareLiveInput {
@@ -102,6 +139,8 @@ export async function createLiveInput(name?: string): Promise<CloudflareLiveInpu
       rtmpUrl: result.rtmp?.url ?? '',
       rtmpStreamKey: result.rtmp?.streamKey ?? '',
       webRtcPublishUrl: result.webRTC?.url ?? '',
+      hlsManifestUrl: buildHlsManifestUrl(result.uid as string, result.webRTCPlayback?.url),
+      webRtcPlaybackUrl: result.webRTCPlayback?.url ?? '',
     },
   }
 }
@@ -187,6 +226,8 @@ export async function getLiveInput(uid: string): Promise<CloudflareLiveInput> {
       rtmpUrl: result.rtmp?.url ?? '',
       rtmpStreamKey: result.rtmp?.streamKey ?? '',
       webRtcPublishUrl: result.webRTC?.url ?? '',
+      hlsManifestUrl: buildHlsManifestUrl(result.uid as string, result.webRTCPlayback?.url),
+      webRtcPlaybackUrl: result.webRTCPlayback?.url ?? '',
     },
   }
 }

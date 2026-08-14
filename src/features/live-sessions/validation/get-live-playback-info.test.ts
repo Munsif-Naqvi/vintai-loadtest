@@ -18,10 +18,18 @@ beforeEach(() => {
 })
 
 describe('getLivePlaybackInfo', () => {
-  it('successful resolution: Live session with a valid cloudflare_stream_id returns ready + videoUid', async () => {
+  it('successful resolution: Live session with a valid cloudflare_stream_id returns ready + webRtcPlaybackUrl', async () => {
     vi.mocked(getLiveInput).mockResolvedValue({
       uid: 'cf-uid-1',
-      ingest: { rtmpsUrl: '', rtmpsStreamKey: '', rtmpUrl: '', rtmpStreamKey: '' },
+      ingest: {
+        rtmpsUrl: '',
+        rtmpsStreamKey: '',
+        rtmpUrl: '',
+        rtmpStreamKey: '',
+        webRtcPublishUrl: '',
+        hlsManifestUrl: 'https://customer-x.cloudflarestream.com/cf-uid-1/manifest/video.m3u8',
+        webRtcPlaybackUrl: 'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/play',
+      },
     } as any)
 
     const supabase = makeSupabase({
@@ -31,8 +39,35 @@ describe('getLivePlaybackInfo', () => {
 
     const result = await getLivePlaybackInfo(supabase as any, 'session-1', 'supplier-1')
 
-    expect(result).toEqual({ status: 'ready', videoUid: 'cf-uid-1' })
+    expect(result).toEqual({
+      status: 'ready',
+      webRtcPlaybackUrl: 'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/play',
+    })
     expect(getLiveInput).toHaveBeenCalledWith('cf-uid-1')
+  })
+
+  it('returns cloudflare_error when the resolved ingest has no WHEP playback URL', async () => {
+    vi.mocked(getLiveInput).mockResolvedValue({
+      uid: 'cf-uid-1',
+      ingest: {
+        rtmpsUrl: '',
+        rtmpsStreamKey: '',
+        rtmpUrl: '',
+        rtmpStreamKey: '',
+        webRtcPublishUrl: '',
+        hlsManifestUrl: '',
+        webRtcPlaybackUrl: '',
+      },
+    } as any)
+
+    const supabase = makeSupabase({
+      data: { status: 'Live', cloudflare_stream_id: 'cf-uid-1' },
+      error: null,
+    })
+
+    const result = await getLivePlaybackInfo(supabase as any, 'session-1', 'supplier-1')
+
+    expect(result).toEqual({ status: 'cloudflare_error' })
   })
 
   it('missing cloudflare_stream_id on a Live session returns no_stream_id, without calling Cloudflare', async () => {

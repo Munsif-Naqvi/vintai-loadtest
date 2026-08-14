@@ -24,7 +24,13 @@ type BroadcastState =
 // default for WebRTC NAT traversal, but it is an assumption, not
 // something verified via live testing in this project — flagged
 // explicitly in the milestone report.
-const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }]
+// stun.cloudflare.com was never independently confirmed reachable — if
+// it was contributing to the slow connection times, Google's public STUN
+// server is a long-established, independently reliable fallback.
+const ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'stun:stun.l.google.com:19302' },
+]
 
 // Browser-native broadcaster (Milestone C). Captures camera/mic via
 // getUserMedia, then publishes directly to Cloudflare's WHIP endpoint via
@@ -89,6 +95,33 @@ export function BrowserBroadcaster({ sessionId }: BrowserBroadcasterProps) {
       streamRef.current = stream
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream
+      }
+
+      // Temporary diagnostic logging — remove once audio is confirmed
+      // stable. MediaStreamTrack fires real 'mute'/'unmute'/'ended'
+      // events when the OS or another application interrupts access to
+      // the underlying device — exactly the class of event that would
+      // explain audio silently stopping mid-broadcast with no error
+      // anywhere in our own code.
+      const audioTrack = stream.getAudioTracks()[0]
+      if (audioTrack) {
+        console.log('[Broadcaster] audio track acquired:', {
+          label: audioTrack.label,
+          readyState: audioTrack.readyState,
+          muted: audioTrack.muted,
+          enabled: audioTrack.enabled,
+        })
+        audioTrack.addEventListener('mute', () => {
+          console.warn('[Broadcaster] audio track MUTED (by browser/OS, not our UI).')
+        })
+        audioTrack.addEventListener('unmute', () => {
+          console.warn('[Broadcaster] audio track unmuted.')
+        })
+        audioTrack.addEventListener('ended', () => {
+          console.warn('[Broadcaster] audio track ENDED.')
+        })
+      } else {
+        console.warn('[Broadcaster] No audio track was returned by getUserMedia.')
       }
 
       const videoTrack = stream.getVideoTracks()[0]
@@ -289,16 +322,35 @@ export function BrowserBroadcaster({ sessionId }: BrowserBroadcasterProps) {
   }
 
   function waitForIceGatheringComplete(pc: RTCPeerConnection): Promise<void> {
+    // Bounded, not indefinite: waiting for iceGatheringState === 'complete'
+    // with no timeout means a single slow/stalled candidate type (e.g. an
+    // unreachable STUN server) can block the entire connection for tens
+    // of seconds, even though a perfectly usable connection is often
+    // achievable with just the candidates gathered in the first couple
+    // of seconds. Confirmed via live testing (2026-08-13) to be
+    // contributing to a ~30s connection delay.
+    const ICE_GATHERING_TIMEOUT_MS = 2000
+
     if (pc.iceGatheringState === 'complete') {
       return Promise.resolve()
     }
     return new Promise((resolve) => {
+      let resolved = false
+      function finish() {
+        if (resolved) {
+          return
+        }
+        resolved = true
+        pc.removeEventListener('icegatheringstatechange', check)
+        clearTimeout(timeout)
+        resolve()
+      }
       function check() {
         if (pc.iceGatheringState === 'complete') {
-          pc.removeEventListener('icegatheringstatechange', check)
-          resolve()
+          finish()
         }
       }
+      const timeout = setTimeout(finish, ICE_GATHERING_TIMEOUT_MS)
       pc.addEventListener('icegatheringstatechange', check)
     })
   }

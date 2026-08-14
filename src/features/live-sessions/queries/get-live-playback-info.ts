@@ -1,22 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getLiveInput } from '@/lib/cloudflare/stream'
 
-// Deliberately does NOT attempt to distinguish "broadcaster connected"
-// from "broadcaster not yet connected" via Cloudflare's live input status
-// field — that field's exact shape isn't something this codebase has
-// verified against a real API response, and guessing at it risks
-// shipping code that silently does the wrong thing. Instead, 'ready'
-// covers both cases: the video UID is handed to Cloudflare's own Stream
-// Player, which reliably shows its own native waiting/loading state
-// until the broadcast actually starts, and reliably switches to playing
-// once it does — that distinction is Cloudflare's player's job, not
-// re-implemented here.
+// 'ready' carries the WHEP playback URL (webRtcPlaybackUrl), not the
+// HLS manifest URL. Confirmed via live testing (2026-08-13): direct HLS
+// manifest fetching does not work for WHIP/WebRTC-ingested content on
+// this account (the manifest endpoint returns an empty 204 indefinitely,
+// even for a confirmed-healthy, actively-flowing broadcast) — only
+// WebRTC (WHEP) playback does. Since the browser broadcaster (the
+// primary supplier path) publishes via WHIP, its sessions must be
+// consumed via WHEP, not HLS.
 export type LivePlaybackInfo =
   | { status: 'not_found' }
   | { status: 'ended' }
   | { status: 'no_stream_id' }
   | { status: 'cloudflare_error' }
-  | { status: 'ready'; videoUid: string }
+  | { status: 'ready'; webRtcPlaybackUrl: string }
 
 interface LoadedSession {
   status: string
@@ -55,13 +53,19 @@ export async function getLivePlaybackInfo(
   }
 
   // A real Cloudflare call, not just trusting the locally-stored id:
-  // confirms the live input still exists and Cloudflare is reachable
-  // before handing the UID to the client player.
+  // confirms the live input still exists and Cloudflare is reachable,
+  // and gives us the ingest object webRtcPlaybackUrl is derived from.
+  let webRtcPlaybackUrl: string
   try {
-    await getLiveInput(data.cloudflare_stream_id)
+    const liveInput = await getLiveInput(data.cloudflare_stream_id)
+    webRtcPlaybackUrl = liveInput.ingest.webRtcPlaybackUrl
   } catch {
     return { status: 'cloudflare_error' }
   }
 
-  return { status: 'ready', videoUid: data.cloudflare_stream_id }
+  if (!webRtcPlaybackUrl) {
+    return { status: 'cloudflare_error' }
+  }
+
+  return { status: 'ready', webRtcPlaybackUrl }
 }
