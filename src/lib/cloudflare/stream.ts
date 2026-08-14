@@ -42,6 +42,15 @@ export interface CloudflareLiveInput {
 // for the surrounding database transition (see startLiveSession.ts /
 // goLiveNow.ts), matching the same throw-and-catch convention already
 // used for the OpenAI SDK call in process-grading-job.ts.
+//
+// The creation POST includes recording/preferLowLatency in its body, but
+// this was confirmed via live testing (2026-08-13) to NOT reliably
+// persist preferLowLatency — a live input could come back from creation
+// with preferLowLatency still false despite being included in the POST.
+// A follow-up PUT (not PATCH — PATCH was confirmed to fail with a
+// "Method not allowed for this authentication scheme" error against
+// this endpoint) reliably applies it. Rather than trust POST's
+// inconsistent handling, this always makes that follow-up call.
 export async function createLiveInput(name?: string): Promise<CloudflareLiveInput> {
   const { apiToken, accountId } = getCloudflareCredentials()
 
@@ -53,7 +62,11 @@ export async function createLiveInput(name?: string): Promise<CloudflareLiveInpu
         Authorization: `Bearer ${apiToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(name ? { meta: { name } } : {}),
+      body: JSON.stringify({
+        ...(name ? { meta: { name } } : {}),
+        recording: { mode: 'automatic' },
+        preferLowLatency: true,
+      }),
     }
   )
 
@@ -65,6 +78,18 @@ export async function createLiveInput(name?: string): Promise<CloudflareLiveInpu
 
   const result = body.result
 
+  // Guaranteed follow-up, not trusting the POST above to have applied
+  // it. If this fails, the live input still exists and is usable for
+  // ingest — just without the low-latency guarantee — so this failure
+  // is intentionally not fatal to creation as a whole.
+  try {
+    await setLiveInputPlaybackSettings(result.uid as string)
+  } catch {
+    console.error(
+      `Failed to confirm recording/low-latency settings for Cloudflare live input ${result.uid}.`
+    )
+  }
+
   return {
     uid: result.uid as string,
     ingest: {
@@ -73,6 +98,37 @@ export async function createLiveInput(name?: string): Promise<CloudflareLiveInpu
       rtmpUrl: result.rtmp?.url ?? '',
       rtmpStreamKey: result.rtmp?.streamKey ?? '',
     },
+  }
+}
+
+// Guaranteed-to-apply update of recording.mode and preferLowLatency on
+// an existing live input. Cloudflare's live input update endpoint
+// requires PUT here, not PATCH — confirmed via live testing (2026-08-13):
+// PATCH with this exact body returned error 10405 "Method not allowed
+// for this authentication scheme", while PUT with the same body
+// succeeded and the change was verifiable on a subsequent GET.
+async function setLiveInputPlaybackSettings(uid: string): Promise<void> {
+  const { apiToken, accountId } = getCloudflareCredentials()
+
+  const response = await fetch(
+    `${CLOUDFLARE_API_BASE}/accounts/${accountId}/stream/live_inputs/${uid}`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        recording: { mode: 'automatic' },
+        preferLowLatency: true,
+      }),
+    }
+  )
+
+  const body = await response.json()
+
+  if (!response.ok || !body?.success) {
+    throw new Error('Cloudflare live input playback settings update failed.')
   }
 }
 
