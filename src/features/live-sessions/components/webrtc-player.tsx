@@ -34,6 +34,35 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
   const [retryIndex, setRetryIndex] = useState(0)
   const [manualRetryToken, setManualRetryToken] = useState(0)
 
+  // Temporary diagnostic logging — remove once mobile playback quality
+  // is confirmed acceptable. Polls the actual inbound video stats
+  // (resolution, framerate, packet loss) being RECEIVED here, for direct
+  // comparison against the broadcaster's outbound stats — tells us
+  // whether quality loss is happening at the source or in transit/on
+  // the receiving end.
+  function startInboundStatsLogging(pc: RTCPeerConnection) {
+    const interval = setInterval(async () => {
+      if (pc.connectionState !== 'connected') {
+        clearInterval(interval)
+        return
+      }
+      const stats = await pc.getStats()
+      stats.forEach((report) => {
+        if (report.type === 'inbound-rtp' && report.kind === 'video') {
+          console.log('[WebRtcPlayer] inbound video stats:', {
+            frameWidth: report.frameWidth,
+            frameHeight: report.frameHeight,
+            framesPerSecond: report.framesPerSecond,
+            bytesReceived: report.bytesReceived,
+            packetsLost: report.packetsLost,
+            jitter: report.jitter,
+            freezeCount: report.freezeCount,
+          })
+        }
+      })
+    }, 5000)
+  }
+
   useEffect(() => {
     let cancelled = false
 
@@ -140,6 +169,7 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
           if (pc.connectionState === 'connected') {
             setState('live')
             setRetryIndex(0)
+            startInboundStatsLogging(pc)
           } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
             setState('connection_lost')
           }
@@ -192,6 +222,19 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
 
   const [isMuted, setIsMuted] = useState(true)
 
+
+  // (Dynamic per-stream resizing was tried and reverted here twice —
+  // see git history / prior session notes if curious. The "confirmed
+  // working" mobile-to-mobile test it was based on turned out to be a
+  // same-device test artifact (broadcaster and viewer open on the same
+  // phone, which just reflects OS-level display rotation, not real
+  // cross-device WebRTC dimension propagation) — never actually
+  // validated. A fixed container removes the need to trust that
+  // propagation at all. See the container comment below for the final
+  // reasoning.)
+
+
+
   function retryNow() {
     setRetryIndex(0)
     setManualRetryToken((token) => token + 1)
@@ -206,6 +249,19 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
 
   return (
     <div className="flex flex-col gap-2">
+      {/* Fixed 16:9 landscape frame, identical on every device — never
+          reshapes based on the incoming stream. Product decision
+          (2026-08-16), final: after multiple approaches (dynamic
+          resizing, canvas-based rotation compensation, landscape-biased
+          capture constraints) all failed to reliably produce correctly-
+          oriented landscape video from a physically-landscape-held
+          phone, orientation auto-correction was abandoned as a goal.
+          Supplier broadcasting in portrait is the confirmed, reliable,
+          expected posture; a landscape-held broadcast displaying
+          sideways is an accepted, deliberately unfixed tradeoff, not a
+          bug to chase further. object-cover (not object-contain) fills
+          this frame completely — no letterbox/pillarbox bars — cropping
+          the content as needed rather than shrinking it to fit. */}
       <div className="aspect-video w-full overflow-hidden rounded-md bg-black">
         {/* Starts muted so autoplay is reliably permitted by the
             browser without requiring a prior gesture — this is NOT the
