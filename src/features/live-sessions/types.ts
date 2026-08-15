@@ -14,6 +14,17 @@ export type CreateGradingJobResult =
   | { success: true; gradingJobId: string }
   | { success: false; error: string }
 
+// Sibling of CreateGradingJobResult, for startLiveGradingJob() (Milestone
+// D) — the inline-workflow counterpart to createGradingJob(), which
+// returns instead of redirecting. presentationId is included so the
+// calling component can correctly scope its Realtime subscription and
+// its own local state to the specific Presentation this grading job was
+// created against, rather than "whichever presentation happens to be
+// active" at any later point in time.
+export type StartLiveGradingJobResult =
+  | { success: true; gradingJobId: string; presentationId: string }
+  | { success: false; error: string }
+
 // Shared by startLiveSession() and goLiveNow() — both produce identical
 // success/failure shapes (going Live either way, via the same
 // Cloudflare-backed transition), so this is intentionally one type, not
@@ -28,6 +39,7 @@ export type LiveIngestResult =
         rtmpsStreamKey: string
         rtmpUrl: string
         rtmpStreamKey: string
+        webRtcPublishUrl: string
       }
     }
   | { success: false; error: string }

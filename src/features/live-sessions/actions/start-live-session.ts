@@ -117,7 +117,13 @@ export async function startLiveSession(
       }
     }
   } else {
-    ingest = { rtmpsUrl: '', rtmpsStreamKey: '', rtmpUrl: '', rtmpStreamKey: '' }
+    ingest = {
+      rtmpsUrl: '',
+      rtmpsStreamKey: '',
+      rtmpUrl: '',
+      rtmpStreamKey: '',
+      webRtcPublishUrl: '',
+    }
   }
 
   const nowIso = now.toISOString()

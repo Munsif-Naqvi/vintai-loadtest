@@ -7,6 +7,7 @@ import { getOwnedGradingJob } from '../queries/get-owned-grading-job'
 import { getGradingJobMediaCount } from '../queries/get-grading-job-media-count'
 import { getGradingJobResult } from '../queries/get-grading-job-result'
 import { processGradingJob } from '../ai/process-grading-job'
+import { broadcastGradingResult } from '../realtime/broadcast-grading-result'
 import { captureGradingMediaSchema, MIME_TYPE_EXTENSIONS } from '../validation/capture-media'
 import type { CaptureGradingMediaResult } from '../types'
 
@@ -160,6 +161,33 @@ export async function captureGradingJobMedia(
   // AI field are read back exactly as processGradingJob() wrote them,
   // never recomputed here.
   const grading = await getGradingJobResult(supabase, gradingJobId)
+
+  // Notify any viewers currently watching this live session, via
+  // Realtime Broadcast (Milestone D) — see broadcast-grading-result.ts
+  // for why Broadcast rather than postgres_changes. Deliberately
+  // non-fatal and separate from the processing try/catch above: a
+  // failure to notify viewers must never affect the supplier's own
+  // successful capture/result response, since the 3rd image and its
+  // grading result are already safely persisted regardless.
+  if (grading) {
+    try {
+      await broadcastGradingResult(
+        gradingJob.live_session_id,
+        gradingJob.presentation_id,
+        gradingJobId,
+        grading
+      )
+    } catch (error) {
+      // Non-fatal to the response — see comment above — but no longer
+      // silent: a swallowed-and-unlogged error here is exactly what made
+      // a real Realtime Authorization auth issue (2026-08-16) invisible
+      // for a full test cycle. Logged, not surfaced to the supplier.
+      console.error(
+        `Failed to broadcast grading result for job ${gradingJobId}:`,
+        error
+      )
+    }
+  }
 
   return {
     success: true,

@@ -4,6 +4,7 @@ export interface OwnedGradingJob {
   id: string
   status: 'Pending' | 'Processing' | 'Completed' | 'Failed'
   live_session_id: string
+  presentation_id: string
 }
 
 // grading_jobs_select_own has no public-read branch (unlike
@@ -26,7 +27,7 @@ export async function getOwnedGradingJob(
 ): Promise<OwnedGradingJob | null> {
   const { data, error } = await supabase
     .from('grading_jobs')
-    .select('id, status, presentations(live_session_id)')
+    .select('id, status, presentation_id, presentations(live_session_id)')
     .eq('id', gradingJobId)
     .single()
 
@@ -44,5 +45,6 @@ export async function getOwnedGradingJob(
     id: data.id,
     status: data.status,
     live_session_id: presentation.live_session_id,
+    presentation_id: data.presentation_id,
   } as OwnedGradingJob
 }

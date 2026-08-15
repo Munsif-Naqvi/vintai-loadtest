@@ -1,11 +1,29 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { getBroadcastConnectionInfo } from '../queries/get-broadcast-connection-info'
 
 interface BrowserBroadcasterProps {
   sessionId: string
+}
+
+// Imperative handle (Milestone D): lets a parent component — the new
+// inline live-grading panel — capture still frames from the SAME camera
+// stream this component is already broadcasting to Cloudflare, without
+// opening a second getUserMedia() session, without stopping/restarting
+// WebRTC, and without knowing anything about this component's internal
+// refs/state. captureFrame() mirrors GradingCaptureCamera's exact
+// canvas-draw capture mechanism (same drawImage + toBlob('image/jpeg',
+// 0.9) approach), just reading from this component's own already-active
+// local video element instead of a dedicated capture-only camera. This
+// also means it automatically reflects whichever physical camera is
+// currently active — including after a front/back switch — since it
+// reads the live video element's current frame at the moment of the
+// call, not a cached reference to any particular track.
+export interface BrowserBroadcasterHandle {
+  captureFrame: () => Promise<Blob | null>
+  isLive: () => boolean
 }
 
 type BroadcastState =
@@ -38,25 +56,53 @@ const ICE_SERVERS: RTCIceServer[] = [
 // Camera is only requested on an explicit tap, matching the established
 // cross-browser-safe pattern (see GradingCaptureCamera) rather than
 // firing automatically on mount.
-export function BrowserBroadcaster({ sessionId }: BrowserBroadcasterProps) {
-  const localVideoRef = useRef<HTMLVideoElement>(null)
-  const streamRef = useRef<MediaStream | null>(null)
-  const pcRef = useRef<RTCPeerConnection | null>(null)
-  const whipResourceUrlRef = useRef<string | null>(null)
-  const isSwitchingCameraRef = useRef(false)
+export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBroadcasterProps>(
+  function BrowserBroadcaster({ sessionId }, ref) {
+    const localVideoRef = useRef<HTMLVideoElement>(null)
+    const streamRef = useRef<MediaStream | null>(null)
+    const pcRef = useRef<RTCPeerConnection | null>(null)
+    const whipResourceUrlRef = useRef<string | null>(null)
+    const isSwitchingCameraRef = useRef(false)
 
-  const [state, setState] = useState<BroadcastState>('idle')
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([])
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null)
-  const [isMuted, setIsMuted] = useState(false)
+    const [state, setState] = useState<BroadcastState>('idle')
+    const [errorMessage, setErrorMessage] = useState<string | null>(null)
+    const [cameras, setCameras] = useState<MediaDeviceInfo[]>([])
+    const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null)
+    const [isMuted, setIsMuted] = useState(false)
 
-  useEffect(() => {
-    return () => {
-      stopEverything()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    useImperativeHandle(
+      ref,
+      () => ({
+        captureFrame: async () => {
+          const video = localVideoRef.current
+          if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+            return null
+          }
+
+          const canvas = document.createElement('canvas')
+          canvas.width = video.videoWidth
+          canvas.height = video.videoHeight
+          const context = canvas.getContext('2d')
+          if (!context) {
+            return null
+          }
+          context.drawImage(video, 0, 0)
+
+          return new Promise<Blob | null>((resolve) =>
+            canvas.toBlob((result) => resolve(result), 'image/jpeg', 0.9)
+          )
+        },
+        isLive: () => state === 'live',
+      }),
+      [state]
+    )
+
+    useEffect(() => {
+      return () => {
+        stopEverything()
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
   // (An orientation-change listener that auto-reopened the camera on
   // rotation lived here previously, as part of the now-abandoned
@@ -589,4 +635,5 @@ export function BrowserBroadcaster({ sessionId }: BrowserBroadcasterProps) {
       {state === 'ended' && <p className="text-sm text-muted-foreground">Broadcast ended.</p>}
     </div>
   )
-}
+  }
+)

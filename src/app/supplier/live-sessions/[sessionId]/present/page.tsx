@@ -7,11 +7,11 @@ import {
 } from '@/features/presentations/queries/get-presenting-context'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { PresentListingButton } from '@/features/presentations/components/present-listing-button'
-import { RunGradingButton } from '@/features/grading-jobs/components/run-grading-button'
 import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
 import { getLivePlaybackInfo } from '@/features/live-sessions/queries/get-live-playback-info'
 import { WebRtcPlayer } from '@/features/live-sessions/components/webrtc-player'
-import { BrowserBroadcaster } from '@/features/live-sessions/components/browser-broadcaster'
+import { LiveBroadcastAndGrading } from '@/features/live-sessions/components/live-broadcast-and-grading'
+import { LiveGradingResultViewer } from '@/features/live-sessions/components/live-grading-result-viewer'
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
@@ -22,9 +22,9 @@ interface PresentPageProps {
 // feature as-is rather than duplicating a listing query here.
 export default async function PresentListingPage({ params }: PresentPageProps) {
   const { sessionId } = await params
-
+ 
   const profile = await getCurrentUserProfile()
-
+ 
   if (!profile) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
@@ -34,15 +34,15 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
-
+ 
   const supabase = await createClient()
   const session = await getOwnedLiveSession(supabase, sessionId, profile.id)
-
+ 
   if (!session) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
+          This live session doesn't exist, or you don't have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -53,7 +53,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
-
+ 
   if (session.status !== 'Live') {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
@@ -70,13 +70,13 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
-
+ 
   const [listings, activePresentation, playbackInfo] = await Promise.all([
     getMyListings(supabase, profile.id),
     getActivePresentation(supabase, sessionId),
     getLivePlaybackInfo(supabase, sessionId, profile.id),
   ])
-
+ 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
       <div className="flex flex-col gap-2">
@@ -93,31 +93,46 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
         </p>
         <ViewBroadcastDetailsButton sessionId={sessionId} />
       </div>
-
+ 
       {/* Primary supplier broadcast path (Milestone C) — browser
           camera/mic direct to Cloudflare. The RTMPS/OBS credentials
           above remain available as a fallback for suppliers who prefer
-          a dedicated broadcaster app; neither replaces the other. */}
-      <BrowserBroadcaster sessionId={sessionId} />
-
+          a dedicated broadcaster app; neither replaces the other.
+          LiveGradingPanel (Milestone D) is layered on top of the same
+          broadcaster instance here — grading never navigates away from
+          this page or restarts the broadcast. */}
+      <LiveBroadcastAndGrading
+        sessionId={sessionId}
+        activePresentationId={activePresentation?.id ?? null}
+      />
+ 
       {playbackInfo.status === 'ready' && (
         <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
       )}
-
+ 
       {playbackInfo.status === 'no_stream_id' && (
         <p className="text-sm text-muted-foreground">
           Playback is not currently available for this session.
         </p>
       )}
-
+ 
       {playbackInfo.status === 'cloudflare_error' && (
         <p className="text-sm text-muted-foreground">
           Playback could not be resolved right now. Please try again shortly.
         </p>
       )}
-
-      {activePresentation && <RunGradingButton liveSessionId={sessionId} />}
-
+ 
+      {/* Same component a real viewer sees on /live/[sessionId]/watch,
+          shown here too as a live sanity check that the Realtime
+          broadcast path is actually reaching a subscriber — separate
+          from LiveGradingPanel's own result display above, which comes
+          directly from the capture action's response, not the
+          broadcast. */}
+      <LiveGradingResultViewer
+        liveSessionId={sessionId}
+        activePresentationId={activePresentation?.id ?? null}
+      />
+ 
       {listings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           You don&apos;t have any listings yet.
@@ -135,7 +150,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
                   {listing.brand} · {listing.category}
                 </span>
               </div>
-
+ 
               <PresentListingButton
                 liveSessionId={sessionId}
                 listingId={listing.id}

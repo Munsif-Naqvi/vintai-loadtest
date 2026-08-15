@@ -60,3 +60,32 @@ export async function getActivePresentation(
 
   return data[0] as ActivePresentation
 }
+
+export interface PublicLiveSession {
+  id: string
+  title: string
+  status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
+}
+
+// Sibling of getOwnedLiveSession, for the public/viewer page (Milestone
+// D). Relies on the existing live_sessions_select_public RLS policy
+// (status in Scheduled/Live) for visibility scoping instead of an
+// ownership check — a session that has since Ended/Expired will
+// correctly resolve to null here, the same way it would be invisible to
+// an anonymous SELECT under that policy.
+export async function getPublicLiveSession(
+  supabase: SupabaseClient,
+  liveSessionId: string
+): Promise<PublicLiveSession | null> {
+  const { data, error } = await supabase
+    .from('live_sessions')
+    .select('id, title, status')
+    .eq('id', liveSessionId)
+    .single()
+
+  if (error) {
+    return null
+  }
+
+  return data as PublicLiveSession
+}
