@@ -5,20 +5,23 @@ import {
   getActivePresentation,
 } from '@/features/presentations/queries/get-presenting-context'
 import { getPublicLivePlaybackInfo } from '@/features/live-sessions/queries/get-public-live-playback-info'
-import { WebRtcPlayer } from '@/features/live-sessions/components/webrtc-player'
-import { LiveGradingResultViewer } from '@/features/live-sessions/components/live-grading-result-viewer'
+import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
+import { LiveViewerExperience } from '@/features/live-sessions/components/live-viewer-experience'
 
 interface WatchPageProps {
   params: Promise<{ sessionId: string }>
 }
 
-// Deliberately minimal public viewer page (Milestone D). This exists
-// only to give the Realtime grading-result delivery a real page to be
-// tested against — it is explicitly NOT the "Reseller Live Viewer"
-// milestone's final UX (listing browsing, Buy Now, order flow, etc. are
-// all still out of scope here, unimplemented). No auth required: relies
-// entirely on the existing public RLS policies (live_sessions_select_public,
-// presentations_select_public) for what it's allowed to read.
+// Reseller-facing live viewer (Milestone E). Deliberately still minimal
+// per that milestone's own scope note — listing browsing, Buy Now, order
+// flow, etc. remain out of scope. This route only ever needed to become
+// the entry point + initial (server-rendered) state; everything reactive
+// (presentation switches, session ending, grading results) lives in
+// LiveViewerExperience, a client component. No auth required: relies
+// entirely on existing public RLS policies (live_sessions_select_public,
+// presentations_select_public) for what it's allowed to read — the same
+// visibility/security model already governing everything else here, not
+// a new one introduced for this page.
 export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
   const { sessionId } = await params
   const supabase = await createClient()
@@ -43,6 +46,13 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
     getPublicLivePlaybackInfo(supabase, sessionId),
   ])
 
+  // Fetched server-side purely to avoid an extra client round-trip on
+  // first paint — LiveViewerExperience takes over from here for any
+  // subsequent presentation change.
+  const initialListingDetails = activePresentation
+    ? await getPublishedListingById(supabase, activePresentation.listing_id)
+    : null
+
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
       <div className="flex flex-col gap-2">
@@ -52,25 +62,11 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
         <h1 className="text-2xl font-semibold">{session.title}</h1>
       </div>
 
-      {playbackInfo.status === 'ready' && (
-        <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
-      )}
-
-      {playbackInfo.status === 'no_stream_id' && (
-        <p className="text-sm text-muted-foreground">
-          Playback is not currently available for this session.
-        </p>
-      )}
-
-      {playbackInfo.status === 'cloudflare_error' && (
-        <p className="text-sm text-muted-foreground">
-          Playback could not be resolved right now. Please try again shortly.
-        </p>
-      )}
-
-      <LiveGradingResultViewer
-        liveSessionId={sessionId}
-        activePresentationId={activePresentation?.id ?? null}
+      <LiveViewerExperience
+        sessionId={sessionId}
+        initialActivePresentation={activePresentation}
+        initialListingDetails={initialListingDetails}
+        playbackInfo={playbackInfo}
       />
     </main>
   )

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { deleteLiveInput } from '@/lib/cloudflare/stream'
+import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 import type { EndLiveSessionResult } from '../types'
 
 // Mirrors startLiveSession.ts's structure. Bound with the target
@@ -71,6 +72,18 @@ export async function endLiveSession(
       error:
         'This live session could not be ended. It may not exist, may not belong to you, or may not currently be live.',
     }
+  }
+
+  // Notify any viewers currently watching, via Realtime Broadcast
+  // (Milestone E) — see broadcast-session-ended.ts for why Broadcast
+  // rather than postgres_changes here specifically. Non-fatal and
+  // logged rather than silently swallowed, matching the lesson learned
+  // from the equivalent grading-result broadcast (an unlogged failure
+  // there was invisible for a full test cycle).
+  try {
+    await broadcastSessionEnded(sessionId)
+  } catch (error) {
+    console.error(`Failed to broadcast session-ended for session ${sessionId}:`, error)
   }
 
   // The session is now authoritatively Ended in the database regardless

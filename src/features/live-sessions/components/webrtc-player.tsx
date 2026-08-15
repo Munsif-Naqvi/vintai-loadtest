@@ -249,7 +249,7 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Fixed 16:9 landscape frame, identical on every device — never
+      {/* Fixed 3:2 landscape frame, identical on every device — never
           reshapes based on the incoming stream. Product decision
           (2026-08-16), final: after multiple approaches (dynamic
           resizing, canvas-based rotation compensation, landscape-biased
@@ -261,8 +261,11 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
           sideways is an accepted, deliberately unfixed tradeoff, not a
           bug to chase further. object-cover (not object-contain) fills
           this frame completely — no letterbox/pillarbox bars — cropping
-          the content as needed rather than shrinking it to fit. */}
-      <div className="aspect-video w-full overflow-hidden rounded-md bg-black">
+          the content as needed rather than shrinking it to fit. Changed
+          from 16:9 to 3:2 (2026-08-17) — a less aggressive crop on a
+          portrait source, per feedback on the 16:9 version cropping too
+          much of what the supplier is presenting. */}
+      <div className="aspect-[3/2] w-full overflow-hidden rounded-md bg-black">
         {/* Starts muted so autoplay is reliably permitted by the
             browser without requiring a prior gesture — this is NOT the
             local preview (that one is correctly muted permanently, to

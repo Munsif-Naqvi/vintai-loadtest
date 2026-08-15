@@ -15,10 +15,11 @@ function makeSupabaseWithChannel(subscribeStatus: string = 'SUBSCRIBED') {
     send,
   }
   const removeChannel = vi.fn().mockResolvedValue(undefined)
-  const supabase = {
-    channel: vi.fn(() => channel),
-    removeChannel,
+  const realtime = { setAuth: vi.fn() }
+  const auth = {
+    getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'token-123' } } }),
   }
+  const supabase = { channel: vi.fn(() => channel), removeChannel, realtime, auth }
   return { supabase, channel, send, removeChannel }
 }
 
@@ -26,7 +27,7 @@ beforeEach(() => {
   vi.mocked(createClient).mockReset()
 })
 
-describe('broadcastGradingResult', () => {
+describe('broadcastGradingResult (regression check after refactor to shared publish helper)', () => {
   it('sends the correct event/payload on the session-scoped channel, then cleans up', async () => {
     const { supabase, channel, send, removeChannel } = makeSupabaseWithChannel()
     vi.mocked(createClient).mockResolvedValue(supabase as any)
@@ -35,7 +36,9 @@ describe('broadcastGradingResult', () => {
 
     await broadcastGradingResult('session-1', 'presentation-A', 'job-1', result)
 
-    expect(supabase.channel).toHaveBeenCalledWith('live-session:session-1')
+    expect(supabase.channel).toHaveBeenCalledWith('live-session:session-1', {
+      config: { private: true },
+    })
     expect(send).toHaveBeenCalledWith({
       type: 'broadcast',
       event: 'grading_result',
@@ -44,7 +47,7 @@ describe('broadcastGradingResult', () => {
     expect(removeChannel).toHaveBeenCalledWith(channel)
   })
 
-  it('throws (does not silently succeed) if the channel subscribe fails, but still cleans up', async () => {
+  it('throws if the channel subscribe fails, but still cleans up', async () => {
     const { supabase, send, removeChannel } = makeSupabaseWithChannel('CHANNEL_ERROR')
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 

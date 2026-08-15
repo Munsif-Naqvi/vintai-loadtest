@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { publishToLiveSessionChannel } from '@/features/live-sessions/realtime/publish-to-live-session-channel'
 import type { GradingJobResult } from '../types'
 
 // Uses Supabase Realtime's Broadcast feature, not Postgres Changes
@@ -33,53 +34,9 @@ export async function broadcastGradingResult(
   result: GradingJobResult
 ): Promise<void> {
   const supabase = await createClient()
-
-  // Required for the new Realtime Authorization RLS policy to see this
-  // caller as authenticated at all. @supabase/ssr's server client is
-  // built around per-request REST calls using cookie-derived tokens —
-  // its underlying Realtime WebSocket connection does not automatically
-  // carry the user's access token the way a browser client's persistent
-  // session does. Without this, auth.uid() inside the INSERT policy's
-  // with-check resolves to nothing, and the publish below is silently
-  // rejected by RLS (silent because the caller in
-  // capture-grading-job-media.ts deliberately swallows this function's
-  // errors, so nothing appeared broken anywhere despite the broadcast
-  // never actually reaching viewers).
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  if (session?.access_token) {
-    supabase.realtime.setAuth(session.access_token)
-  }
-
-  // { private: true } is required for the Realtime Authorization RLS
-  // policies (see the accompanying migration) to be consulted at all —
-  // without it, this channel would remain open pub/sub regardless of
-  // what policies exist on realtime.messages. This is the fix for the
-  // security review's core finding: an unrelated client could otherwise
-  // forge a 'grading_result' broadcast on this exact channel name.
-  const channel = supabase.channel(`live-session:${liveSessionId}`, {
-    config: { private: true },
+  await publishToLiveSessionChannel(supabase, liveSessionId, 'grading_result', {
+    presentationId,
+    gradingJobId,
+    result,
   })
-
-  try {
-    await new Promise<void>((resolve, reject) => {
-      channel.subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          resolve()
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          reject(new Error(`Realtime channel subscribe failed: ${status}`))
-        }
-      })
-    })
-
-    await channel.send({
-      type: 'broadcast',
-      event: 'grading_result',
-      payload: { presentationId, gradingJobId, result },
-    })
-  } finally {
-    await supabase.removeChannel(channel)
-  }
 }

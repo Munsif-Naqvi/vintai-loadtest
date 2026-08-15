@@ -1,0 +1,19 @@
+-- Migration: add public.presentations to the supabase_realtime
+-- publication.
+--
+-- Required for postgres_changes subscriptions on this table to work at
+-- all — this is separate from, and in addition to, table RLS.
+-- postgres_changes has always respected standard table RLS automatically
+-- (unlike Broadcast, which needed the private-channel + realtime.messages
+-- policy setup in the prior migration) — no equivalent "Realtime
+-- Authorization" opt-in is needed for postgres_changes itself. What IS
+-- required, and was missing, is publication membership: without it, no
+-- change event is ever emitted for this table regardless of RLS.
+--
+-- presentations already has presentations_select_public (RLS), which
+-- permits public reads while the parent live_session is Scheduled or
+-- Live — confirmed by inspecting that policy before writing this
+-- migration. That existing policy is what makes postgres_changes safe to
+-- use here at all: a viewer only receives change events for rows they
+-- could already SELECT.
+alter publication supabase_realtime add table public.presentations;
