@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
 import { getListingMedia } from '@/features/listings/queries/get-listing-media'
+import { BuyNowForm } from '@/features/orders/components/buy-now-form'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -103,6 +104,8 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
           {listing.available_quantity} bales available
         </p>
       </div>
+
+      <BuyNowForm listingId={listing.id} availableQuantity={listing.available_quantity} />
     </main>
   )
 }
