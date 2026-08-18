@@ -46,7 +46,10 @@ export interface ListingMedia {
 
 // Public/marketplace-safe subset of public.listings. Deliberately
 // excludes supplier_id and anything supplier- or auth-related — this is
-// what anonymous discovery is allowed to see.
+// what anonymous discovery is allowed to see. status is narrowed to just
+// the two values a listing can actually have here (the queries that
+// return this type only ever select Published/OutOfStock rows) — Draft
+// and Archived are never reachable through the public queries at all.
 export interface PublicListing {
   id: string
   title: string
@@ -57,6 +60,7 @@ export interface PublicListing {
   price: number
   available_quantity: number
   declared_grade: 'A' | 'B'
+  status: 'Published' | 'OutOfStock'
   created_at: string
 }
 

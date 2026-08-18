@@ -21,9 +21,11 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
   const supabase = await createClient()
   const listing = await getPublishedListingById(supabase, id)
 
-  // A missing, Draft, Archived, or OutOfStock listing all resolve to the
-  // same null here and the same generic not-found page — nothing
-  // distinguishes "doesn't exist" from "exists but isn't public."
+  // A missing, Draft, or Archived listing resolves to null here and the
+  // same generic not-found page — nothing distinguishes "doesn't exist"
+  // from "exists but isn't public." OutOfStock listings DO resolve
+  // successfully (product decision, 2026-08-19: a sold-out listing stays
+  // visible with a status indicator, rather than disappearing).
   if (!listing) {
     notFound()
   }
@@ -83,7 +85,14 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       </div>
 
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{listing.title}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-semibold">{listing.title}</h1>
+          {listing.status === 'OutOfStock' && (
+            <span className="rounded-md bg-foreground px-2 py-1 text-xs font-medium text-background">
+              Out of Stock
+            </span>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">
           {listing.brand} · {listing.category} · Grade {listing.declared_grade}
         </p>

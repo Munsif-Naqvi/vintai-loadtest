@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getPublishedListings } from '@/features/listings/queries/get-published-listings'
-import { getPublishedListingCovers } from '@/features/listings/queries/get-published-listing-cover'
+import { getPublishedListingCovers } from '@/features/listings/queries/get-published-listing-covers'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -50,7 +50,12 @@ export default async function MarketplacePage() {
                 href={`/listings/${listing.id}`}
                 className="flex flex-col gap-2 rounded-md border border-input p-4 hover:border-foreground"
               >
-                <div className="aspect-square w-full overflow-hidden rounded-md bg-muted">
+                <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
+                  {listing.status === 'OutOfStock' && (
+                    <span className="absolute right-2 top-2 z-10 rounded-md bg-foreground px-2 py-1 text-xs font-medium text-background">
+                      Out of Stock
+                    </span>
+                  )}
                   {coverUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
