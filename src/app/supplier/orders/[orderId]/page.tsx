@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getSupplierOrderDetail } from '@/features/orders/queries/get-supplier-order-detail'
+import { getCountryName } from '@/data/countries'
 import { FulfillOrderButton } from '@/features/orders/components/fulfill-order-button'
 
 interface SupplierOrderDetailPageProps {
@@ -38,9 +39,11 @@ export default async function SupplierOrderDetailPage({
     notFound()
   }
 
-  const fullAddress = [order.address, order.city, order.state, order.postal_code, order.country]
-    .filter(Boolean)
-    .join(', ')
+  // order.country stores the ISO 3166-1 alpha-2 code (e.g. 'GB'), not a
+  // display name — resolved here for the supplier to actually read.
+  // Falls back to the raw stored value for any pre-migration order that
+  // predates the ISO-code convention.
+  const countryDisplayName = order.country ? getCountryName(order.country) ?? order.country : null
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
@@ -69,7 +72,12 @@ export default async function SupplierOrderDetailPage({
           <>
             <p>{order.recipient_name}</p>
             <p>{order.phone}</p>
-            <p>{fullAddress}</p>
+            <p>{order.address}</p>
+            {order.address_line_2 && <p>{order.address_line_2}</p>}
+            <p>{order.city}</p>
+            {order.state && <p>{order.state}</p>}
+            <p>{order.postal_code}</p>
+            <p>{countryDisplayName}</p>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">

@@ -6,6 +6,8 @@ import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
 import { getStripeClient } from '@/lib/stripe/client'
 import { shippingSchema } from '../validation/shipping'
+import { recognizeAddress } from '@/lib/google/geocoding'
+import { getCountryName } from '@/data/countries'
 import type { InitiatePurchaseResult, ShippingInput } from '../types'
 
 // Currency is assumed USD — no currency field exists anywhere on
@@ -58,6 +60,45 @@ export async function initiatePurchase(
       error: parsedShipping.error.issues[0]?.message ?? 'Invalid shipping information.',
     }
   }
+
+  // Address recognition layer (Google Geocoding) — purely informational,
+  // never a gate. Design decision (2026-08-22, revised from the
+  // original version of this integration): Google's own database not
+  // having an address is not proof the address is wrong, and treating a
+  // ZERO_RESULTS outcome as a hard block risked rejecting real buyers
+  // with real, valid addresses. The ONLY hard gate on shipping data is
+  // the Zod validation above. This call still runs, and its result is
+  // still stored (see addressRecognized below) — it's useful
+  // information for the supplier fulfilling the order, just never a
+  // reason to stop a buyer from placing it.
+  const addressRecognition = await recognizeAddress({
+    address: parsedShipping.data.addressLine1,
+    addressLine2: parsedShipping.data.addressLine2,
+    city: parsedShipping.data.city,
+    state: parsedShipping.data.state,
+    postalCode: parsedShipping.data.postalCode,
+    // parsedShipping.data.country holds the ISO code (the schema
+    // validates it against COUNTRY_CODES) — resolved to a display name
+    // for the free-text address string Google actually matches against,
+    // while the code itself is used separately for the components
+    // restriction. Falls back to the raw code in the (should be
+    // unreachable, given schema validation already passed) case the
+    // lookup somehow fails.
+    country: getCountryName(parsedShipping.data.country) ?? parsedShipping.data.country,
+    countryCode: parsedShipping.data.country,
+  })
+
+  // Tri-state, not a boolean — see the migration's comment for why
+  // 'unavailable' (Google wasn't actually checked) must never be
+  // conflated with a genuine 'not_recognized' (Google ran and found
+  // nothing). Stored on the order (see the insert below), never used to
+  // block this function's own success path.
+  const addressRecognized =
+    addressRecognition.status === 'recognized'
+      ? true
+      : addressRecognition.status === 'not_recognized'
+        ? false
+        : null
 
   // Authoritative listing data — the ONLY source of price/title/stock
   // this function ever uses. Reused unmodified from the existing public
@@ -150,16 +191,29 @@ export async function initiatePurchase(
       // it only ever exists on the order itself.
       recipient_name: parsedShipping.data.recipientName,
       phone: parsedShipping.data.phone,
-      address: parsedShipping.data.address,
+      address: parsedShipping.data.addressLine1,
+      address_line_2: parsedShipping.data.addressLine2,
       city: parsedShipping.data.city,
       state: parsedShipping.data.state,
       postal_code: parsedShipping.data.postalCode,
+      // Stored as the ISO code, matching the schema's validated value —
+      // consistent with how the checkout form presents country as a
+      // constrained dropdown of codes, not free text.
       country: parsedShipping.data.country,
+      // Informational only — see the migration's comment. Never gates
+      // this insert or this function's success path.
+      address_recognized: addressRecognized,
     })
     .select('id')
     .single()
 
   if (insertError || !order) {
+    // Previously silent — this is exactly the gap that made a real bug
+    // (a missing column from an unapplied migration) indistinguishable
+    // from any other failure without direct DB inspection. Logged now so
+    // the actual Postgres error is visible in server logs going forward.
+    console.error('Order insert failed:', insertError)
+
     // The PaymentIntent now exists with no corresponding order. It has
     // not been confirmed/charged yet, so cancelling it (rather than
     // refunding, which is only for an already-succeeded charge) is safe
@@ -179,5 +233,10 @@ export async function initiatePurchase(
     success: true,
     clientSecret: paymentIntent.client_secret as string,
     orderId: order.id,
+    // Tri-state: true (show a positive confirmation), false (show a
+    // soft, non-blocking note — never an error), or null (Google wasn't
+    // actually checked — say nothing at all, since implying a check
+    // happened when it didn't would be misleading either direction).
+    addressRecognized,
   }
 }

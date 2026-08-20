@@ -1,30 +1,43 @@
 export type OrderStatus = 'Pending' | 'Paid' | 'Fulfilled' | 'Completed' | 'Payment Failed'
 
-// The shipping snapshot taken at purchase time. state/postal_code are
-// nullable — not every country uses both. Matches the columns added in
-// 20260821010000_order_shipping_snapshot.sql exactly.
+// The shipping snapshot taken at purchase time. state/address_line_2 are
+// nullable — county/region/state and a second address line genuinely
+// don't exist for every address. country stores the ISO 3166-1 alpha-2
+// code (e.g. 'GB'), not the display name — getCountryName() resolves it
+// for display. Matches the columns added across
+// 20260821010000_order_shipping_snapshot.sql and
+// 20260822000000_order_address_line_2.sql exactly.
 export interface OrderShippingSnapshot {
   recipient_name: string | null
   phone: string | null
   address: string | null
+  address_line_2: string | null
   city: string | null
   state: string | null
   postal_code: string | null
   country: string | null
+  // Google Geocoding recognition result at purchase time. Informational
+  // only, never a purchase gate — see the migration's comment. null
+  // means recognition wasn't performed at all (Google unavailable), not
+  // "checked and failed."
+  address_recognized: boolean | null
 }
 
 // What the buyer actually supplies at checkout — same shape as
 // OrderShippingSnapshot, kept as a distinct type since this one
-// represents form input (always required at the application level,
-// state/postal_code excepted) rather than a possibly-absent stored
-// value (existing pre-migration orders have null shipping columns).
+// represents form input (postalCode/addressLine1 required at the
+// application level; state/addressLine2 remain optional) rather than a
+// possibly-absent stored value.
 export interface ShippingInput {
   recipientName: string
   phone: string
-  address: string
+  addressLine1: string
+  addressLine2: string | null
   city: string
   state: string | null
-  postalCode: string | null
+  postalCode: string
+  // ISO 3166-1 alpha-2 code (e.g. 'GB'), selected from the constrained
+  // country dropdown — never arbitrary free text.
   country: string
 }
 
@@ -50,7 +63,7 @@ export interface Order extends OrderShippingSnapshot {
 // is Stripe's own intended client-facing mechanism, distinct from the
 // secret key, which never leaves the server.
 export type InitiatePurchaseResult =
-  | { success: true; clientSecret: string; orderId: string }
+  | { success: true; clientSecret: string; orderId: string; addressRecognized: boolean | null }
   | { success: false; error: string }
 
 // Returned by claim_inventory_for_payment_intent (renamed from
