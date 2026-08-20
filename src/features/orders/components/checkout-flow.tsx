@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -47,6 +48,7 @@ export function CheckoutFlow({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [addressRecognized, setAddressRecognized] = useState<boolean | null>(null)
+  const [paymentOutcome, setPaymentOutcome] = useState<'Paid' | 'Payment Failed' | null>(null)
   const [orderInfo, setOrderInfo] = useState<{ orderId: string; clientSecret: string } | null>(
     null
   )
@@ -89,6 +91,33 @@ export function CheckoutFlow({
   if (step === 'payment' && orderInfo) {
     return (
       <div className="flex flex-col gap-4">
+        {/* Back-navigation fix (2026-08-23), completed: step-aware while
+            payment is in progress (back returns to the shipping step,
+            local state, nothing re-fetched), and now also outcome-aware
+            once CheckoutForm's own authoritative polling resolves —
+            onResolved is CheckoutForm's own terminal result, not a
+            second source of truth. Only a genuine Paid outcome swaps to
+            "Back to listings" (real navigation) — Payment Failed keeps
+            "Back to shipping details" available, since retrying with
+            corrected info is the more useful action there than sending
+            the buyer away. */}
+        {paymentOutcome === 'Paid' ? (
+          <Link
+            href="/"
+            className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            ← Back to listings
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setStep('shipping')}
+            className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            ← Back to shipping details
+          </button>
+        )}
+
         <div className="rounded-md border border-input p-4">
           <p className="font-medium">{listingTitle}</p>
           <p className="text-sm text-muted-foreground">
@@ -105,13 +134,24 @@ export function CheckoutFlow({
           )}
         </div>
 
-        <CheckoutForm orderId={orderInfo.orderId} clientSecret={orderInfo.clientSecret} />
+        <CheckoutForm
+          orderId={orderInfo.orderId}
+          clientSecret={orderInfo.clientSecret}
+          onResolved={setPaymentOutcome}
+        />
       </div>
     )
   }
 
   return (
     <div className="flex flex-col gap-4">
+      <Link
+        href={`/listings/${listingId}`}
+        className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
+      >
+        ← Back to listing
+      </Link>
+
       <div className="rounded-md border border-input p-4">
         <p className="font-medium">{listingTitle}</p>
         <p className="text-sm text-muted-foreground">

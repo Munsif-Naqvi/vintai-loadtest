@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { startTransition, useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 
@@ -24,6 +25,7 @@ interface BuyNowFormProps {
 // the viewer's role is already known server-side by the time this
 // component renders at all.
 export function BuyNowForm({ listingId, availableQuantity, viewerRole }: BuyNowFormProps) {
+  const [quantity, setQuantity] = useState(1)
   const router = useRouter()
 
   if (availableQuantity < 1) {
@@ -60,8 +62,28 @@ export function BuyNowForm({ listingId, availableQuantity, viewerRole }: BuyNowF
 
   // viewerRole === 'reseller' — one click, straight to checkout.
   return (
-    <Button type="button" onClick={() => router.push(`/checkout/listing/${listingId}?quantity=1`)}>
-      Buy Now
-    </Button>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <label htmlFor="buy-now-quantity" className="text-sm text-muted-foreground">
+          Quantity
+        </label>
+        <input
+          id="buy-now-quantity"
+          type="number"
+          min={1}
+          max={availableQuantity}
+          value={quantity}
+          onChange={(event) => setQuantity(Number(event.target.value))}
+          className="w-20 rounded-md border border-input bg-transparent px-2 py-1 text-sm"
+        />
+      </div>
+
+      <Button
+        type="button"
+        onClick={() => router.push(`/checkout/listing/${listingId}?quantity=${quantity}`)}
+      >
+        Buy Now
+      </Button>
+    </div>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadStripe, type Stripe } from '@stripe/stripe-js'
 import {
   Elements,
@@ -16,6 +16,15 @@ import type { OrderStatus } from '../types'
 interface CheckoutFormProps {
   orderId: string
   clientSecret: string
+  // Optional — fires once, exactly when this component's own
+  // authoritative polling (getOrderStatus) reaches Paid or
+  // Payment Failed. Added so a parent (CheckoutFlow) can react to the
+  // outcome — e.g. changing a "back" control from "back to shipping" to
+  // "back to listings" once payment genuinely completes — without this
+  // component losing ownership of its own polling/resolution logic, and
+  // without a second source of truth: the parent only ever learns what
+  // this component itself already determined from orders.status.
+  onResolved?: (status: 'Paid' | 'Payment Failed') => void
 }
 
 // NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is safe to expose to the browser —
@@ -30,10 +39,10 @@ function getStripePromise() {
   return stripePromise
 }
 
-export function CheckoutForm({ orderId, clientSecret }: CheckoutFormProps) {
+export function CheckoutForm({ orderId, clientSecret, onResolved }: CheckoutFormProps) {
   return (
     <Elements stripe={getStripePromise()} options={{ clientSecret }}>
-      <PaymentForm orderId={orderId} />
+      <PaymentForm orderId={orderId} onResolved={onResolved} />
     </Elements>
   )
 }
@@ -50,13 +59,41 @@ const POLL_INTERVAL_MS = 2000
 // on confirmPayment()'s own result — only on polling the existing
 // orders.status (getOrderStatus), the same field the webhook itself
 // writes to. No second source of truth is introduced.
-function PaymentForm({ orderId }: { orderId: string }) {
+function PaymentForm({
+  orderId,
+  onResolved,
+}: {
+  orderId: string
+  onResolved?: (status: 'Paid' | 'Payment Failed') => void
+}) {
   const stripe = useStripe()
   const elements = useElements()
 
   const [flowState, setFlowState] = useState<FlowState>('idle')
   const [clientError, setClientError] = useState<string | null>(null)
   const [resolvedStatus, setResolvedStatus] = useState<OrderStatus | null>(null)
+
+  // Fires onResolved exactly once, the instant resolvedStatus first
+  // becomes terminal — not inside the polling interval's own callback,
+  // so a parent re-render/prop change can't cause a duplicate call.
+  const hasNotifiedResolution = useRef(false)
+
+  // Fires onResolved exactly once, the instant resolvedStatus first
+  // becomes terminal. Guarded with a ref rather than relying on
+  // onResolved's own reference stability — a parent passing a fresh
+  // inline arrow function each render (the natural way to write this)
+  // would otherwise be able to re-trigger this effect on unrelated
+  // re-renders after resolution, even though calling it with the same
+  // terminal value again would be harmless in practice.
+  useEffect(() => {
+    if (
+      (resolvedStatus === 'Paid' || resolvedStatus === 'Payment Failed') &&
+      !hasNotifiedResolution.current
+    ) {
+      hasNotifiedResolution.current = true
+      onResolved?.(resolvedStatus)
+    }
+  }, [resolvedStatus, onResolved])
 
   useEffect(() => {
     if (flowState !== 'confirming') {

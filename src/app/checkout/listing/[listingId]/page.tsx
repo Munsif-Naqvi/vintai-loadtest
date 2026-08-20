@@ -56,15 +56,7 @@ export default async function CheckoutEntryPage({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
-        <Link
-          href={`/listings/${listingId}`}
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          ← Back to listing
-        </Link>
-        <h1 className="text-2xl font-semibold">Checkout</h1>
-      </div>
+      <h1 className="text-2xl font-semibold">Checkout</h1>
 
       <CheckoutFlow
         listingId={listing.id}
