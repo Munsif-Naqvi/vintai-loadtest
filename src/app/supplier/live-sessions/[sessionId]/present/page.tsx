@@ -16,7 +16,7 @@ import { LiveGradingResultViewer } from '@/features/live-sessions/components/liv
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
 }
-
+ 
 // Minimal UI to exercise the domain operation, per the milestone's scope
 // — not final visual design. Reuses getMyListings() from the listings
 // feature as-is rather than duplicating a listing query here.
@@ -42,7 +42,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session doesn't exist, or you don't have permission to manage it.
+          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -71,11 +71,26 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     )
   }
  
-  const [listings, activePresentation, playbackInfo] = await Promise.all([
+  const [allListings, activePresentation, playbackInfo] = await Promise.all([
     getMyListings(supabase, profile.id),
     getActivePresentation(supabase, sessionId),
     getLivePlaybackInfo(supabase, sessionId, profile.id),
   ])
+ 
+  // Bug fix (2026-08-19): present_listing() previously only checked
+  // ownership, not status, so a Draft/Archived listing could be
+  // presented even though no viewer could ever see it (the viewer
+  // correctly shows "No item is currently being presented" for a
+  // non-public listing — that side was working as designed; this picker
+  // offering Draft/Archived at all was the actual gap). getMyListings()
+  // itself is intentionally left unfiltered — it also backs the general
+  // listing-management page, where a supplier should see everything
+  // regardless of status — this filter is specific to what's actually
+  // presentable here, matching the same Published/OutOfStock condition
+  // now enforced in present_listing() itself.
+  const listings = allListings.filter(
+    (listing) => listing.status === 'Published' || listing.status === 'OutOfStock'
+  )
  
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
@@ -135,7 +150,9 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
  
       {listings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          You don&apos;t have any listings yet.
+          {allListings.length === 0
+            ? "You don't have any listings yet."
+            : 'None of your listings are currently presentable. Publish or restock a listing to present it here.'}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">

@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { getActivePresentation } from '@/features/presentations/queries/get-presenting-context'
+import { publishToLiveSessionChannel } from '../realtime/publish-to-live-session-channel'
 import type { StartLiveGradingJobResult } from '../types'
 
 // Sibling of createGradingJob.ts (actions/create-grading-job.ts), which
@@ -22,32 +23,32 @@ export async function startLiveGradingJob(
   _formData: FormData
 ): Promise<StartLiveGradingJobResult> {
   const supabase = await createClient()
-
+ 
   const {
     data: { user },
   } = await supabase.auth.getUser()
-
+ 
   if (!user) {
     return { success: false, error: 'You must be signed in to run grading.' }
   }
-
+ 
   const profile = await getProfileById(supabase, user.id)
-
+ 
   if (!profile) {
     return { success: false, error: 'No business profile found for this account.' }
   }
-
+ 
   if (profile.role !== 'supplier') {
     return { success: false, error: 'Only suppliers can run grading.' }
   }
-
+ 
   if (profile.supplier_verification_status !== 'Verified') {
     return {
       success: false,
       error: 'Your supplier account must be verified before running grading.',
     }
   }
-
+ 
   // Resolved here (reusing the existing getActivePresentation query,
   // unchanged) both to know what to check for duplicates against below,
   // and because create_grading_job() itself independently re-resolves
@@ -55,14 +56,14 @@ export async function startLiveGradingJob(
   // the actual authorization, only used for the duplicate-prevention
   // check that follows.
   const activePresentation = await getActivePresentation(supabase, liveSessionId)
-
+ 
   if (!activePresentation) {
     return {
       success: false,
       error: 'No listing is currently being presented.',
     }
   }
-
+ 
   // Best-effort duplicate-prevention using only the existing
   // grading_jobs_select_own RLS policy (no new database objects, no
   // schema change, per the milestone's explicit constraint). The
@@ -78,18 +79,18 @@ export async function startLiveGradingJob(
     .eq('presentation_id', activePresentation.id)
     .in('status', ['Pending', 'Processing'])
     .limit(1)
-
+ 
   if (existingActiveJobs && existingActiveJobs.length > 0) {
     return {
       success: false,
       error: 'A grading inspection is already in progress for this item.',
     }
   }
-
+ 
   const { data, error } = await supabase.rpc('create_grading_job', {
     p_live_session_id: liveSessionId,
   })
-
+ 
   if (error) {
     return {
       success: false,
@@ -97,13 +98,30 @@ export async function startLiveGradingJob(
         'Grading could not be started. The session may not be live, or no listing is currently being presented.',
     }
   }
-
+ 
   const gradingJobId = Array.isArray(data) ? data[0]?.grading_job_id : undefined
-
+ 
   if (!gradingJobId) {
     return { success: false, error: 'Grading could not be started.' }
   }
-
+ 
+  // Optional viewer affordance ("grading may show an appropriate
+  // 'grading in progress' state if useful" — reseller live-viewer
+  // integration milestone). Non-fatal and separate from the job-creation
+  // result above: a failure to notify viewers must never affect the
+  // supplier's own successful grading-start response, since the job
+  // itself is already correctly created regardless.
+  try {
+    await publishToLiveSessionChannel(supabase, liveSessionId, 'grading_started', {
+      presentationId: activePresentation.id,
+    })
+  } catch (error) {
+    console.error(
+      `Failed to broadcast grading_started for session ${liveSessionId}:`,
+      error
+    )
+  }
+ 
   return {
     success: true,
     gradingJobId,

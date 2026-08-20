@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { GradingJobResult } from '@/features/grading-jobs/types'
 import { gradingResultBroadcastPayloadSchema } from '../validation/grading-result-broadcast'
+import { gradingStartedBroadcastPayloadSchema } from '@/features/grading-jobs/validation/grading-started-broadcast'
 
 interface LiveGradingResultViewerProps {
   liveSessionId: string
   activePresentationId: string | null
 }
-
+ 
 // Subscribes to the same 'live-session:{liveSessionId}' Broadcast
 // channel the server publishes to (see
 // features/grading-jobs/realtime/broadcast-grading-result.ts) using the
@@ -44,28 +45,42 @@ export function LiveGradingResultViewer({
   activePresentationId,
 }: LiveGradingResultViewerProps) {
   const [result, setResult] = useState<GradingJobResult | null>(null)
-
+  const [isGradingInProgress, setIsGradingInProgress] = useState(false)
+ 
   // Clears any previously-shown result the moment the presentation being
   // watched changes — a result belongs to the Presentation it was
   // computed for, never carried over to whatever is presented next.
   useEffect(() => {
     setResult(null)
+    setIsGradingInProgress(false)
   }, [activePresentationId])
-
+ 
   useEffect(() => {
     if (!activePresentationId) {
       return
     }
-
+ 
     const supabase = createClient()
     const channel = supabase.channel(`live-session:${liveSessionId}`, {
       config: { private: true },
     })
-
+ 
     channel
+      .on('broadcast', { event: 'grading_started' }, (message) => {
+        const parsed = gradingStartedBroadcastPayloadSchema.safeParse(message.payload)
+        if (!parsed.success) {
+          return
+        }
+        if (parsed.data.presentationId !== activePresentationId) {
+          // Same correctness reasoning as grading_result below — belongs
+          // to a Presentation that isn't the one currently being watched.
+          return
+        }
+        setIsGradingInProgress(true)
+      })
       .on('broadcast', { event: 'grading_result' }, (message) => {
         const parsed = gradingResultBroadcastPayloadSchema.safeParse(message.payload)
-
+ 
         if (!parsed.success) {
           // Malformed or unrecognized payload shape — discarded rather
           // than rendered. Not expected in normal operation; deliberately
@@ -73,34 +88,43 @@ export function LiveGradingResultViewer({
           // for what is, from their perspective, a no-op.
           return
         }
-
+ 
         const payload = parsed.data
-
+ 
         if (payload.presentationId !== activePresentationId) {
           // Belongs to a Presentation that is no longer the one being
           // watched — discarded, not displayed. See the correctness
           // note above.
           return
         }
-
+ 
+        setIsGradingInProgress(false)
         setResult(payload.result as GradingJobResult)
       })
       .subscribe()
-
+ 
     return () => {
       supabase.removeChannel(channel)
     }
   }, [liveSessionId, activePresentationId])
-
-
+ 
+ 
+  if (isGradingInProgress && !result) {
+    return (
+      <div className="flex flex-col gap-1 rounded-md border border-input p-4 text-sm">
+        <p className="text-muted-foreground">Grading in progress…</p>
+      </div>
+    )
+  }
+ 
   if (!result) {
     return null
   }
-
+ 
   return (
     <div className="flex flex-col gap-1 rounded-md border border-input p-4 text-sm">
       <p className="font-medium">Grading result — Status: {result.status}</p>
-
+ 
       {result.status === 'Completed' && (
         <>
           <p>Grade: {result.observed_grade ?? '—'}</p>
@@ -125,7 +149,7 @@ export function LiveGradingResultViewer({
           )}
         </>
       )}
-
+ 
       {result.status === 'Failed' && (
         <p className="text-destructive">
           {result.failure_reason ?? 'Grading could not be completed.'}
