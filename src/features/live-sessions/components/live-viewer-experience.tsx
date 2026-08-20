@@ -20,6 +20,12 @@ interface LiveViewerExperienceProps {
   initialActivePresentation: ActivePresentation | null
   initialListingDetails: PublicListing | null
   playbackInfo: LivePlaybackInfo
+  // Resolved server-side by the watch page (getCurrentUserProfile), same
+  // pattern as the listing detail page — passed through unchanged to
+  // BuyNowForm below. Doesn't change while watching (a viewer isn't
+  // expected to sign in/out mid-stream); no reason to make this
+  // reactive.
+  viewerRole: 'supplier' | 'reseller' | null
 }
  
 // The reactive core of the reseller-facing live viewer (Milestone E).
@@ -48,6 +54,7 @@ export function LiveViewerExperience({
   initialActivePresentation,
   initialListingDetails,
   playbackInfo,
+  viewerRole,
 }: LiveViewerExperienceProps) {
   const [activePresentation, setActivePresentation] = useState<ActivePresentation | null>(
     initialActivePresentation
@@ -174,6 +181,7 @@ export function LiveViewerExperience({
           <BuyNowForm
             listingId={listingDetails.id}
             availableQuantity={listingDetails.available_quantity}
+            viewerRole={viewerRole}
           />
         </div>
       ) : (

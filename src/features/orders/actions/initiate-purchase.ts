@@ -5,7 +5,8 @@ import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
 import { getStripeClient } from '@/lib/stripe/client'
-import type { InitiatePurchaseResult } from '../types'
+import { shippingSchema } from '../validation/shipping'
+import type { InitiatePurchaseResult, ShippingInput } from '../types'
 
 // Currency is assumed USD — no currency field exists anywhere on
 // listings/orders in the current schema, and nothing in this milestone's
@@ -22,7 +23,8 @@ const CURRENCY = 'usd'
 // itself decides whether the purchase succeeds.
 export async function initiatePurchase(
   listingId: string,
-  quantity: number
+  quantity: number,
+  shipping: ShippingInput
 ): Promise<InitiatePurchaseResult> {
   const supabase = await createClient()
 
@@ -46,6 +48,15 @@ export async function initiatePurchase(
 
   if (!Number.isInteger(quantity) || quantity <= 0) {
     return { success: false, error: 'Quantity must be a positive whole number.' }
+  }
+
+  const parsedShipping = shippingSchema.safeParse(shipping)
+
+  if (!parsedShipping.success) {
+    return {
+      success: false,
+      error: parsedShipping.error.issues[0]?.message ?? 'Invalid shipping information.',
+    }
   }
 
   // Authoritative listing data — the ONLY source of price/title/stock
@@ -131,6 +142,19 @@ export async function initiatePurchase(
       listing_title: listing.title,
       status: 'Pending',
       stripe_payment_intent_id: paymentIntent.id,
+      // Shipping snapshot — taken here, at purchase time, from the
+      // validated input above, never re-derived from the buyer's
+      // profile later. If the buyer's saved info changes afterward,
+      // this order's shipping data is unaffected — there is no saved
+      // "profile shipping info" this ever reads from or links back to;
+      // it only ever exists on the order itself.
+      recipient_name: parsedShipping.data.recipientName,
+      phone: parsedShipping.data.phone,
+      address: parsedShipping.data.address,
+      city: parsedShipping.data.city,
+      state: parsedShipping.data.state,
+      postal_code: parsedShipping.data.postalCode,
+      country: parsedShipping.data.country,
     })
     .select('id')
     .single()

@@ -20,6 +20,11 @@ export function SignUpForm() {
     <div className="flex flex-col gap-4">
       <form action={formAction} className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
+          <Label htmlFor="displayName">Display name</Label>
+          <Input id="displayName" name="displayName" type="text" autoComplete="name" required maxLength={80} />
+        </div>
+
+        <div className="flex flex-col gap-2">
           <Label htmlFor="email">Email</Label>
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </div>
@@ -43,7 +48,7 @@ export function SignUpForm() {
               id="role-supplier"
               name="role"
               type="radio"
-              value="supplier"
+              value="Supplier"
               defaultChecked
               className="h-4 w-4"
             />
@@ -57,7 +62,7 @@ export function SignUpForm() {
               id="role-reseller"
               name="role"
               type="radio"
-              value="reseller"
+              value="Reseller"
               className="h-4 w-4"
             />
             <Label htmlFor="role-reseller" className="font-normal">

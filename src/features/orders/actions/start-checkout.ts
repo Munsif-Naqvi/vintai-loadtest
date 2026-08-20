@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { initiatePurchase } from './initiate-purchase'
-import type { InitiatePurchaseResult } from '../types'
+import type { InitiatePurchaseResult, ShippingInput } from '../types'
 
 // Thin wrapper, not a change to initiatePurchase itself. Exists so the
 // Buy Now form can call one action that both starts the purchase AND
@@ -17,9 +17,10 @@ import type { InitiatePurchaseResult } from '../types'
 // explicit action.
 export async function startCheckout(
   listingId: string,
-  quantity: number
+  quantity: number,
+  shipping: ShippingInput
 ): Promise<InitiatePurchaseResult> {
-  const result = await initiatePurchase(listingId, quantity)
+  const result = await initiatePurchase(listingId, quantity, shipping)
 
   if (!result.success) {
     return result

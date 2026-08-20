@@ -18,25 +18,24 @@ export interface SignInInput {
 export interface SignUpInput {
   email: string
   password: string
-  role: UserRole
 }
 
 export type AuthResult =
-  | {
-      success: true
-      requiresEmailVerification: boolean
-    }
-  | {
-      success: false
-      error: string
-    }
+  | { success: true; requiresEmailVerification: boolean }
+  | { success: false; error: string }
+
+// For profile-update actions (e.g. updateDisplayName) — deliberately not
+// AuthResult: requiresEmailVerification is meaningless for a profile
+// update, and forcing it onto this shape would be a type mismatch dressed
+// up as reuse, not genuine reuse.
+export type ProfileUpdateResult = { success: true } | { success: false; error: string }
 
 // Business profile types (public.users). Literal values mirror the
 // PostgreSQL enums/check constraints already defined in the project's
 // migrations — not redefined independently.
 
 // Matches public.users.role (raw_user_meta_data.role at signup).
-export type UserRole = 'supplier' | 'reseller' | 'admin'
+export type UserRole = 'supplier' | 'reseller'
 
 // Matches the public.supplier_verification_status enum.
 export type SupplierVerificationStatus =
@@ -46,7 +45,7 @@ export type SupplierVerificationStatus =
   | 'Rejected'
 
 // Matches public.users.status check constraint.
-export type AccountStatus = 'active' | 'suspended' | 'deactivated'
+export type AccountStatus = 'active' | 'suspended' | 'deleted'
 
 // Mirrors public.users. Identity (auth.users) is intentionally not part of
 // this shape — see note above.

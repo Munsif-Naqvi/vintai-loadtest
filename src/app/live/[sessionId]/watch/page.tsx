@@ -6,6 +6,7 @@ import {
 } from '@/features/presentations/queries/get-presenting-context'
 import { getPublicLivePlaybackInfo } from '@/features/live-sessions/queries/get-public-live-playback-info'
 import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
+import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { LiveViewerExperience } from '@/features/live-sessions/components/live-viewer-experience'
 
 interface WatchPageProps {
@@ -41,9 +42,16 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
     )
   }
 
-  const [activePresentation, playbackInfo] = await Promise.all([
+  const [activePresentation, playbackInfo, viewerProfile] = await Promise.all([
     getActivePresentation(supabase, sessionId),
     getPublicLivePlaybackInfo(supabase, sessionId),
+    // Not an access gate for this page — the live session itself stays
+    // fully public regardless. This exists only so BuyNowForm (rendered
+    // inside LiveViewerExperience below) knows whether to show the
+    // purchase form, a sign-in prompt, or a reseller-only notice —
+    // same reasoning and same pattern just added to the listing detail
+    // page.
+    getCurrentUserProfile(),
   ])
 
   // Fetched server-side purely to avoid an extra client round-trip on
@@ -67,6 +75,7 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
         initialActivePresentation={activePresentation}
         initialListingDetails={initialListingDetails}
         playbackInfo={playbackInfo}
+        viewerRole={viewerProfile?.role ?? null}
       />
     </main>
   )

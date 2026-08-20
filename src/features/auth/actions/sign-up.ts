@@ -9,16 +9,14 @@ import type { AuthResult } from '../types'
 // on_auth_user_created database trigger, which reads `role` back out of
 // raw_user_meta_data — it is not created here.
 export async function signUp(
-  
   _previousState: AuthResult | null,
   formData: FormData
-): Promise<AuthResult> 
-
-{
+): Promise<AuthResult> {
   const parsed = signUpSchema.safeParse({
     email: formData.get('email'),
     password: formData.get('password'),
     role: formData.get('role'),
+    displayName: formData.get('displayName'),
   })
 
   if (!parsed.success) {
@@ -28,8 +26,8 @@ export async function signUp(
     }
   }
 
-  const { email, password, role } = parsed.data
-  
+  const { email, password, role, displayName } = parsed.data
+
   const supabase = await createClient()
 
   const { data, error } = await supabase.auth.signUp({
@@ -38,6 +36,11 @@ export async function signUp(
     options: {
       data: {
         role,
+        // Read by handle_new_user() (see the accompanying migration) to
+        // populate public.users.display_name at row-creation time —
+        // this is the only path display_name takes into the database at
+        // signup; nothing writes to public.users directly here.
+        display_name: displayName,
       },
     },
   })

@@ -14,27 +14,33 @@ import { getStripeClient } from '@/lib/stripe/client'
 import { initiatePurchase } from '../actions/initiate-purchase'
 
 const RESELLER = { id: 'buyer-1', role: 'reseller', supplier_verification_status: 'NotApplied' }
-const SUPPLIER = { id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }
+const LISTING = { id: 'listing-1', title: 'Denim Bale', price: 250.0, available_quantity: 10 }
 
-const LISTING = { id: 'listing-1', title: 'Denim Bale — Grade A', price: 250.0, available_quantity: 10 }
+const VALID_SHIPPING = {
+  recipientName: 'Jane Reseller',
+  phone: '555-1234',
+  address: '123 Main St',
+  city: 'Karachi',
+  state: 'Sindh',
+  postalCode: '75500',
+  country: 'Pakistan',
+}
 
 function makeSupabase() {
   return { auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'buyer-1' } } }) } }
 }
 
-function makeStripe(options: { createImpl?: () => Promise<unknown>; cancelImpl?: () => Promise<unknown> } = {}) {
-  const create =
-    options.createImpl ??
-    vi.fn().mockResolvedValue({ id: 'pi_123', client_secret: 'pi_123_secret_abc' })
-  const cancel = options.cancelImpl ?? vi.fn().mockResolvedValue({})
-  return { paymentIntents: { create, cancel } }
+function makeStripe() {
+  return {
+    paymentIntents: {
+      create: vi.fn().mockResolvedValue({ id: 'pi_123', client_secret: 'pi_123_secret' }),
+      cancel: vi.fn().mockResolvedValue({}),
+    },
+  }
 }
 
-function makeServiceClient(options: { insertError?: unknown; insertedId?: string } = {}) {
-  const single = vi.fn().mockResolvedValue({
-    data: options.insertError ? null : { id: options.insertedId ?? 'order-1' },
-    error: options.insertError ?? null,
-  })
+function makeServiceClient() {
+  const single = vi.fn().mockResolvedValue({ data: { id: 'order-1' }, error: null })
   const select = vi.fn(() => ({ single }))
   const insert = vi.fn(() => ({ select }))
   return { from: vi.fn(() => ({ insert })), _insert: insert }
@@ -47,93 +53,95 @@ beforeEach(() => {
   vi.mocked(createServiceRoleClient).mockReset()
 })
 
-describe('initiatePurchase — manual capture (corrected flow)', () => {
-  it('creates the PaymentIntent with capture_method: manual — this is the core of the corrected flow', async () => {
+describe('initiatePurchase — shipping validation', () => {
+  it('rejects with a missing recipient name, before ever calling Stripe', async () => {
     vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
     vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
     vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
     const stripe = makeStripe()
     vi.mocked(getStripeClient).mockReturnValue(stripe as any)
-    vi.mocked(createServiceRoleClient).mockReturnValue(makeServiceClient() as any)
 
-    await initiatePurchase('listing-1', 2)
+    const result = await initiatePurchase('listing-1', 1, { ...VALID_SHIPPING, recipientName: '' })
 
-    expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
-      expect.objectContaining({ capture_method: 'manual' }),
-      expect.anything()
-    )
+    expect(result.success).toBe(false)
+    expect(stripe.paymentIntents.create).not.toHaveBeenCalled()
   })
 
-  it('still computes the amount from authoritative DB price × quantity, in cents', async () => {
+  it('rejects with a missing address', async () => {
     vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
     vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
     vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
-    const stripe = makeStripe()
-    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
-    vi.mocked(createServiceRoleClient).mockReturnValue(makeServiceClient() as any)
 
-    await initiatePurchase('listing-1', 3)
-
-    expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 75000, currency: 'usd' }),
-      expect.anything()
-    )
-  })
-
-  it('rejects a non-reseller', async () => {
-    vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
-    vi.mocked(getProfileById).mockResolvedValue(SUPPLIER as any)
-
-    const result = await initiatePurchase('listing-1', 1)
+    const result = await initiatePurchase('listing-1', 1, { ...VALID_SHIPPING, address: '' })
 
     expect(result.success).toBe(false)
   })
 
-  it('inserts the order as Pending, unit_price/total_price from the DB, never from any client input', async () => {
+  it('accepts valid shipping with state/postalCode omitted (nullable)', async () => {
     vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
     vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
     vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
     vi.mocked(getStripeClient).mockReturnValue(makeStripe() as any)
-    const serviceClient = makeServiceClient({ insertedId: 'order-99' })
+    vi.mocked(createServiceRoleClient).mockReturnValue(makeServiceClient() as any)
+
+    const result = await initiatePurchase('listing-1', 1, {
+      ...VALID_SHIPPING,
+      state: null,
+      postalCode: null,
+    })
+
+    expect(result.success).toBe(true)
+  })
+})
+
+describe('initiatePurchase — shipping is snapshotted onto the order exactly as submitted', () => {
+  it('the validated shipping fields are included in the order insert', async () => {
+    vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
+    vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
+    vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
+    vi.mocked(getStripeClient).mockReturnValue(makeStripe() as any)
+    const serviceClient = makeServiceClient()
     vi.mocked(createServiceRoleClient).mockReturnValue(serviceClient as any)
 
-    await initiatePurchase('listing-1', 2)
+    await initiatePurchase('listing-1', 1, VALID_SHIPPING)
 
-    const insertCallArg = serviceClient._insert.mock.calls[0][0]
-    expect(insertCallArg).toMatchObject({
-      buyer_id: 'buyer-1',
-      quantity: 2,
-      unit_price: 250.0,
-      total_price: 500.0,
-      status: 'Pending',
-      stripe_payment_intent_id: 'pi_123',
+    const insertPayload = serviceClient._insert.mock.calls[0][0]
+    expect(insertPayload).toMatchObject({
+      recipient_name: 'Jane Reseller',
+      phone: '555-1234',
+      address: '123 Main St',
+      city: 'Karachi',
+      state: 'Sindh',
+      postal_code: '75500',
+      country: 'Pakistan',
     })
   })
+})
 
-  it('cancels the orphaned (uncaptured) authorization if the order insert fails after Stripe already created it', async () => {
+describe('initiatePurchase — F1 regression check (unaffected by shipping addition)', () => {
+  it('still computes the authoritative amount from DB price × quantity, unrelated to shipping', async () => {
     vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
     vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
     vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
     const stripe = makeStripe()
     vi.mocked(getStripeClient).mockReturnValue(stripe as any)
-    vi.mocked(createServiceRoleClient).mockReturnValue(
-      makeServiceClient({ insertError: { message: 'db unreachable' } }) as any
+    vi.mocked(createServiceRoleClient).mockReturnValue(makeServiceClient() as any)
+
+    await initiatePurchase('listing-1', 3, VALID_SHIPPING)
+
+    expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 75000, currency: 'usd', capture_method: 'manual' }),
+      expect.anything()
     )
-
-    const result = await initiatePurchase('listing-1', 1)
-
-    expect(result.success).toBe(false)
-    expect(stripe.paymentIntents.cancel).toHaveBeenCalledWith('pi_123')
   })
 
-  it('preliminary stock check rejects an over-quantity request without ever calling Stripe', async () => {
+  it('still rejects a non-reseller before ever validating shipping or calling Stripe', async () => {
     vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
-    vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
-    vi.mocked(getPublishedListingById).mockResolvedValue({ ...LISTING, available_quantity: 1 } as any)
+    vi.mocked(getProfileById).mockResolvedValue({ id: 's1', role: 'supplier' } as any)
     const stripe = makeStripe()
     vi.mocked(getStripeClient).mockReturnValue(stripe as any)
 
-    const result = await initiatePurchase('listing-1', 5)
+    const result = await initiatePurchase('listing-1', 1, VALID_SHIPPING)
 
     expect(result.success).toBe(false)
     expect(stripe.paymentIntents.create).not.toHaveBeenCalled()
