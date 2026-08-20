@@ -51,7 +51,7 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">Edit Listing</h1>
         <p className="text-sm text-muted-foreground">
-          Status: {listing.status} — editing does not change this.
+          Status: {listing.status}
         </p>
       </div>
 

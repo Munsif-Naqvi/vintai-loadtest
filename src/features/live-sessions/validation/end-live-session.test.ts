@@ -4,6 +4,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('@/lib/cloudflare/stream', () => ({ deleteLiveInput: vi.fn() }))
 vi.mock('../realtime/broadcast-session-ended', () => ({ broadcastSessionEnded: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(),  revalidateTag: vi.fn(), }))
 
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'

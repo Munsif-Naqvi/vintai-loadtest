@@ -11,7 +11,7 @@ function makeFormData(overrides: Record<string, string> = {}) {
     title: 'Denim Bale',
     description: '',
     brand: 'Levi\'s',
-    category: 'Denim',
+    category: 'Others',
     pieces_per_bale: '50',
     price: '250',
     available_quantity: '5',
