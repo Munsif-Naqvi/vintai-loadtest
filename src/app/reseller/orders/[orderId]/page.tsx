@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getOwnedOrder } from '@/features/orders/queries/get-owned-order'
 import { getCountryName } from '@/data/countries'
 import { getOrderStatusDescription } from '@/features/orders/status-description'
+import { CompleteOrderButton } from '@/features/orders/components/complete-order-button'
 
 interface ResellerOrderDetailPageProps {
   params: Promise<{ orderId: string }>
@@ -107,6 +108,21 @@ export default async function ResellerOrderDetailPage({
           <p className="text-sm text-muted-foreground">
             No shipping information on file for this order.
           </p>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-2 rounded-md border border-input p-4">
+        <h2 className="text-sm font-medium text-muted-foreground">Completion</h2>
+        {order.status === 'Fulfilled' && (
+          <CompleteOrderButton orderId={order.id} orderNumber={order.order_number} />
+        )}
+        {order.status === 'Completed' && (
+          <span className="text-xs text-emerald-600">Completed</span>
+        )}
+        {order.status !== 'Fulfilled' && order.status !== 'Completed' && (
+          <span className="text-xs text-muted-foreground">
+            Not yet available for status: {order.status}
+          </span>
         )}
       </section>
     </main>

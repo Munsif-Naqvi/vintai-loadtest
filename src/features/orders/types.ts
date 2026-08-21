@@ -95,6 +95,20 @@ export type FulfillOrderResult =
   | { success: true; outcome: FulfillOrderOutcome }
   | { success: false; error: string }
 
+// Returned by complete_order (order completion flow). Same mirroring
+// convention as FulfillOrderOutcome/Result — 'not_found' covers both a
+// genuinely nonexistent order AND one that exists but isn't owned by the
+// calling reseller.
+export type CompleteOrderOutcome =
+  | 'completed'
+  | 'already_completed'
+  | 'not_fulfilled'
+  | 'not_found'
+
+export type CompleteOrderResult =
+  | { success: true; outcome: CompleteOrderOutcome }
+  | { success: false; error: string }
+
 // Order + the buyer's public display_name, joined via the existing
 // orders.buyer_id -> public.users.id foreign key. display_name is
 // genuinely public (users_select_public: using (true)) — no new RLS,

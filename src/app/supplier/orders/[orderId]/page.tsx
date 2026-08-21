@@ -96,7 +96,13 @@ export default async function SupplierOrderDetailPage({
 
       <section className="flex flex-col gap-2 rounded-md border border-input p-4">
         <h2 className="text-sm font-medium text-muted-foreground">Fulfillment</h2>
-        {order.status === 'Paid' && <FulfillOrderButton orderId={order.id} />}
+        {order.status === 'Paid' && (
+          <FulfillOrderButton
+            orderId={order.id}
+            orderNumber={order.order_number}
+            recipientName={order.recipient_name}
+          />
+        )}
         {order.status === 'Fulfilled' && (
           <span className="text-xs text-emerald-600">Fulfilled</span>
         )}

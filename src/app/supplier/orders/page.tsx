@@ -58,7 +58,11 @@ export default async function SupplierOrdersPage() {
               </Link>
 
               {order.status === 'Paid' ? (
-                <FulfillOrderButton orderId={order.id} />
+                <FulfillOrderButton
+                  orderId={order.id}
+                  orderNumber={order.order_number}
+                  recipientName={order.recipient_name}
+                />
               ) : order.status === 'Fulfilled' ? (
                 <span className="text-xs text-emerald-600">Fulfilled</span>
               ) : (
