@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createLiveInput, deleteLiveInput } from '@/lib/cloudflare/stream'
+import { hasPublishedListing } from '@/features/listings/queries/has-published-listing'
 import type { LiveIngestResult } from '../types'
 
 const GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
@@ -55,6 +56,19 @@ export async function startLiveSession(
     return {
       success: false,
       error: 'Your supplier account must be verified before starting a live session.',
+    }
+  }
+
+  // Same go-live gate as goLiveNow.ts — both are entry paths to the same
+  // "start broadcasting" moment, so both need it. Checked before the
+  // session lookup and any Cloudflare call, for the same fail-fast
+  // reasoning.
+  const hasListing = await hasPublishedListing(supabase, user.id)
+
+  if (!hasListing) {
+    return {
+      success: false,
+      error: 'You need at least one published listing before you can go live.',
     }
   }
 

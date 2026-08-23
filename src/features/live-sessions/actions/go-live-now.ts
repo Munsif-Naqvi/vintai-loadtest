@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createLiveInput, deleteLiveInput } from '@/lib/cloudflare/stream'
+import { hasPublishedListing } from '@/features/listings/queries/has-published-listing'
 import { goLiveNowSchema } from '../validation/go-live-now'
 import type { LiveIngestResult } from '../types'
 
@@ -58,6 +59,19 @@ export async function goLiveNow(
     return {
       success: false,
       error: 'Your supplier account must be verified before going live.',
+    }
+  }
+
+  // Go-live gate: a supplier with nothing published has nothing viewers
+  // could ever be shown, so broadcasting at all is not meaningful yet.
+  // Checked before any Cloudflare call — failing here costs nothing and
+  // avoids creating a live input that would immediately need cleanup.
+  const hasListing = await hasPublishedListing(supabase, user.id)
+
+  if (!hasListing) {
+    return {
+      success: false,
+      error: 'You need at least one published listing before you can go live.',
     }
   }
 
