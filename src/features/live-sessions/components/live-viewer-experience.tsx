@@ -6,10 +6,10 @@ import { WebRtcPlayer } from './webrtc-player'
 import { LiveGradingResultViewer } from './live-grading-result-viewer'
 import { BuyNowForm } from '@/features/orders/components/buy-now-form'
 import { getPresentedListingDetails } from '@/features/presentations/actions/get-presented-listing'
-import { getSelectedListingsForLiveSessionAction } from '../actions/get-selected-listings-action'
+import { getUpcomingListingsForLiveSessionAction } from '../actions/get-upcoming-listings-action'
 import { sessionEndedBroadcastPayloadSchema } from '../validation/session-ended-broadcast'
 import type { LivePlaybackInfo } from '../queries/get-live-playback-info'
-import type { SelectedListing } from '../queries/get-selected-listings-for-live-session'
+import type { UpcomingListing } from '../queries/get-upcoming-listings-for-live-session'
 import type { PublicListing } from '@/features/listings/types'
 
 interface ActivePresentation {
@@ -28,13 +28,13 @@ interface LiveViewerExperienceProps {
   // expected to sign in/out mid-stream); no reason to make this
   // reactive.
   viewerRole: 'supplier' | 'reseller' | null
-  // Seeds local state below — updated reactively via postgres_changes
-  // once realtime is wired up (see the effect further down), unlike the
-  // prior once-per-page-load-only version. Option A (agreed design):
-  // since a supplier can present the same listing more than once,
-  // "upcoming" is computed at render time as "selected minus whichever
-  // one is currently active," not as a stored/removed queue.
-  initialSelectedListings: SelectedListing[]
+  // Seeds local state below, kept live via postgres_changes (see the
+  // effects further down). Simplified design (2026-08-26): a listing
+  // that's been presented at least once simply isn't included in this
+  // list at all — no tag, no exclusion logic needed for "the currently
+  // active one" specifically, since it's already excluded by the exact
+  // same "has this been presented" rule the instant it becomes active.
+  initialUpcomingListings: UpcomingListing[]
 }
  
 // The reactive core of the reseller-facing live viewer (Milestone E).
@@ -64,7 +64,7 @@ export function LiveViewerExperience({
   initialListingDetails,
   playbackInfo,
   viewerRole,
-  initialSelectedListings,
+  initialUpcomingListings,
 }: LiveViewerExperienceProps) {
   const [activePresentation, setActivePresentation] = useState<ActivePresentation | null>(
     initialActivePresentation
@@ -73,8 +73,8 @@ export function LiveViewerExperience({
     initialListingDetails
   )
   const [sessionEnded, setSessionEnded] = useState(false)
-  const [selectedListings, setSelectedListings] = useState<SelectedListing[]>(
-    initialSelectedListings
+  const [upcomingListings, setUpcomingListings] = useState<UpcomingListing[]>(
+    initialUpcomingListings
   )
  
   // Presentation changes — postgres_changes, not Broadcast. See the
@@ -111,12 +111,12 @@ export function LiveViewerExperience({
  
           getPresentedListingDetails(row.listing_id).then(setListingDetails)
  
-          // A presentation starting is exactly the moment a listing's
-          // already_shown flag (Option B) could flip from false to
-          // true — refreshed here too, not just on the selection-change
-          // subscription below, so "Shown earlier" never goes stale
-          // waiting on an unrelated selection edit.
-          getSelectedListingsForLiveSessionAction(sessionId).then(setSelectedListings)
+          // A presentation starting is exactly the moment a listing
+          // could drop out of the upcoming list for the first time —
+          // refreshed here too, not just on the selection-change
+          // subscription below, so this list never goes stale waiting
+          // on an unrelated selection edit.
+          getUpcomingListingsForLiveSessionAction(sessionId).then(setUpcomingListings)
         }
       )
       .subscribe()
@@ -131,7 +131,7 @@ export function LiveViewerExperience({
   // as the presentations subscription above (public RLS + publication
   // membership makes this safe and correct). A full refetch on either
   // event, not an incremental patch — see
-  // getSelectedListingsForLiveSessionAction's own comment for why.
+  // getUpcomingListingsForLiveSessionAction's own comment for why.
   useEffect(() => {
     const supabase = createClient()
  
@@ -146,7 +146,7 @@ export function LiveViewerExperience({
           filter: `live_session_id=eq.${sessionId}`,
         },
         () => {
-          getSelectedListingsForLiveSessionAction(sessionId).then(setSelectedListings)
+          getUpcomingListingsForLiveSessionAction(sessionId).then(setUpcomingListings)
         }
       )
       .on(
@@ -158,7 +158,7 @@ export function LiveViewerExperience({
           filter: `live_session_id=eq.${sessionId}`,
         },
         () => {
-          getSelectedListingsForLiveSessionAction(sessionId).then(setSelectedListings)
+          getUpcomingListingsForLiveSessionAction(sessionId).then(setUpcomingListings)
         }
       )
       .subscribe()
@@ -258,37 +258,30 @@ export function LiveViewerExperience({
       />
  
       {/* Optional feature — only renders anything if the supplier has
-          selected at least one listing. Option A (agreed design):
-          "upcoming" is whatever's selected minus whatever's currently
-          active, computed fresh on every render from
-          activePresentation's own live-updating state above — not a
-          separate stored/removed queue. This is exactly why a listing
-          that's already been shown can still appear here again: if the
-          supplier switches away from it, it goes right back into this
-          list, matching how repeat-presentation actually works in this
-          product. "Shown earlier" (Option B) is purely informational,
-          from data already fetched — never affects what's listed. */}
-      {selectedListings.filter((listing) => listing.id !== activePresentation?.listing_id)
-        .length > 0 && (
+          selected at least one listing not yet presented. Simplified
+          design (2026-08-26): upcomingListings already excludes
+          anything ever presented in this session — including whatever's
+          currently active, which gets its presentations row the instant
+          it becomes active — so no filtering happens here at render
+          time at all. "Upcoming" is an accurate name again specifically
+          because this list only ever contains things genuinely not yet
+          shown; there's no tag to reconcile against the section title. */}
+      {upcomingListings.length > 0 && (
         <div className="flex flex-col gap-2 rounded-md border border-input p-4">
-          <h2 className="text-sm font-medium text-muted-foreground">Presented Listings</h2>
+          <h2 className="text-sm font-medium text-muted-foreground">Upcoming</h2>
           <ul className="flex flex-col gap-1">
-            {selectedListings
-              .filter((listing) => listing.id !== activePresentation?.listing_id)
-              .map((listing) => (
-                <li key={listing.id} className="flex items-center gap-2 text-sm">
-                  <span>{listing.title}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {listing.brand} · Grade {listing.declared_grade}
-                  </span>
-                  {listing.already_shown && (
-                    <span className="text-xs text-muted-foreground">Shown earlier</span>
-                  )}
-                </li>
-              ))}
+            {upcomingListings.map((listing) => (
+              <li key={listing.id} className="flex items-center gap-2 text-sm">
+                <span>{listing.title}</span>
+                <span className="text-xs text-muted-foreground">
+                  {listing.brand} · Grade {listing.declared_grade}
+                </span>
+              </li>
+            ))}
           </ul>
         </div>
       )}
     </div>
   )
 }
+ 

@@ -12,7 +12,7 @@ import { getLivePlaybackInfo } from '@/features/live-sessions/queries/get-live-p
 import { WebRtcPlayer } from '@/features/live-sessions/components/webrtc-player'
 import { LiveBroadcastAndGrading } from '@/features/live-sessions/components/live-broadcast-and-grading'
 import { LiveGradingResultViewer } from '@/features/live-sessions/components/live-grading-result-viewer'
-import { getSelectedListingsForLiveSession } from '@/features/live-sessions/queries/get-selected-listings-for-live-session'
+import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
 import { UpcomingListingsManager } from '@/features/live-sessions/components/upcoming-listings-manager'
 
 interface PresentPageProps {
@@ -44,7 +44,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session doesn't exist, or you don't have permission to manage it.
+          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -64,20 +64,22 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
   // for exactly that reason — everything else on this page (broadcast
   // controls, grading, actually presenting) genuinely does require Live
   // and stays gated on it.
-  const [allListings, selectedListings] = await Promise.all([
+  const [allListings, upcomingListings] = await Promise.all([
     getMyListings(supabase, profile.id),
     session.status === 'Ended'
       ? Promise.resolve([])
-      : getSelectedListingsForLiveSession(supabase, sessionId),
+      : getUpcomingListingsForLiveSession(supabase, sessionId),
   ])
  
-  // Pre-selection is scoped to Published only (matches
-  // live_session_selected_listings_insert_own's own RLS condition) —
-  // narrower than the existing ad-hoc presenting picker below, which
-  // also allows OutOfStock. See the migration's comment for why.
-  const publishedOrOutOfStockListings = allListings.filter((listing) => listing.status === 'Published' || listing.status === 'OutOfStock')
-  const selectedIds = new Set(selectedListings.map((listing) => listing.id))
-  const availableToSelect = publishedOrOutOfStockListings.filter((listing) => !selectedIds.has(listing.id))
+  // Widened (2026-08-27) to match live_session_selected_listings_insert_own's
+  // own RLS condition, which now also allows OutOfStock — same
+  // Published/OutOfStock eligibility already used by the existing ad-hoc
+  // presenting picker further down and by present_listing() itself.
+  const presentableListings = allListings.filter(
+    (listing) => listing.status === 'Published' || listing.status === 'OutOfStock'
+  )
+  const upcomingIds = new Set(upcomingListings.map((listing) => listing.id))
+  const availableToSelect = presentableListings.filter((listing) => !upcomingIds.has(listing.id))
  
   if (session.status !== 'Live') {
     return (
@@ -92,7 +94,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           <h1 className="text-2xl font-semibold">{session.title}</h1>
           <p className="text-sm text-muted-foreground">
             This session is currently {session.status}. Broadcasting, grading, and presenting
-            are only available once it's Live.
+            are only available once it&apos;s Live.
           </p>
         </div>
  
@@ -105,7 +107,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           <UpcomingListingsManager
             liveSessionId={sessionId}
             availableToSelect={availableToSelect}
-            initialSelected={selectedListings}
+            initialUpcoming={upcomingListings}
           />
         )}
       </main>
@@ -125,12 +127,10 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
   // offering Draft/Archived at all was the actual gap). getMyListings()
   // itself is intentionally left unfiltered — it also backs the general
   // listing-management page, where a supplier should see everything
-  // regardless of status — this filter is specific to what's actually
-  // presentable here, matching the same Published/OutOfStock condition
-  // now enforced in present_listing() itself.
-  const listings = allListings.filter(
-    (listing) => listing.status === 'Published' || listing.status === 'OutOfStock'
-  )
+  // regardless of status. presentableListings (computed above, now
+  // shared with the pre-selection filter above too) is exactly what's
+  // actually presentable here.
+  const listings = presentableListings
  
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
@@ -152,7 +152,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       <UpcomingListingsManager
         liveSessionId={sessionId}
         availableToSelect={availableToSelect}
-        initialSelected={selectedListings}
+        initialUpcoming={upcomingListings}
       />
  
       {/* Primary supplier broadcast path (Milestone C) — browser
@@ -226,3 +226,4 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     </main>
   )
 }
+ 

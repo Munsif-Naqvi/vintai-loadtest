@@ -7,7 +7,7 @@ import {
 import { getPublicLivePlaybackInfo } from '@/features/live-sessions/queries/get-public-live-playback-info'
 import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
-import { getSelectedListingsForLiveSession } from '@/features/live-sessions/queries/get-selected-listings-for-live-session'
+import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
 import { LiveViewerExperience } from '@/features/live-sessions/components/live-viewer-experience'
  
 interface WatchPageProps {
@@ -43,7 +43,7 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
     )
   }
  
-  const [activePresentation, playbackInfo, viewerProfile, selectedListings] = await Promise.all([
+  const [activePresentation, playbackInfo, viewerProfile, upcomingListings] = await Promise.all([
     getActivePresentation(supabase, sessionId),
     getPublicLivePlaybackInfo(supabase, sessionId),
     // Not an access gate for this page — the live session itself stays
@@ -57,7 +57,7 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
     // reactively from here via postgres_changes (both a selection
     // change and a presentation change can affect what this list shows,
     // per that component's own subscriptions).
-    getSelectedListingsForLiveSession(supabase, sessionId),
+    getUpcomingListingsForLiveSession(supabase, sessionId),
   ])
  
   // Fetched server-side purely to avoid an extra client round-trip on
@@ -82,7 +82,7 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
         initialListingDetails={initialListingDetails}
         playbackInfo={playbackInfo}
         viewerRole={viewerProfile?.role ?? null}
-        initialSelectedListings={selectedListings}
+        initialUpcomingListings={upcomingListings}
       />
     </main>
   )
