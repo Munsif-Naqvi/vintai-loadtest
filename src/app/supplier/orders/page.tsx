@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getSupplierOrders } from '@/features/orders/queries/get-supplier-orders'
-import { FulfillOrderButton } from '@/features/orders/components/fulfill-order-button'
+import { ShipOrderButton } from '@/features/orders/components/ship-order-button'
 
 // Authentication/authorization for this route are already enforced by the
 // Proxy + authorizeRoute() before this page renders, same as every other
@@ -58,13 +58,13 @@ export default async function SupplierOrdersPage() {
               </Link>
 
               {order.status === 'Paid' ? (
-                <FulfillOrderButton
+                <ShipOrderButton
                   orderId={order.id}
                   orderNumber={order.order_number}
                   recipientName={order.recipient_name}
                 />
-              ) : order.status === 'Fulfilled' ? (
-                <span className="text-xs text-emerald-600">Fulfilled</span>
+              ) : order.status === 'Shipped' ? (
+                <span className="text-xs text-emerald-600">Shipped</span>
               ) : (
                 <span className="text-xs text-muted-foreground">{order.status}</span>
               )}

@@ -51,7 +51,7 @@ export function CompleteOrderButton({ orderId, orderNumber }: CompleteOrderButto
           <AlertDialogHeader>
             <AlertDialogTitle>Mark order {orderNumber} as received?</AlertDialogTitle>
             <AlertDialogDescription>
-              Confirming will mark order {orderNumber} as completed. This cannot be undone.
+              Confirming will mark order {orderNumber} as Completed. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import type { FulfillOrderResult, FulfillOrderOutcome } from '../types'
+import type { ShipOrderResult, ShippedOrderOutcome } from '../types'
 
 // The actual authorization/ownership enforcement is entirely inside
 // fulfill_order() (SECURITY DEFINER, checking auth.uid() against
@@ -13,11 +13,11 @@ import type { FulfillOrderResult, FulfillOrderOutcome } from '../types'
 //
 // Bound with the target orderId via .bind(null, orderId) at the call
 // site, matching endLiveSession's own convention exactly.
-export async function fulfillOrder(
+export async function shipOrder(
   orderId: string,
-  _previousState: FulfillOrderResult | null,
+  _previousState: ShipOrderResult | null,
   _formData: FormData
-): Promise<FulfillOrderResult> {
+): Promise<ShipOrderResult> {
   const supabase = await createClient()
 
   const {
@@ -25,7 +25,7 @@ export async function fulfillOrder(
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return { success: false, error: 'You must be signed in to fulfill an order.' }
+    return { success: false, error: 'You must be signed in to ship an order.' }
   }
 
   const profile = await getProfileById(supabase, user.id)
@@ -35,17 +35,17 @@ export async function fulfillOrder(
   }
 
   if (profile.role !== 'supplier') {
-    return { success: false, error: 'Only suppliers can fulfill orders.' }
+    return { success: false, error: 'Only suppliers can ship orders.' }
   }
 
-  const { data, error } = await supabase.rpc('fulfill_order', { p_order_id: orderId })
+  const { data, error } = await supabase.rpc('ship_order', { p_order_id: orderId })
 
   if (error) {
     return { success: false, error: 'This order could not be fulfilled.' }
   }
 
   const outcome = (Array.isArray(data) ? data[0]?.outcome : undefined) as
-    | FulfillOrderOutcome
+    | ShippedOrderOutcome
     | undefined
 
   if (!outcome || outcome === 'not_found') {

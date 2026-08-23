@@ -1,4 +1,4 @@
-export type OrderStatus = 'Pending' | 'Paid' | 'Fulfilled' | 'Completed' | 'Payment Failed'
+export type OrderStatus = 'Pending' | 'Paid' | 'Shipped' | 'Completed' | 'Payment Failed'
 
 // The shipping snapshot taken at purchase time. state/address_line_2 are
 // nullable — county/region/state and a second address line genuinely
@@ -89,10 +89,10 @@ export type ConfirmPaidOutcome = 'confirmed' | 'already_paid' | 'invalid_state' 
 // outcome values exactly. 'not_found' deliberately covers both a
 // genuinely nonexistent order AND one that exists but isn't owned by the
 // calling supplier — the RPC never distinguishes these to the caller.
-export type FulfillOrderOutcome = 'fulfilled' | 'already_fulfilled' | 'not_paid' | 'not_found'
+export type ShippedOrderOutcome = 'shipped' | 'already_shipped' | 'not_paid' | 'not_found'
 
-export type FulfillOrderResult =
-  | { success: true; outcome: FulfillOrderOutcome }
+export type ShipOrderResult =
+  | { success: true; outcome: ShippedOrderOutcome }
   | { success: false; error: string }
 
 // Returned by complete_order (order completion flow). Same mirroring
@@ -102,7 +102,7 @@ export type FulfillOrderResult =
 export type CompleteOrderOutcome =
   | 'completed'
   | 'already_completed'
-  | 'not_fulfilled'
+  | 'not_shipped'
   | 'not_found'
 
 export type CompleteOrderResult =

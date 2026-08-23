@@ -4,7 +4,7 @@ import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-p
 import { createClient } from '@/lib/supabase/server'
 import { getSupplierOrderDetail } from '@/features/orders/queries/get-supplier-order-detail'
 import { getCountryName } from '@/data/countries'
-import { FulfillOrderButton } from '@/features/orders/components/fulfill-order-button'
+import { ShipOrderButton } from '@/features/orders/components/ship-order-button'
 
 interface SupplierOrderDetailPageProps {
   params: Promise<{ orderId: string }>
@@ -95,20 +95,20 @@ export default async function SupplierOrderDetailPage({
       </section>
 
       <section className="flex flex-col gap-2 rounded-md border border-input p-4">
-        <h2 className="text-sm font-medium text-muted-foreground">Fulfillment</h2>
+        <h2 className="text-sm font-medium text-muted-foreground">Shippment</h2>
         {order.status === 'Paid' && (
-          <FulfillOrderButton
+          <ShipOrderButton
             orderId={order.id}
             orderNumber={order.order_number}
             recipientName={order.recipient_name}
           />
         )}
-        {order.status === 'Fulfilled' && (
-          <span className="text-xs text-emerald-600">Fulfilled</span>
+        {order.status === 'Shipped' && (
+          <span className="text-xs text-emerald-600">Shipped</span>
         )}
-        {order.status !== 'Paid' && order.status !== 'Fulfilled' && (
+        {order.status !== 'Paid' && order.status !== 'Shipped' && (
           <span className="text-xs text-muted-foreground">
-            No fulfillment action available for status: {order.status}
+            No shippment action available for status: {order.status}
           </span>
         )}
       </section>

@@ -164,7 +164,7 @@ function PaymentForm({
     return (
       <div className="rounded-md border border-input p-4">
         <p className="text-sm text-muted-foreground">
-          Your payment is being confirmed. Please don&apos;t try again yet.
+          Your payment is being confirmed. Please don't try again yet.
         </p>
       </div>
     )

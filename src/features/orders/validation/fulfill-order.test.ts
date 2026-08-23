@@ -5,7 +5,7 @@ vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi
 
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import { fulfillOrder } from '../actions/fulfill-order'
+import { shipOrder } from '../actions/ship-order'
 
 const VERIFIED_SUPPLIER = { id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }
 const RESELLER = { id: 'buyer-1', role: 'reseller', supplier_verification_status: 'NotApplied' }
@@ -20,24 +20,24 @@ beforeEach(() => {
   vi.mocked(getProfileById).mockReset()
 })
 
-describe('fulfillOrder', () => {
-  it('supplier can fulfill their own Paid order', async () => {
+describe('shipOrder', () => {
+  it('supplier can ship their own Paid order', async () => {
     vi.mocked(getProfileById).mockResolvedValue(VERIFIED_SUPPLIER as any)
-    const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'fulfilled' }])
+    const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'shipped' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('order-1', null, new FormData())
+    const result = await shipOrder('order-1', null, new FormData())
 
-    expect(result).toEqual({ success: true, outcome: 'fulfilled' })
-    expect(supabase.rpc).toHaveBeenCalledWith('fulfill_order', { p_order_id: 'order-1' })
+    expect(result).toEqual({ success: true, outcome: 'shipped' })
+    expect(supabase.rpc).toHaveBeenCalledWith('ship_order', { p_order_id: 'order-1' })
   })
 
-  it('a reseller cannot fulfill an order — rejected before the RPC is even called', async () => {
+  it('a reseller cannot ship an order — rejected before the RPC is even called', async () => {
     vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
     const supabase = makeSupabase(null)
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('order-1', null, new FormData())
+    const result = await shipOrder('order-1', null, new FormData())
 
     expect(result.success).toBe(false)
     expect(supabase.rpc).not.toHaveBeenCalled()
@@ -48,7 +48,7 @@ describe('fulfillOrder', () => {
     const supabase = makeSupabase([{ order_id: null, outcome: 'not_found' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('someone-elses-order', null, new FormData())
+    const result = await shipOrder('someone-elses-order', null, new FormData())
 
     expect(result.success).toBe(false)
     if (!result.success) {
@@ -56,12 +56,12 @@ describe('fulfillOrder', () => {
     }
   })
 
-  it('a Pending order cannot be fulfilled (RPC returns not_paid)', async () => {
+  it('a Pending order cannot be shipped (RPC returns not_paid)', async () => {
     vi.mocked(getProfileById).mockResolvedValue(VERIFIED_SUPPLIER as any)
     const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'not_paid' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('order-1', null, new FormData())
+    const result = await shipOrder('order-1', null, new FormData())
 
     expect(result.success).toBe(false)
     if (!result.success) {
@@ -69,34 +69,34 @@ describe('fulfillOrder', () => {
     }
   })
 
-  it('a Payment Failed order cannot be fulfilled (same not_paid outcome — RPC only special-cases Paid and Fulfilled)', async () => {
+  it('a Payment Failed order cannot be shipped (same not_paid outcome — RPC only special-cases Paid and Fulfilled)', async () => {
     vi.mocked(getProfileById).mockResolvedValue(VERIFIED_SUPPLIER as any)
     const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'not_paid' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('order-1', null, new FormData())
+    const result = await shipOrder('order-1', null, new FormData())
 
     expect(result.success).toBe(false)
   })
 
-  it('a Completed order cannot be fulfilled (same not_paid outcome)', async () => {
+  it('a Completed order cannot be shipped (same not_paid outcome)', async () => {
     vi.mocked(getProfileById).mockResolvedValue(VERIFIED_SUPPLIER as any)
     const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'not_paid' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('order-1', null, new FormData())
+    const result = await shipOrder('order-1', null, new FormData())
 
     expect(result.success).toBe(false)
   })
 
-  it('an already-Fulfilled order is handled idempotently — reported as success, not an error', async () => {
+  it('an already-Shipped order is handled idempotently — reported as success, not an error', async () => {
     vi.mocked(getProfileById).mockResolvedValue(VERIFIED_SUPPLIER as any)
-    const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'already_fulfilled' }])
+    const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'already_shipped' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('order-1', null, new FormData())
+    const result = await shipOrder('order-1', null, new FormData())
 
-    expect(result).toEqual({ success: true, outcome: 'already_fulfilled' })
+    expect(result).toEqual({ success: true, outcome: 'already_shipped' })
   })
 
   it('surfaces a generic error if the RPC call itself errors, without leaking raw DB error text', async () => {
@@ -104,7 +104,7 @@ describe('fulfillOrder', () => {
     const supabase = makeSupabase(null, { message: 'raw postgres internals should not leak' })
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('order-1', null, new FormData())
+    const result = await shipOrder('order-1', null, new FormData())
 
     expect(result.success).toBe(false)
     if (!result.success) {
@@ -116,7 +116,7 @@ describe('fulfillOrder', () => {
     const supabase = { auth: { getUser: vi.fn().mockResolvedValue({ data: { user: null } }) }, rpc: vi.fn() }
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
-    const result = await fulfillOrder('order-1', null, new FormData())
+    const result = await shipOrder('order-1', null, new FormData())
 
     expect(result.success).toBe(false)
     expect(supabase.rpc).not.toHaveBeenCalled()

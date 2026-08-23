@@ -55,10 +55,10 @@ export async function completeOrder(
     }
   }
 
-  if (outcome === 'not_fulfilled') {
+  if (outcome === 'not_shipped') {
     return {
       success: false,
-      error: 'Only orders that are currently Fulfilled can be marked as received.',
+      error: 'Only orders that are currently Shipped can be marked as received.',
     }
   }
 

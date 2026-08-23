@@ -113,13 +113,13 @@ export default async function ResellerOrderDetailPage({
 
       <section className="flex flex-col gap-2 rounded-md border border-input p-4">
         <h2 className="text-sm font-medium text-muted-foreground">Completion</h2>
-        {order.status === 'Fulfilled' && (
+        {order.status === 'Shipped' && (
           <CompleteOrderButton orderId={order.id} orderNumber={order.order_number} />
         )}
         {order.status === 'Completed' && (
           <span className="text-xs text-emerald-600">Completed</span>
         )}
-        {order.status !== 'Fulfilled' && order.status !== 'Completed' && (
+        {order.status !== 'Shipped' && order.status !== 'Completed' && (
           <span className="text-xs text-muted-foreground">
             Not yet available for status: {order.status}
           </span>

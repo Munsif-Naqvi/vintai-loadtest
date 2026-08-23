@@ -5,7 +5,7 @@ import type { OrderStatus } from '../types'
 const ALL_LOCKED_STATES: OrderStatus[] = [
   'Pending',
   'Paid',
-  'Fulfilled',
+  'Shipped',
   'Completed',
   'Payment Failed',
 ]
@@ -30,8 +30,8 @@ describe('getOrderStatusDescription — all five locked states render correctly'
     expect(getOrderStatusDescription('Paid')).toContain('supplier')
   })
 
-  it('Fulfilled is described as shipped', () => {
-    expect(getOrderStatusDescription('Fulfilled')).toContain('shipped')
+  it('Shipped is described as shipped', () => {
+    expect(getOrderStatusDescription('Shipped')).toContain('shipped')
   })
 
   it('Payment Failed is clearly described as unsuccessful', () => {

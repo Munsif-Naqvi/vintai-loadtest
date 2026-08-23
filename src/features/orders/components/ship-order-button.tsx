@@ -13,10 +13,10 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { fulfillOrder } from '../actions/fulfill-order'
-import type { FulfillOrderResult } from '../types'
+import { shipOrder } from '../actions/ship-order'
+import type { ShipOrderResult } from '../types'
 
-interface FulfillOrderButtonProps {
+interface ShipOrderButtonProps {
   orderId: string
   orderNumber: string
   recipientName: string | null
@@ -24,31 +24,31 @@ interface FulfillOrderButtonProps {
 
 // UI visibility is decided by the caller (only rendered for orders
 // currently Paid) — this component does not re-check eligibility itself;
-// fulfill_order()'s own atomic, conditional UPDATE is the actual
+// ship_order()'s own atomic, conditional UPDATE is the actual
 // enforcement point regardless of what this button does or doesn't show.
 //
 // Confirmation added (order-completion-flow milestone): clicking "Mark
-// Fulfilled" no longer submits immediately — it opens an AlertDialog
+// Shipped" no longer submits immediately — it opens an AlertDialog
 // naming the specific order and recipient, and only the explicit
 // "Confirm" action inside it actually submits the form. Cancelling (or
 // dismissing the dialog any other way) submits nothing at all, so the
 // order is left completely unchanged — this falls out naturally from
 // the form only existing inside the dialog's own confirm action, not
 // from any extra guard logic.
-export function FulfillOrderButton({
+export function ShipOrderButton({
   orderId,
   orderNumber,
   recipientName,
-}: FulfillOrderButtonProps) {
-  const fulfillThisOrder = fulfillOrder.bind(null, orderId)
+}: ShipOrderButtonProps) {
+  const shipThisOrder = shipOrder.bind(null, orderId)
 
-  const [state, formAction, isPending] = useActionState<FulfillOrderResult | null, FormData>(
-    fulfillThisOrder,
+  const [state, formAction, isPending] = useActionState<ShipOrderResult | null, FormData>(
+    shipThisOrder,
     null
   )
 
   if (state?.success) {
-    return <span className="text-xs text-emerald-600">Fulfilled</span>
+    return <span className="text-xs text-emerald-600">Shipped</span>
   }
 
   return (
@@ -57,11 +57,11 @@ export function FulfillOrderButton({
         <AlertDialogTrigger
           render={<Button type="button" variant="outline" size="sm" disabled={isPending} />}
         >
-          {isPending ? 'Marking…' : 'Mark Fulfilled'}
+          {isPending ? 'Marking…' : 'Mark Shipped'}
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Mark order {orderNumber} as fulfilled?</AlertDialogTitle>
+            <AlertDialogTitle>Mark order {orderNumber} as shipped?</AlertDialogTitle>
             <AlertDialogDescription>
               This confirms order {orderNumber} has been shipped to{' '}
               {recipientName ?? 'the recipient'}. This cannot be undone.

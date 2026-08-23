@@ -60,7 +60,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   // only so this switch is exhaustive against the full existing
   // OrderStatus type without a default-case fallthrough hiding a real
   // gap.
-  if (order.status === 'Fulfilled' || order.status === 'Completed') {
+  if (order.status === 'Shipped' || order.status === 'Completed') {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
         <OrderResultDisplay status="Paid" />
