@@ -12,6 +12,8 @@ import { getLivePlaybackInfo } from '@/features/live-sessions/queries/get-live-p
 import { WebRtcPlayer } from '@/features/live-sessions/components/webrtc-player'
 import { LiveBroadcastAndGrading } from '@/features/live-sessions/components/live-broadcast-and-grading'
 import { LiveGradingResultViewer } from '@/features/live-sessions/components/live-grading-result-viewer'
+import { getSelectedListingsForLiveSession } from '@/features/live-sessions/queries/get-selected-listings-for-live-session'
+import { UpcomingListingsManager } from '@/features/live-sessions/components/upcoming-listings-manager'
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
@@ -42,7 +44,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
+          This live session doesn't exist, or you don't have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -53,26 +55,64 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       </main>
     )
   }
+ 
+  // Pre-selection (Upcoming Listings) is deliberately available
+  // regardless of session status — a session can be Scheduled up to 12
+  // hours before going live, and a supplier may want to curate/adjust
+  // their selection well before then, or even publish a new listing in
+  // the meantime. Fetched here, before the Live/non-Live branch below,
+  // for exactly that reason — everything else on this page (broadcast
+  // controls, grading, actually presenting) genuinely does require Live
+  // and stays gated on it.
+  const [allListings, selectedListings] = await Promise.all([
+    getMyListings(supabase, profile.id),
+    session.status === 'Ended'
+      ? Promise.resolve([])
+      : getSelectedListingsForLiveSession(supabase, sessionId),
+  ])
+ 
+  // Pre-selection is scoped to Published only (matches
+  // live_session_selected_listings_insert_own's own RLS condition) —
+  // narrower than the existing ad-hoc presenting picker below, which
+  // also allows OutOfStock. See the migration's comment for why.
+  const publishedOrOutOfStockListings = allListings.filter((listing) => listing.status === 'Published' || listing.status === 'OutOfStock')
+  const selectedIds = new Set(selectedListings.map((listing) => listing.id))
+  const availableToSelect = publishedOrOutOfStockListings.filter((listing) => !selectedIds.has(listing.id))
  
   if (session.status !== 'Live') {
     return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">
-          This session is currently {session.status}. You can only present listings while a
-          session is Live.
-        </p>
-        <Link
-          href="/supplier/live-sessions"
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          Back to Live Sessions
-        </Link>
+      <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
+        <div className="flex flex-col gap-2">
+          <Link
+            href="/supplier/live-sessions"
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            ← Back to Live Sessions
+          </Link>
+          <h1 className="text-2xl font-semibold">{session.title}</h1>
+          <p className="text-sm text-muted-foreground">
+            This session is currently {session.status}. Broadcasting, grading, and presenting
+            are only available once it's Live.
+          </p>
+        </div>
+ 
+        {/* Available while Scheduled specifically so a supplier can
+            curate their selection well ahead of going live, including
+            after publishing something new in the meantime — see the
+            comment above. Not shown at all once the session has Ended,
+            since nothing more will ever be presented. */}
+        {session.status === 'Scheduled' && (
+          <UpcomingListingsManager
+            liveSessionId={sessionId}
+            availableToSelect={availableToSelect}
+            initialSelected={selectedListings}
+          />
+        )}
       </main>
     )
   }
  
-  const [allListings, activePresentation, playbackInfo] = await Promise.all([
-    getMyListings(supabase, profile.id),
+  const [activePresentation, playbackInfo] = await Promise.all([
     getActivePresentation(supabase, sessionId),
     getLivePlaybackInfo(supabase, sessionId, profile.id),
   ])
@@ -108,6 +148,12 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
         </p>
         <ViewBroadcastDetailsButton sessionId={sessionId} />
       </div>
+ 
+      <UpcomingListingsManager
+        liveSessionId={sessionId}
+        availableToSelect={availableToSelect}
+        initialSelected={selectedListings}
+      />
  
       {/* Primary supplier broadcast path (Milestone C) — browser
           camera/mic direct to Cloudflare. The RTMPS/OBS credentials

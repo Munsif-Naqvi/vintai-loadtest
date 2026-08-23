@@ -1,0 +1,19 @@
+-- Migration: add public.live_session_selected_listings to the
+-- supabase_realtime publication.
+--
+-- Same reasoning as 20260817000000_presentations_realtime_publication.sql
+-- for presentations: required for postgres_changes subscriptions to
+-- work at all — separate from, and in addition to, table RLS.
+-- live_session_selected_listings already has
+-- live_session_selected_listings_select_public (RLS), which permits
+-- public reads while the parent live_session is Scheduled or Live —
+-- that existing policy is what makes postgres_changes safe to use here:
+-- a viewer only receives change events for rows they could already
+-- SELECT.
+--
+-- This was deliberately deferred in the original migration
+-- (20260825000000_live_session_listing_preselection.sql) — shipping the
+-- once-per-page-load version first, adding realtime only once it was
+-- confirmed to actually be wanted. No schema change was needed to add
+-- this; exactly the one-line addition anticipated at the time.
+alter publication supabase_realtime add table public.live_session_selected_listings;
