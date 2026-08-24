@@ -8,6 +8,9 @@ import { Label } from '@/components/ui/label'
 import { initiatePurchase } from '../actions/initiate-purchase'
 import { CheckoutForm } from './checkout-form'
 import { COUNTRIES } from '@/data/countries'
+import { isPhoneValidForCountry, getPhoneValidationErrorMessage } from '@/data/phone'
+import { getCountryCallingCode } from 'libphonenumber-js'
+import type { CountryCode } from 'libphonenumber-js'
 import type { ShippingInput } from '../types'
 
 interface CheckoutFlowProps {
@@ -49,6 +52,12 @@ export function CheckoutFlow({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [addressRecognized, setAddressRecognized] = useState<boolean | null>(null)
   const [paymentOutcome, setPaymentOutcome] = useState<'Paid' | 'Payment Failed' | null>(null)
+  // Immediate client-side feedback only — never what actually blocks
+  // submission. The server (shippingSchema's own country-aware check,
+  // via the exact same isPhoneValidForCountry function) is what's
+  // authoritative; this exists purely so a reseller sees a problem
+  // before waiting on a round trip, not instead of the server check.
+  const [phoneError, setPhoneError] = useState<string | null>(null)
   const [orderInfo, setOrderInfo] = useState<{ orderId: string; clientSecret: string } | null>(
     null
   )
@@ -57,6 +66,46 @@ export function CheckoutFlow({
 
   function updateField<K extends keyof ShippingInput>(field: K, value: string) {
     setShipping((current) => ({ ...current, [field]: value }))
+  }
+
+  // Country changing resets phone entirely, per this milestone's
+  // explicit requirement — a number that was valid/meaningful under the
+  // old country's numbering plan is not silently reinterpreted under
+  // the new one; the reseller re-enters it deliberately instead.
+  function handleCountryChange(value: string) {
+    setShipping((current) => ({ ...current, country: value, phone: '' }))
+    setPhoneError(null)
+  }
+
+  // Non-blocking: only ever sets a message for immediate feedback. Real
+  // enforcement is server-side (shippingSchema), which independently
+  // re-parses using the exact same underlying library — this never
+  // substitutes for that, per this milestone's explicit "do not trust
+  // ... a client-generated normalized number" requirement (nothing here
+  // is even sent to the server; it's purely a local hint).
+  function handlePhoneBlur() {
+    if (!shipping.phone || !shipping.country) {
+      setPhoneError(null)
+      return
+    }
+    if (!isPhoneValidForCountry(shipping.phone, shipping.country)) {
+      setPhoneError(getPhoneValidationErrorMessage(shipping.country))
+    } else {
+      setPhoneError(null)
+    }
+  }
+
+  // Defensive wrapper, not called directly in JSX — every one of the 43
+  // codes offered by the dropdown was individually confirmed against
+  // libphonenumber-js before being included in COUNTRIES, so this
+  // should never actually hit the catch branch in practice; still
+  // guarded rather than letting a thrown error crash the render.
+  function displayCallingCode(countryCode: string): string {
+    try {
+      return `+${getCountryCallingCode(countryCode as CountryCode)}`
+    } catch {
+      return ''
+    }
   }
 
   async function handleSubmitShipping() {
@@ -128,8 +177,8 @@ export function CheckoutFlow({
           )}
           {addressRecognized === false && (
             <p className="mt-2 text-sm text-muted-foreground">
-              We couldn&apos;t automatically verify this address, but your order will still
-              proceed — please double-check it&apos;s correct.
+              We couldn't automatically verify this address, but your order will still
+              proceed — please double-check it's correct.
             </p>
           )}
         </div>
@@ -175,24 +224,12 @@ export function CheckoutFlow({
         </div>
 
         <div className="flex flex-col gap-1">
-          <Label htmlFor="phone">Phone number</Label>
-          <Input
-            id="phone"
-            type="tel"
-            required
-            maxLength={50}
-            value={shipping.phone}
-            onChange={(event) => updateField('phone', event.target.value)}
-          />
-        </div>
-
-        <div className="flex flex-col gap-1">
           <Label htmlFor="country">Country</Label>
           <select
             id="country"
             required
             value={shipping.country}
-            onChange={(event) => updateField('country', event.target.value)}
+            onChange={(event) => handleCountryChange(event.target.value)}
             className="rounded-md border border-input bg-transparent px-3 py-2 text-sm"
           >
             <option value="" disabled>
@@ -204,6 +241,38 @@ export function CheckoutFlow({
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="phone">Phone number</Label>
+          {/* Calling code visually separated from the local number,
+              per this milestone's explicit preference — the reseller
+              never types the international prefix themselves; it's
+              derived entirely from the selected country. Disabled
+              (not just hidden) until a country is chosen, since there
+              is no calling code to show yet. */}
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 items-center rounded-md border border-input bg-muted px-3 text-sm text-muted-foreground">
+              {shipping.country ? displayCallingCode(shipping.country) || '+--' : '+--'}
+            </span>
+            <Input
+              id="phone"
+              type="tel"
+              required
+              disabled={!shipping.country}
+              maxLength={50}
+              placeholder={shipping.country ? 'e.g. 7911 123456' : 'Select a country first'}
+              value={shipping.phone}
+              onChange={(event) => updateField('phone', event.target.value)}
+              onBlur={handlePhoneBlur}
+              className="flex-1"
+            />
+          </div>
+          {phoneError && (
+            <p role="alert" className="text-xs text-destructive">
+              {phoneError}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-1">
