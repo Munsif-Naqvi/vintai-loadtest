@@ -10,6 +10,7 @@ import { PresentListingButton } from '@/features/presentations/components/presen
 import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
 import { getLivePlaybackInfo } from '@/features/live-sessions/queries/get-live-playback-info'
 import { WebRtcPlayer } from '@/features/live-sessions/components/webrtc-player'
+import { LiveViewerCount } from '@/features/live-sessions/components/live-viewer-count'
 import { LiveBroadcastAndGrading } from '@/features/live-sessions/components/live-broadcast-and-grading'
 import { LiveGradingResultViewer } from '@/features/live-sessions/components/live-grading-result-viewer'
 import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
@@ -44,7 +45,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     return (
       <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
         <p className="text-sm text-muted-foreground">
-          This live session doesn&apos;t exist, or you don&apos;t have permission to manage it.
+          This live session doesn't exist, or you don't have permission to manage it.
         </p>
         <Link
           href="/supplier/live-sessions"
@@ -94,7 +95,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           <h1 className="text-2xl font-semibold">{session.title}</h1>
           <p className="text-sm text-muted-foreground">
             This session is currently {session.status}. Broadcasting, grading, and presenting
-            are only available once it&apos;s Live.
+            are only available once it's Live.
           </p>
         </div>
  
@@ -168,7 +169,16 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       />
  
       {playbackInfo.status === 'ready' && (
-        <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
+        <>
+          {/* Deliberately NOT passing liveSessionId/countAsViewer here —
+              this is the supplier's own self-preview of their own
+              broadcast, not a real viewer. Passing those would
+              incorrectly count the supplier watching their own stream.
+              LiveViewerCount below is still shown, independently — it
+              only reads the count, it never registers anyone. */}
+          <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
+          <LiveViewerCount liveSessionId={sessionId} />
+        </>
       )}
  
       {playbackInfo.status === 'no_stream_id' && (

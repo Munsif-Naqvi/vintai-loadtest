@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { WebRtcPlayer } from './webrtc-player'
+import { LiveViewerCount } from './live-viewer-count'
 import { LiveGradingResultViewer } from './live-grading-result-viewer'
 import { BuyNowForm } from '@/features/orders/components/buy-now-form'
 import { getPresentedListingDetails } from '@/features/presentations/actions/get-presented-listing'
@@ -201,7 +202,14 @@ export function LiveViewerExperience({
   return (
     <div className="flex flex-col gap-4">
       {playbackInfo.status === 'ready' && (
-        <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
+        <>
+          <WebRtcPlayer
+            playbackUrl={playbackInfo.webRtcPlaybackUrl}
+            liveSessionId={sessionId}
+            countAsViewer
+          />
+          <LiveViewerCount liveSessionId={sessionId} />
+        </>
       )}
  
       {playbackInfo.status === 'no_stream_id' && (

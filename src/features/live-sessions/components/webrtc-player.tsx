@@ -2,9 +2,25 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import {
+  registerLiveSessionViewer,
+  heartbeatLiveSessionViewer,
+  unregisterLiveSessionViewer,
+} from '../actions/viewer-presence'
+import { VIEWER_HEARTBEAT_INTERVAL_MS } from '../viewer-presence-constants'
 
 interface WebRtcPlayerProps {
   playbackUrl: string
+  // Explicit opt-in. WebRtcPlayer is also rendered on the supplier's
+  // own present page as a self-preview of their own broadcast — without
+  // this being opt-in, that preview connection would incorrectly
+  // register as a viewer, inflating the count by one every time a
+  // supplier watches their own stream. Only the reseller-facing usage
+  // (LiveViewerExperience) passes both of these; the supplier's preview
+  // usage passes neither and this whole subsystem stays completely
+  // inert there.
+  liveSessionId?: string
+  countAsViewer?: boolean
 }
 
 type PlaybackState = 'connecting' | 'live' | 'connection_lost' | 'error'
@@ -26,13 +42,26 @@ const ICE_SERVERS: RTCIceServer[] = [
 ]
 const RETRY_DELAYS_MS = [2000, 3000, 5000, 5000, 8000, 8000, 10000]
 
-export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
+export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebRtcPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const pcRef = useRef<RTCPeerConnection | null>(null)
   const [state, setState] = useState<PlaybackState>('connecting')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [retryIndex, setRetryIndex] = useState(0)
   const [manualRetryToken, setManualRetryToken] = useState(0)
+
+  // Viewer presence — persists across the WHOLE component lifetime, not
+  // reset per connect-effect run. This distinction matters: retryIndex/
+  // manualRetryToken changing re-runs the connect effect below (and
+  // therefore re-runs ITS cleanup, which closes the old
+  // RTCPeerConnection) on every retry — but a retry is a reconnect, not
+  // the viewer leaving. Refs here (rather than effect-local state) are
+  // what let a reconnect reuse the SAME viewer token instead of
+  // registering a fresh one and inflating the count for what's really
+  // one continuous viewer having a network blip. Only the outer,
+  // empty-dependency effect further down (true unmount) clears these.
+  const viewerTokenRef = useRef<string | null>(null)
+  const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Temporary diagnostic logging — remove once mobile playback quality
   // is confirmed acceptable. Polls the actual inbound video stats
@@ -65,6 +94,49 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
 
   useEffect(() => {
     let cancelled = false
+
+    // Auxiliary only — every operation here is independently
+    // fire-and-forget; nothing in this function can throw in a way that
+    // affects the surrounding playback connection. Registers exactly
+    // once per component lifetime (guarded by viewerTokenRef already
+    // being set) — a reconnect calling this again is a no-op past that
+    // guard, which is the whole point.
+    async function startViewerPresenceIfNeeded() {
+      if (!countAsViewer || !liveSessionId || viewerTokenRef.current) {
+        return
+      }
+      const token = await registerLiveSessionViewer(liveSessionId)
+      if (cancelled || !token) {
+        return
+      }
+      viewerTokenRef.current = token
+      startHeartbeat(token, liveSessionId)
+    }
+
+    function startHeartbeat(token: string, sessionId: string) {
+      if (heartbeatIntervalRef.current) {
+        return
+      }
+      heartbeatIntervalRef.current = setInterval(async () => {
+        const stillPresent = await heartbeatLiveSessionViewer(token, sessionId)
+        // A heartbeat reporting the token is gone (expired server-side,
+        // e.g. after an unusually long connection_lost period) is
+        // self-healed by simply clearing the ref — the next successful
+        // 'connected' transition will register a fresh token. Never
+        // surfaced to the viewer; this is purely internal bookkeeping.
+        if (!stillPresent && viewerTokenRef.current === token) {
+          viewerTokenRef.current = null
+          stopHeartbeat()
+        }
+      }, VIEWER_HEARTBEAT_INTERVAL_MS)
+    }
+
+    function stopHeartbeat() {
+      if (heartbeatIntervalRef.current) {
+        clearInterval(heartbeatIntervalRef.current)
+        heartbeatIntervalRef.current = null
+      }
+    }
 
     function waitForIceGatheringComplete(pc: RTCPeerConnection): Promise<void> {
       // Same bounded-wait fix as BrowserBroadcaster — see that file's
@@ -170,8 +242,20 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
             setState('live')
             setRetryIndex(0)
             startInboundStatsLogging(pc)
+            startViewerPresenceIfNeeded()
           } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
             setState('connection_lost')
+            // Stop heartbeating a dead connection, but deliberately do
+            // NOT unregister/clear viewerTokenRef here — a reconnect
+            // (via the retry mechanism below, or the manual Reconnect
+            // button) may revive the same underlying viewing session,
+            // and reusing the existing token avoids inflating the count
+            // for what's really one viewer having a network blip. If
+            // the viewer genuinely doesn't come back, server-side
+            // expiration (not this event) is what removes them from the
+            // count — exactly the "never depend exclusively on the
+            // leave event" principle this feature is built around.
+            stopHeartbeat()
           }
         }
 
@@ -215,10 +299,27 @@ export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
 
     return () => {
       cancelled = true
+      stopHeartbeat()
       pcRef.current?.close()
       pcRef.current = null
     }
-  }, [playbackUrl, retryIndex, manualRetryToken])
+  }, [playbackUrl, retryIndex, manualRetryToken, countAsViewer, liveSessionId])
+
+  // True unmount only (empty dependency array) — this is deliberately a
+  // SEPARATE effect from the connect effect above, whose cleanup runs on
+  // every retry, not just when the viewer actually leaves the page.
+  // Attempts a best-effort unregister; per the spec, this is an
+  // optimization only, never the correctness mechanism — if it fails
+  // silently (tab killed, network gone), server-side expiration is what
+  // actually removes this viewer from the count.
+  useEffect(() => {
+    return () => {
+      if (viewerTokenRef.current) {
+        unregisterLiveSessionViewer(viewerTokenRef.current)
+        viewerTokenRef.current = null
+      }
+    }
+  }, [])
 
   const [isMuted, setIsMuted] = useState(true)
 
