@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getSupplierOrderDetail } from '@/features/orders/queries/get-supplier-order-detail'
+import { formatPrice } from '@/lib/currency'
 import { getCountryName } from '@/data/countries'
 import { ShipOrderButton } from '@/features/orders/components/ship-order-button'
 
@@ -90,25 +91,25 @@ export default async function SupplierOrderDetailPage({
         <h2 className="text-sm font-medium text-muted-foreground">Purchase</h2>
         <p>{order.listing_title}</p>
         <p>Quantity: {order.quantity}</p>
-        <p>Unit price: ${order.unit_price.toFixed(2)}</p>
-        <p className="font-medium">Total: ${order.total_price.toFixed(2)}</p>
+        <p>Unit price: {formatPrice(order.unit_price)}</p>
+        <p className="font-medium">Total: {formatPrice(order.total_price)}</p>
       </section>
 
       <section className="flex flex-col gap-2 rounded-md border border-input p-4">
-        <h2 className="text-sm font-medium text-muted-foreground">Shippment</h2>
+        <h2 className="text-sm font-medium text-muted-foreground">Shipping Status</h2>
         {order.status === 'Paid' && (
           <ShipOrderButton
-            orderId={order.id}
-            orderNumber={order.order_number}
-            recipientName={order.recipient_name}
-          />
+                  orderId={order.id}
+                  orderNumber={order.order_number}
+                  recipientName={order.recipient_name}
+                />
         )}
         {order.status === 'Shipped' && (
           <span className="text-xs text-emerald-600">Shipped</span>
         )}
         {order.status !== 'Paid' && order.status !== 'Shipped' && (
           <span className="text-xs text-muted-foreground">
-            No shippment action available for status: {order.status}
+            No shipping action available for status: {order.status}
           </span>
         )}
       </section>

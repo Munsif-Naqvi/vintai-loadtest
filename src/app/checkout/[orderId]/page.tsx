@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getOwnedOrder } from '@/features/orders/queries/get-owned-order'
 import { getStripeClient } from '@/lib/stripe/client'
+import { formatPrice } from '@/lib/currency'
 import { CheckoutForm } from '@/features/orders/components/checkout-form'
 import { OrderResultDisplay } from '@/features/orders/components/order-result-display'
 
@@ -55,7 +56,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     )
   }
 
-  // 'Fulfilled'/'Completed' are not reachable from this checkout flow at
+  // 'Shipped'/'Completed' are not reachable from this checkout flow at
   // all in F1 (nothing here progresses an order that far) — included
   // only so this switch is exhaustive against the full existing
   // OrderStatus type without a default-case fallthrough hiding a real
@@ -94,9 +95,9 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
         <h1 className="text-xl font-semibold">{order.listing_title}</h1>
         <p className="text-sm text-muted-foreground">Quantity: {order.quantity}</p>
         <p className="text-sm text-muted-foreground">
-          Unit price: ${order.unit_price.toFixed(2)}
+          Unit price: {formatPrice(order.unit_price)}
         </p>
-        <p className="text-base font-medium">Total: ${order.total_price.toFixed(2)}</p>
+        <p className="text-base font-medium">Total: {formatPrice(order.total_price)}</p>
       </div>
 
       <CheckoutForm orderId={order.id} clientSecret={paymentIntent.client_secret} />

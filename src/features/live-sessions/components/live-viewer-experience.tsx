@@ -6,6 +6,7 @@ import { WebRtcPlayer } from './webrtc-player'
 import { LiveViewerCount } from './live-viewer-count'
 import { LiveGradingResultViewer } from './live-grading-result-viewer'
 import { BuyNowForm } from '@/features/orders/components/buy-now-form'
+import { formatPrice } from '@/lib/currency'
 import { getPresentedListingDetails } from '@/features/presentations/actions/get-presented-listing'
 import { getUpcomingListingsForLiveSessionAction } from '../actions/get-upcoming-listings-action'
 import { sessionEndedBroadcastPayloadSchema } from '../validation/session-ended-broadcast'
@@ -17,7 +18,7 @@ interface ActivePresentation {
   id: string
   listing_id: string
 }
- 
+
 interface LiveViewerExperienceProps {
   sessionId: string
   initialActivePresentation: ActivePresentation | null
@@ -37,7 +38,7 @@ interface LiveViewerExperienceProps {
   // same "has this been presented" rule the instant it becomes active.
   initialUpcomingListings: UpcomingListing[]
 }
- 
+
 // The reactive core of the reseller-facing live viewer (Milestone E).
 // Two independent Realtime subscriptions, each using the mechanism
 // that's actually correct for what it's watching — see the migrations
@@ -77,13 +78,13 @@ export function LiveViewerExperience({
   const [upcomingListings, setUpcomingListings] = useState<UpcomingListing[]>(
     initialUpcomingListings
   )
- 
+
   // Presentation changes — postgres_changes, not Broadcast. See the
   // component-level comment above for why this table specifically can
   // use the native RLS-respecting mechanism.
   useEffect(() => {
     const supabase = createClient()
- 
+
     const channel = supabase
       .channel(`presentations-for-session:${sessionId}`)
       .on(
@@ -96,7 +97,7 @@ export function LiveViewerExperience({
         },
         (payload) => {
           const row = payload.new as { id?: string; listing_id?: string }
- 
+
           // Defensive: postgres_changes payloads are the actual table
           // row, not something requiring the same forgery-resistant
           // runtime validation as a Broadcast payload (RLS already
@@ -106,12 +107,12 @@ export function LiveViewerExperience({
           if (!row.id || !row.listing_id) {
             return
           }
- 
+
           setActivePresentation({ id: row.id, listing_id: row.listing_id })
           setListingDetails(null)
- 
+
           getPresentedListingDetails(row.listing_id).then(setListingDetails)
- 
+
           // A presentation starting is exactly the moment a listing
           // could drop out of the upcoming list for the first time —
           // refreshed here too, not just on the selection-change
@@ -121,12 +122,12 @@ export function LiveViewerExperience({
         }
       )
       .subscribe()
- 
+
     return () => {
       supabase.removeChannel(channel)
     }
   }, [sessionId])
- 
+
   // Selection changes — postgres_changes on
   // live_session_selected_listings, same mechanism and same reasoning
   // as the presentations subscription above (public RLS + publication
@@ -135,7 +136,7 @@ export function LiveViewerExperience({
   // getUpcomingListingsForLiveSessionAction's own comment for why.
   useEffect(() => {
     const supabase = createClient()
- 
+
     const channel = supabase
       .channel(`selected-listings-for-session:${sessionId}`)
       .on(
@@ -163,19 +164,19 @@ export function LiveViewerExperience({
         }
       )
       .subscribe()
- 
+
     return () => {
       supabase.removeChannel(channel)
     }
   }, [sessionId])
- 
+
   // Session ending — Broadcast, on the existing private channel.
   useEffect(() => {
     const supabase = createClient()
     const channel = supabase.channel(`live-session:${sessionId}`, {
       config: { private: true },
     })
- 
+
     channel
       .on('broadcast', { event: 'session_ended' }, (message) => {
         const parsed = sessionEndedBroadcastPayloadSchema.safeParse(message.payload)
@@ -185,12 +186,12 @@ export function LiveViewerExperience({
         setSessionEnded(true)
       })
       .subscribe()
- 
+
     return () => {
       supabase.removeChannel(channel)
     }
   }, [sessionId])
- 
+
   if (sessionEnded) {
     return (
       <div className="flex flex-col gap-2 rounded-md border border-input p-4">
@@ -198,7 +199,7 @@ export function LiveViewerExperience({
       </div>
     )
   }
- 
+
   return (
     <div className="flex flex-col gap-4">
       {playbackInfo.status === 'ready' && (
@@ -211,23 +212,23 @@ export function LiveViewerExperience({
           <LiveViewerCount liveSessionId={sessionId} />
         </>
       )}
- 
+
       {playbackInfo.status === 'no_stream_id' && (
         <p className="text-sm text-muted-foreground">
           Playback is not currently available for this session.
         </p>
       )}
- 
+
       {playbackInfo.status === 'cloudflare_error' && (
         <p className="text-sm text-muted-foreground">
           Playback could not be resolved right now. Please try again shortly.
         </p>
       )}
- 
+
       {playbackInfo.status === 'ended' && (
         <p className="text-sm text-muted-foreground">This live session has ended.</p>
       )}
- 
+
       {activePresentation && listingDetails ? (
         <div className="flex flex-col gap-2 rounded-md border border-input p-4">
           <div className="flex flex-col gap-1">
@@ -237,10 +238,10 @@ export function LiveViewerExperience({
               {listingDetails.declared_grade}
             </p>
             <p className="text-sm">
-              ${listingDetails.price.toFixed(2)} · {listingDetails.available_quantity} available
+              {formatPrice(listingDetails.price)} · {listingDetails.available_quantity} available
             </p>
           </div>
- 
+
           {/* Reused completely unmodified — no second payment
               implementation. BuyNowForm/CheckoutFlow/initiatePurchase
               are entirely presentation-agnostic by design (orders are
@@ -259,12 +260,12 @@ export function LiveViewerExperience({
           No item is currently being presented.
         </p>
       )}
- 
+
       <LiveGradingResultViewer
         liveSessionId={sessionId}
         activePresentationId={activePresentation?.id ?? null}
       />
- 
+
       {/* Optional feature — only renders anything if the supplier has
           selected at least one listing not yet presented. Simplified
           design (2026-08-26): upcomingListings already excludes
@@ -292,4 +293,3 @@ export function LiveViewerExperience({
     </div>
   )
 }
- 

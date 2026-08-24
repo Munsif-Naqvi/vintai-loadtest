@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { formatPrice } from '@/lib/currency'
 import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
 import { getListingMedia } from '@/features/listings/queries/get-listing-media'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
@@ -13,16 +14,22 @@ interface ListingDetailPageProps {
 }
 
 // Public route: not under /supplier/* or /reseller/*, so the Proxy's
-// authentication boundary does not apply here. No supabase.auth.getUser()
-// call, no profile lookup — this page renders identically regardless of
-// who's visiting.
+// authentication boundary does not apply here. The listing content
+// itself still renders identically regardless of who's visiting — the
+// viewer identity fetched below (2026-08-21) exists only to decide what
+// Buy Now shows, not to gate access to the listing page itself.
 export default async function ListingDetailPage({ params }: ListingDetailPageProps) {
   const { id } = await params
 
   const supabase = await createClient()
   const listing = await getPublishedListingById(supabase, id)
 
-    const viewerProfile = await getCurrentUserProfile()
+  // Not gating page access on this — an unauthenticated visitor or a
+  // supplier can still fully view the listing, exactly as before. This
+  // is purely so BuyNowForm can decide what happens when Buy Now is
+  // clicked, without showing a purchase form to someone who isn't
+  // eligible to use it.
+  const viewerProfile = await getCurrentUserProfile()
 
   // A missing, Draft, or Archived listing resolves to null here and the
   // same generic not-found page — nothing distinguishes "doesn't exist"
@@ -106,7 +113,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
 
       <div className="flex flex-col gap-1 rounded-md border border-input p-4">
         <p className="text-lg font-medium">
-          ${listing.price.toFixed(2)}{' '}
+          {formatPrice(listing.price)}{' '}
           <span className="text-sm font-normal text-muted-foreground">per bale</span>
         </p>
         <p className="text-sm text-muted-foreground">

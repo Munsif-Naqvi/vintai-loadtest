@@ -8,14 +8,15 @@ import { getStripeClient } from '@/lib/stripe/client'
 import { shippingSchema } from '../validation/shipping'
 import { recognizeAddress } from '@/lib/google/geocoding'
 import { getCountryName } from '@/data/countries'
+import { STRIPE_CURRENCY, toStripeAmount } from '@/lib/currency'
 import type { InitiatePurchaseResult, ShippingInput } from '../types'
-
-// Currency is assumed USD — no currency field exists anywhere on
-// listings/orders in the current schema, and nothing in this milestone's
-// spec calls for adding one. Flagged as an assumption, not silently
-// hardcoded without mention.
-const CURRENCY = 'usd'
-
+ 
+// GBP migration (2026-08-24): STRIPE_CURRENCY now comes from the
+// centralized currency module rather than a local constant — this file
+// no longer decides what currency VintAI charges in, it only uses
+// whatever @/lib/currency defines. See that file's own comment for why
+// this is deliberately not a multi-currency abstraction.
+ 
 // Starts a Buy Now purchase: resolves authoritative price/title/stock
 // from the database (never from the client), creates a Stripe
 // PaymentIntent for that authoritative amount, and records a 'Pending'
@@ -29,38 +30,38 @@ export async function initiatePurchase(
   shipping: ShippingInput
 ): Promise<InitiatePurchaseResult> {
   const supabase = await createClient()
-
+ 
   const {
     data: { user },
   } = await supabase.auth.getUser()
-
+ 
   if (!user) {
     return { success: false, error: 'You must be signed in to make a purchase.' }
   }
-
+ 
   const profile = await getProfileById(supabase, user.id)
-
+ 
   if (!profile) {
     return { success: false, error: 'No business profile found for this account.' }
   }
-
+ 
   if (profile.role !== 'reseller') {
     return { success: false, error: 'Only resellers can make purchases.' }
   }
-
+ 
   if (!Number.isInteger(quantity) || quantity <= 0) {
     return { success: false, error: 'Quantity must be a positive whole number.' }
   }
-
+ 
   const parsedShipping = shippingSchema.safeParse(shipping)
-
+ 
   if (!parsedShipping.success) {
     return {
       success: false,
       error: parsedShipping.error.issues[0]?.message ?? 'Invalid shipping information.',
     }
   }
-
+ 
   // Address recognition layer (Google Geocoding) — purely informational,
   // never a gate. Design decision (2026-08-22, revised from the
   // original version of this integration): Google's own database not
@@ -87,7 +88,7 @@ export async function initiatePurchase(
     country: getCountryName(parsedShipping.data.country) ?? parsedShipping.data.country,
     countryCode: parsedShipping.data.country,
   })
-
+ 
   // Tri-state, not a boolean — see the migration's comment for why
   // 'unavailable' (Google wasn't actually checked) must never be
   // conflated with a genuine 'not_recognized' (Google ran and found
@@ -99,16 +100,16 @@ export async function initiatePurchase(
       : addressRecognition.status === 'not_recognized'
         ? false
         : null
-
+ 
   // Authoritative listing data — the ONLY source of price/title/stock
   // this function ever uses. Reused unmodified from the existing public
   // listing query; already scoped to Published listings only.
   const listing = await getPublishedListingById(supabase, listingId)
-
+ 
   if (!listing) {
     return { success: false, error: 'This listing is not available for purchase.' }
   }
-
+ 
   // Preliminary, non-authoritative check — purely a fast-fail UX nicety
   // so a buyer isn't sent to a payment form for stock that's obviously
   // already gone. This is NOT the actual inventory enforcement and does
@@ -118,18 +119,18 @@ export async function initiatePurchase(
   if (listing.available_quantity < quantity) {
     return { success: false, error: 'Not enough stock available for this quantity.' }
   }
-
+ 
   const unitPrice = listing.price
   const totalPrice = Math.round(unitPrice * quantity * 100) / 100
-
+ 
   const stripe = getStripeClient()
-
+ 
   let paymentIntent
   try {
     paymentIntent = await stripe.paymentIntents.create(
       {
-        amount: Math.round(totalPrice * 100),
-        currency: CURRENCY,
+        amount: toStripeAmount(totalPrice),
+        currency: STRIPE_CURRENCY,
         // Manual capture is the core of the corrected flow this
         // milestone requires: this call only places an authorization
         // hold, it does not charge the buyer. The actual charge
@@ -163,7 +164,7 @@ export async function initiatePurchase(
   } catch {
     return { success: false, error: 'Could not start payment. Please try again.' }
   }
-
+ 
   // orders has no INSERT policy for any client role — by design (see
   // orders_rls.sql's own comment: orders are created by the backend via
   // the service role, never directly by a client). Every read above used
@@ -171,7 +172,7 @@ export async function initiatePurchase(
   // write uses the service-role client, and only after this function's
   // own explicit checks above have already run.
   const serviceClient = createServiceRoleClient()
-
+ 
   const { data: order, error: insertError } = await serviceClient
     .from('orders')
     .insert({
@@ -206,14 +207,14 @@ export async function initiatePurchase(
     })
     .select('id')
     .single()
-
+ 
   if (insertError || !order) {
     // Previously silent — this is exactly the gap that made a real bug
     // (a missing column from an unapplied migration) indistinguishable
     // from any other failure without direct DB inspection. Logged now so
     // the actual Postgres error is visible in server logs going forward.
     console.error('Order insert failed:', insertError)
-
+ 
     // The PaymentIntent now exists with no corresponding order. It has
     // not been confirmed/charged yet, so cancelling it (rather than
     // refunding, which is only for an already-succeeded charge) is safe
@@ -228,7 +229,7 @@ export async function initiatePurchase(
     }
     return { success: false, error: 'Could not start your order. Please try again.' }
   }
-
+ 
   return {
     success: true,
     clientSecret: paymentIntent.client_secret as string,
@@ -240,3 +241,4 @@ export async function initiatePurchase(
     addressRecognized,
   }
 }
+ 

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
+import { formatPrice } from '@/lib/currency'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { PublishListingButton } from '@/features/listings/components/publish-listing-button'
 import { ArchiveListingButton } from '@/features/listings/components/archive-listing-button'
@@ -62,7 +63,7 @@ export default async function SupplierListingsPage() {
               </p>
 
               <p className="text-sm text-muted-foreground">
-                ${listing.price.toFixed(2)} / bale · {listing.available_quantity}{' '}
+                {formatPrice(listing.price)} / bale · {listing.available_quantity}{' '}
                 bales available
               </p>
 

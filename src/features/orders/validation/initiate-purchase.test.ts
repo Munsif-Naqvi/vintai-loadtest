@@ -140,6 +140,82 @@ describe('initiatePurchase — Google recognition is NEVER a purchase gate (revi
   })
 })
 
+describe('initiatePurchase — GBP migration (2026-08-30)', () => {
+  it('creates the Stripe PaymentIntent in GBP, not USD', async () => {
+    vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
+    vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
+    vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
+    vi.mocked(recognizeAddress).mockResolvedValue({ status: 'recognized' })
+    const stripe = makeStripe()
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(makeServiceClient() as any)
+
+    await initiatePurchase('listing-1', 1, VALID_SHIPPING)
+
+    expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: 'gbp' }),
+      expect.anything()
+    )
+    expect(stripe.paymentIntents.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({ currency: 'usd' }),
+      expect.anything()
+    )
+  })
+
+  it('charges the exact GBP amount in pence — LISTING.price (250.00) x quantity, converted correctly', async () => {
+    vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
+    vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
+    vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
+    vi.mocked(recognizeAddress).mockResolvedValue({ status: 'recognized' })
+    const stripe = makeStripe()
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(makeServiceClient() as any)
+
+    await initiatePurchase('listing-1', 1, VALID_SHIPPING)
+
+    // £250.00 -> 25000 pence, exactly — not an approximation, not off by
+    // a rounding error.
+    expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 25000 }),
+      expect.anything()
+    )
+  })
+
+  it('charges the correct total for a multi-unit purchase (quantity > 1)', async () => {
+    vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
+    vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
+    vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
+    vi.mocked(recognizeAddress).mockResolvedValue({ status: 'recognized' })
+    const stripe = makeStripe()
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(makeServiceClient() as any)
+
+    await initiatePurchase('listing-1', 3, VALID_SHIPPING)
+
+    // 3 x £250.00 = £750.00 -> 75000 pence.
+    expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 75000, currency: 'gbp' }),
+      expect.anything()
+    )
+  })
+
+  it('the stored order total_price remains a plain GBP pounds figure (unchanged representation — only the Stripe-facing currency label and amount conversion changed)', async () => {
+    vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)
+    vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
+    vi.mocked(getPublishedListingById).mockResolvedValue(LISTING as any)
+    vi.mocked(recognizeAddress).mockResolvedValue({ status: 'recognized' })
+    vi.mocked(getStripeClient).mockReturnValue(makeStripe() as any)
+    const serviceClient = makeServiceClient()
+    vi.mocked(createServiceRoleClient).mockReturnValue(serviceClient as any)
+
+    await initiatePurchase('listing-1', 2, VALID_SHIPPING)
+
+    const insertPayload = serviceClient._insert.mock.calls[0][0]
+    expect(insertPayload.total_price).toBe(500)
+    expect(insertPayload.unit_price).toBe(250)
+  })
+})
+
 describe('initiatePurchase — order insert failure is now logged (diagnosability fix)', () => {
   it('logs the actual insert error to console.error rather than staying silent', async () => {
     vi.mocked(createClient).mockResolvedValue(makeSupabase() as any)

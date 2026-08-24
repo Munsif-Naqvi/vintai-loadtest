@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { initiatePurchase } from '../actions/initiate-purchase'
+import { formatPrice } from '@/lib/currency'
 import { CheckoutForm } from './checkout-form'
 import { COUNTRIES } from '@/data/countries'
 import { isPhoneValidForCountry, getPhoneValidationErrorMessage } from '@/data/phone'
@@ -170,7 +171,7 @@ export function CheckoutFlow({
         <div className="rounded-md border border-input p-4">
           <p className="font-medium">{listingTitle}</p>
           <p className="text-sm text-muted-foreground">
-            Qty {quantity} · Grade {declaredGrade} · ${totalPrice.toFixed(2)}
+            Qty {quantity} · Grade {declaredGrade} · {formatPrice(totalPrice)}
           </p>
           {addressRecognized === true && (
             <p className="mt-2 text-sm text-emerald-600">✓ Shipping address recognized</p>
@@ -206,7 +207,7 @@ export function CheckoutFlow({
         <p className="text-sm text-muted-foreground">
           Qty {quantity} · Grade {declaredGrade}
         </p>
-        <p className="text-sm font-medium">Total: ${totalPrice.toFixed(2)}</p>
+        <p className="text-sm font-medium">Total: {formatPrice(totalPrice)}</p>
       </div>
 
       <fieldset className="flex flex-col gap-3" disabled={isSubmitting}>

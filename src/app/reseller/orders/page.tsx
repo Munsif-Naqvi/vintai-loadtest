@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
+import { formatPrice } from '@/lib/currency'
 import { getResellerOrders } from '@/features/orders/queries/get-reseller-orders'
 
 // Authentication/authorization for this route are already enforced by
@@ -35,7 +36,7 @@ export default async function ResellerOrdersPage() {
       </div>
 
       {orders.length === 0 ? (
-        <p className="text-sm text-muted-foreground">You haven't placed any orders yet.</p>
+        <p className="text-sm text-muted-foreground">You haven&apos;t placed any orders yet.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {orders.map((order) => (
@@ -46,7 +47,7 @@ export default async function ResellerOrdersPage() {
                   <span className="text-xs text-muted-foreground">{order.order_number}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Qty {order.quantity} · ${order.total_price.toFixed(2)} · {order.status}
+                  Qty {order.quantity} · {formatPrice(order.total_price)} · {order.status}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {new Date(order.created_at).toLocaleString()}

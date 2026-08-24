@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getPublishedListings } from '@/features/listings/queries/get-published-listings'
 import { getPublishedListingCovers } from '@/features/listings/queries/get-published-listing-covers'
+import { formatPrice } from '@/lib/currency'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -85,7 +86,7 @@ export default async function MarketplacePage() {
                   </p>
 
                   <p className="text-sm text-muted-foreground">
-                    ${listing.price.toFixed(2)} / bale · {listing.pieces_per_bale}{' '}
+                    {formatPrice(listing.price)} / bale · {listing.pieces_per_bale}{' '}
                     pieces per bale
                   </p>
 

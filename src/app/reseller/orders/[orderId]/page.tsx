@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getOwnedOrder } from '@/features/orders/queries/get-owned-order'
+import { formatPrice } from '@/lib/currency'
 import { getCountryName } from '@/data/countries'
 import { getOrderStatusDescription } from '@/features/orders/status-description'
 import { CompleteOrderButton } from '@/features/orders/components/complete-order-button'
@@ -75,8 +76,8 @@ export default async function ResellerOrderDetailPage({
         <h2 className="text-sm font-medium text-muted-foreground">Purchase</h2>
         <p>{order.listing_title}</p>
         <p>Quantity: {order.quantity}</p>
-        <p>Unit price: ${order.unit_price.toFixed(2)}</p>
-        <p className="font-medium">Total: ${order.total_price.toFixed(2)}</p>
+        <p>Unit price: {formatPrice(order.unit_price)}</p>
+        <p className="font-medium">Total: {formatPrice(order.total_price)}</p>
       </section>
 
       <section className="flex flex-col gap-1 rounded-md border border-input p-4">
