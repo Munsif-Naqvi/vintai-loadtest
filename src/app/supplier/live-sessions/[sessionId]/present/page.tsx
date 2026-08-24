@@ -15,6 +15,7 @@ import { LiveBroadcastAndGrading } from '@/features/live-sessions/components/liv
 import { LiveGradingResultViewer } from '@/features/live-sessions/components/live-grading-result-viewer'
 import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
 import { UpcomingListingsManager } from '@/features/live-sessions/components/upcoming-listings-manager'
+import { LiveSessionCountdownWithRefresh } from '@/features/live-sessions/components/live-session-countdown-with-refresh'
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
@@ -93,10 +94,26 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
             ← Back to Live Sessions
           </Link>
           <h1 className="text-2xl font-semibold">{session.title}</h1>
-          <p className="text-sm text-muted-foreground">
-            This session is currently {session.status}. Broadcasting, grading, and presenting
-            are only available once it's Live.
-          </p>
+          {session.status === 'Expired' ? (
+            <>
+              <p className="text-sm font-medium">Live session ended</p>
+              <p className="text-sm text-muted-foreground">
+                This session reached its 60-minute maximum duration. Broadcasting, grading, and
+                presenting are no longer available for it.
+              </p>
+              <Link
+                href="/supplier/live-sessions/new"
+                className="text-sm underline-offset-4 hover:underline"
+              >
+                Start another live session
+              </Link>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              This session is currently {session.status}. Broadcasting, grading, and presenting
+              are only available once it's Live.
+            </p>
+          )}
         </div>
  
         {/* Available while Scheduled specifically so a supplier can
@@ -143,6 +160,9 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           ← Back to Live Sessions
         </Link>
         <h1 className="text-2xl font-semibold">{session.title}</h1>
+        {session.started_at && (
+          <LiveSessionCountdownWithRefresh sessionId={sessionId} startedAt={session.started_at} />
+        )}
         <p className="text-sm text-muted-foreground">
           Select a listing to present. Selecting a new listing ends the currently
           presented one.

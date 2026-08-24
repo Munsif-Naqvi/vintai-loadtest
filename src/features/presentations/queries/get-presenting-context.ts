@@ -9,6 +9,13 @@ export interface OwnedLiveSession {
   id: string
   title: string
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
+  // Needed for the client-side countdown display (LiveSessionCountdown)
+  // — the deadline is started_at + 60 minutes, never scheduled_start_at.
+  // The countdown is informational only; expire_overdue_live_sessions()
+  // and the boundary checks in present_listing()/create_grading_job()
+  // are the actual authority, both computed from this same column
+  // server-side.
+  started_at: string | null
 }
 
 // Ownership-checked lookup for the "present" page: confirms the session
@@ -20,7 +27,7 @@ export async function getOwnedLiveSession(
 ): Promise<OwnedLiveSession | null> {
   const { data, error } = await supabase
     .from('live_sessions')
-    .select('id, title, status')
+    .select('id, title, status, started_at')
     .eq('id', liveSessionId)
     .eq('supplier_id', supplierId)
     .single()
