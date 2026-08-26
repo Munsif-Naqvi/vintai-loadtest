@@ -18,6 +18,14 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        // Added Stage 3 (marketplace/listing-detail migration) — the
+        // wireframe's vivid CTA treatment (Buy Now, Sign up, Watch
+        // live) is used identically across multiple unrelated
+        // features, not just one, which is exactly the bar Stage 3
+        // itself sets for extending a shared primitive rather than
+        // duplicating the styling per call site.
+        amber:
+          "bg-brand-amber text-brand-amber-foreground hover:bg-brand-amber/85 focus-visible:ring-brand-amber/40",
       },
       size: {
         default:

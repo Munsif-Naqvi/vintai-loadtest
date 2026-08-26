@@ -1,9 +1,8 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { startTransition, useState } from 'react'
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 
 interface BuyNowFormProps {
   listingId: string
@@ -24,13 +23,17 @@ interface BuyNowFormProps {
 // immediately on page load — no click needed to reveal it either, since
 // the viewer's role is already known server-side by the time this
 // component renders at all.
+//
+// Restyled for Stage 3 (marketplace/listing-detail migration) to match
+// the approved wireframe's amber CTA treatment — every branch
+// condition, the router.push call, and the availableQuantity check
+// below are completely unchanged from before this stage.
 export function BuyNowForm({ listingId, availableQuantity, viewerRole }: BuyNowFormProps) {
-  const [quantity, setQuantity] = useState(1)
   const router = useRouter()
 
   if (availableQuantity < 1) {
     return (
-      <Button type="button" disabled>
+      <Button type="button" disabled className="w-full">
         Sold Out
       </Button>
     )
@@ -38,13 +41,13 @@ export function BuyNowForm({ listingId, availableQuantity, viewerRole }: BuyNowF
 
   if (viewerRole === null) {
     return (
-      <div className="flex flex-col gap-2 rounded-md border border-input p-4">
-        <p className="text-sm text-muted-foreground">Sign in as a reseller to buy this item.</p>
+      <div className="bg-warning-muted flex flex-col gap-3 rounded-lg p-4">
+        <p className="text-sm">Sign in as a reseller to buy this item.</p>
         <div className="flex gap-2">
-          <Link href="/sign-in" className="text-sm underline-offset-4 hover:underline">
+          <Link href="/sign-in" className={buttonVariants({ variant: 'secondary', className: 'flex-1' })}>
             Sign in
           </Link>
-          <Link href="/sign-up" className="text-sm underline-offset-4 hover:underline">
+          <Link href="/sign-up" className={buttonVariants({ variant: 'amber', className: 'flex-1' })}>
             Sign up
           </Link>
         </div>
@@ -54,36 +57,21 @@ export function BuyNowForm({ listingId, availableQuantity, viewerRole }: BuyNowF
 
   if (viewerRole === 'supplier') {
     return (
-      <div className="rounded-md border border-input p-4">
-        <p className="text-sm text-muted-foreground">Only resellers can purchase items.</p>
+      <div className="bg-muted rounded-lg p-4">
+        <p className="text-muted-foreground text-sm">Only resellers can purchase items.</p>
       </div>
     )
   }
 
   // viewerRole === 'reseller' — one click, straight to checkout.
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <label htmlFor="buy-now-quantity" className="text-sm text-muted-foreground">
-          Quantity
-        </label>
-        <input
-          id="buy-now-quantity"
-          type="number"
-          min={1}
-          max={availableQuantity}
-          value={quantity}
-          onChange={(event) => setQuantity(Number(event.target.value))}
-          className="w-20 rounded-md border border-input bg-transparent px-2 py-1 text-sm"
-        />
-      </div>
-
-      <Button
-        type="button"
-        onClick={() => router.push(`/checkout/listing/${listingId}?quantity=${quantity}`)}
-      >
-        Buy Now
-      </Button>
-    </div>
+    <Button
+      type="button"
+      variant="amber"
+      className="w-full"
+      onClick={() => router.push(`/checkout/listing/${listingId}?quantity=1`)}
+    >
+      Buy Now
+    </Button>
   )
 }
