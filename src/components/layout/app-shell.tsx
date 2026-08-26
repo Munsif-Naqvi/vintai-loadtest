@@ -1,0 +1,118 @@
+import Link from "next/link"
+import { getCurrentUserProfile } from "@/features/auth/server/get-current-user-profile"
+import { NavLinks, type NavItem } from "./nav-links"
+import { UserMenu } from "./user-menu"
+
+// Shared application shell — presentation infrastructure only. It may
+// know the authenticated user's role and display name (consumed via
+// the existing getCurrentUserProfile(), not re-implemented here) and
+// the current route (via NavLinks' own usePathname()). It has no
+// knowledge of listings, orders, GMV, grading, live-session
+// presentation state, or any other domain concept — those remain
+// entirely out of scope for this component, per this stage's explicit
+// boundary requirement.
+//
+// Static, fixed nav item arrays — not fetched from anywhere, not
+// derived from any feature's data. These are shell infrastructure,
+// matching the wireframe's own nav structure and using only routes
+// that genuinely exist in the app today; no destination was invented.
+const SUPPLIER_NAV_ITEMS: NavItem[] = [
+  { href: "/supplier", label: "Dashboard" },
+  { href: "/supplier/listings", label: "Listings" },
+  { href: "/supplier/live-sessions", label: "Live Sessions" },
+  { href: "/supplier/orders", label: "Orders" },
+]
+
+const RESELLER_NAV_ITEMS: NavItem[] = [
+  { href: "/live", label: "Live" },
+  { href: "/", label: "Listings" },
+  { href: "/reseller/orders", label: "My Orders" },
+]
+
+interface AppShellProps {
+  children: React.ReactNode
+}
+
+// Resolves the authenticated profile itself, via the same canonical
+// getCurrentUserProfile() call used everywhere else in this codebase —
+// this is "consuming existing role information," not "implementing
+// role determination." The wrapping layout files that render this
+// component do not need to pass a role prop at all: by the time either
+// layout ever renders, the existing Proxy + authorizeRoute() have
+// already guaranteed a supplier is the only kind of profile that can
+// reach a /supplier/* route, and a reseller the only kind that can
+// reach /reseller/* — so profile.role is already correctly paired with
+// which route tree is actually rendering, by construction. This
+// component adds no new authorization decision of its own; navigation
+// visibility here is presentation only, never a security boundary.
+export async function AppShell({ children }: AppShellProps) {
+  const profile = await getCurrentUserProfile()
+
+  const navItems = profile?.role === "supplier" ? SUPPLIER_NAV_ITEMS : RESELLER_NAV_ITEMS
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="bg-sidebar sticky top-0 z-40">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2 content:h-13 content:flex-nowrap content:px-6 content:py-0">
+          <Link
+            href={profile?.role === "supplier" ? "/supplier" : "/"}
+            className="text-sidebar-foreground shrink-0 text-lg font-extrabold tracking-tight"
+          >
+            Vint<span className="text-brand-amber">AI</span>
+          </Link>
+
+          {profile && (
+            <>
+              <div className="bg-sidebar-border hidden h-4.5 w-px shrink-0 content:block" />
+              <NavLinks items={navItems} />
+            </>
+          )}
+
+          <div className="flex-1" />
+
+          {profile ? (
+            <div className="flex items-center gap-3.5">
+              {/* Static role indicator, not an interactive switch — see
+                  this stage's report: VintAI accounts are permanently
+                  one role or the other, so a toggle between "viewing as
+                  supplier/reseller" would imply a capability that does
+                  not exist in the actual domain. */}
+              <span className="bg-sidebar-accent text-sidebar-foreground/80 rounded-full px-2.5 py-1 text-xs font-semibold capitalize">
+                {profile.role}
+              </span>
+              <UserMenu displayName={profile.display_name} roleLabel={profile.role} />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Link
+                href="/sign-in"
+                className="text-sidebar-foreground/70 hover:text-sidebar-foreground rounded-md px-3 py-1.5 text-sm font-semibold"
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/sign-up"
+                className="bg-brand-amber text-brand-amber-foreground rounded-md px-3.5 py-1.5 text-sm font-bold"
+              >
+                Sign up
+              </Link>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* The shell provides a consistent content region only — it does
+          not know or care what a specific page renders inside it
+          (a listing grid, an order table, a dashboard metric grid,
+          etc.). That remains entirely a page/feature concern. Uses
+          Tailwind's own max-w-6xl (72rem/1152px) as a close, standard-
+          scale match to the wireframe's literal 1200px container width
+          — deliberately NOT the --breakpoint-content token, which is a
+          responsive breakpoint, not a container width; conflating the
+          two would have been a real bug, not a stylistic choice. */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 content:px-6 content:py-7">
+        {children}
+      </main>
+    </div>
+  )
+}

@@ -120,9 +120,19 @@ export default async function ResellerOrderDetailPage({
         {order.status === 'Completed' && (
           <span className="text-xs text-emerald-600">Completed</span>
         )}
-        {order.status !== 'Shipped' && order.status !== 'Completed' && (
+        {order.status === 'Paid' && (
           <span className="text-xs text-muted-foreground">
-            Not yet available for status: {order.status}
+            Waiting for the supplier to ship your order. You'll be able to mark the order as Completed once you receive it.
+          </span>
+        )}
+        {order.status === 'Pending' && (
+          <span className="text-xs text-muted-foreground">
+            Waiting for payment to be confirmed. You can make the order again.
+          </span>
+        )}
+        {order.status === 'Payment Failed' && (
+          <span className="text-xs text-muted-foreground">
+            Payment failed. You can make the order again.
           </span>
         )}
       </section>

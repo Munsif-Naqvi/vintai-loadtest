@@ -125,13 +125,20 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
+  /* Repurposed for Stage 1B's application shell — the top nav bar's
+     dark surface (wireframe --g800). These four tokens existed in the
+     base theme but were completely unused anywhere in this app (no
+     sidebar component exists) before this stage; reusing them for the
+     shell's own "distinct app-chrome surface" is exactly their
+     intended semantic purpose, and avoids inventing a parallel token
+     for the same concept. */
+  --sidebar: oklch(0.312 0.046 158.1);
+  --sidebar-foreground: oklch(1 0 0);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-accent: oklch(1 0 0 / 8%);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.708 0 0);
 
   /* New VintAI-specific tokens. Each status color follows the exact
