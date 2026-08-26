@@ -1,0 +1,59 @@
+# Architecture
+ 
+How VintAI is put together: feature boundaries, dependency direction, and the infrastructure everything else builds on. For domain/business rules, see the other `/docs` files — this document is about *structure*, not what the business rules are.
+ 
+## Stack
+ 
+Next.js App Router + TypeScript. Supabase (Postgres, Storage, RLS, Realtime). Cloudflare Stream (WHIP ingest / WHEP playback). Stripe (manual-capture payments, GBP only). OpenAI vision (grading). Zod (all validation). Vitest. Tailwind v4 (CSS-based `@theme`, no `tailwind.config.ts`) with shadcn-style primitives built on `@base-ui/react` (not Radix — do not assume Radix-only conventions like `asChild` exist here; verified this project's `Button` has no such implementation). pg_cron is enabled and already used for scheduled jobs.
+ 
+## Directory Structure
+ 
+```
+src/
+  app/                     routes only — thin, no business logic
+  features/
+    auth/          actions, queries, validation, authorization, routing, server helpers
+    listings/       actions, queries, validation, components
+    live-sessions/  actions, queries, validation, components, realtime
+    grading-jobs/   actions, queries, validation, components, ai
+    orders/         actions, queries, validation, components, data
+  components/
+    ui/            generic, feature-agnostic primitives
+    layout/        shared app shell (nav, user menu) — knows role/route, nothing domain-specific
+  lib/             currency.ts, stripe/, google/, cloudflare/, supabase/
+  utils/utils.ts   the cn() className helper (not @/lib/utils)
+```
+ 
+Each feature owns its own `actions` (Server Actions), `queries` (Supabase reads), `validation` (Zod schemas), and `components` (feature-specific UI). This split is consistent across every feature and should be preserved when adding new functionality.
+ 
+## Dependency Direction
+ 
+```
+components/ui  ←  feature components  ←  feature actions/queries/validation  ←  domain (DB/RPCs)
+```
+ 
+- `components/ui/*` must never import a feature, a query, an action, Supabase, or anything domain-specific. A primitive like `StatusPill` takes a generic `tone` prop; it has no idea what "Paid" or "Shipped" means. Feature code owns that mapping (see `features/orders/components/order-status-pill.tsx` for the established pattern).
+- `components/layout/*` (the app shell) may know the authenticated user's role and the current route — nothing more. It resolves the profile itself via the existing `getCurrentUserProfile()`; it does not implement its own role-determination logic, and it is not itself an authorization mechanism (see `authorization.md`).
+- Route files (`app/**/page.tsx`) fetch data and compose feature components. They should not accumulate presentation logic or business rules.
+- One documented, accepted exception to strict feature isolation: `features/listings/components/listing-detail.tsx` imports `BuyNowForm` from `features/orders/components/`. This is pre-existing (not introduced during the UI migration) and unavoidable — buying an item is inherently an orders concern, and a listing detail page has to expose that action somehow. The dependency is one-directional; `orders` components never import from `listings`.
+## Server/Client Component Boundaries
+ 
+Prefer Server Components. Only make a component `'use client'` when it genuinely needs browser-side state or interaction (e.g. `usePathname()` for nav active-states, a countdown timer, an `AlertDialog`'s open/close state, WebRTC/`RTCPeerConnection` handling). Do not convert an entire page to a Client Component because one child needs interactivity — isolate the interactive piece instead.
+ 
+## RLS and RPC Conventions (see `authorization.md` for the full picture)
+ 
+Two deliberate, coexisting patterns:
+- **`SECURITY DEFINER` RPC** for anything needing an atomic multi-step transition or ownership logic that plain RLS can't express cleanly (state transitions, `present_listing()`, media capture).
+- **Plain RLS-backed reads/writes** (`SECURITY INVOKER` or a direct client call) where RLS alone already correctly scopes the operation (GMV aggregation, presentations' own insert/update, most `_select_*` policies).
+State-transition RPCs use an **atomic conditional `UPDATE`** — the expected current status is part of the `UPDATE`'s own `WHERE` clause, never a separate read-then-write. This is what makes concurrent or repeated calls safe without extra locking.
+ 
+## Realtime
+ 
+Two distinct mechanisms are both in use, deliberately:
+- **`postgres_changes`** — used where RLS already permits the relevant `SELECT` (e.g. `presentations` inserts, live-session viewer-selection changes).
+- **Realtime Broadcast** on a private channel — used specifically where RLS would otherwise stop matching at the exact moment of the event (e.g. a live session transitioning out of `Scheduled`/`Live` means viewers would never receive a `postgres_changes` notification that it just ended, since the row no longer satisfies the public-read policy at that instant). `broadcastSessionEnded()` and the grading-result broadcast both exist for this reason.
+## Infrastructure Notes Worth Knowing
+ 
+- **pg_cron** is enabled and already has two scheduled jobs: one expiring stale `Scheduled` sessions that never started, and one sweeping for `Live` sessions that exceeded their 60-minute cap. Prefer reusing this mechanism over introducing new background-job infrastructure.
+- **Currency** is centralized in `lib/currency.ts` (`formatPrice()`, `toStripeAmount()`, `STRIPE_CURRENCY`). Never format a price or convert to Stripe's smallest unit inline.
+- **Country/phone validation** is centralized in `features/orders/data/countries.ts` and `features/orders/validation/phone.ts` (using `libphonenumber-js` — no custom regex table).
