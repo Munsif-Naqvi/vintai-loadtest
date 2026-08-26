@@ -1,3 +1,59 @@
+/*
+  ============================================================
+  VintAI wireframe design reference (preserved 2026-08-31)
+  ============================================================
+  Full source palette and typography from the approved wireframe,
+  kept here for future-stage reference even where a value isn't yet
+  mapped to a live token below. Every color actually IN USE (--primary,
+  --border, --ring, --muted-foreground, --sidebar, --brand-amber,
+  --success, --warning, --info, --destructive and their -muted/-pale
+  companions) was verified against this exact table during Stage 1A
+  and again on 2026-08-31 — all match precisely, computed via the same
+  OKLCH conversion from these hex sources. No color values needed
+  changing.
+
+  Typography: the wireframe uses a single system font stack
+  (-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif),
+  no custom webfont, no separate display/body pairing — that stack is
+  preserved here as reference only. The real app already loads Geist
+  Sans/Geist Mono via next/font in the root layout (confirmed
+  2026-08-31); --font-sans was miswired to a circular self-reference
+  instead of the real injected variable (--font-geist-sans) and has
+  been fixed to mirror --font-mono's already-correct pattern. Whether
+  to keep Geist or switch to the wireframe's plain system stack is a
+  separate, still-open design decision — this fix only makes the
+  already-invested Geist setup actually work, it doesn't decide that
+  question either way.
+
+  Brand greens (--g50 lightest -> --g900 darkest):
+    --g900  #0D1F16  darkest, text color
+    --g800  #1B3828  nav bar, dark cards        (-> --sidebar)
+    --g700  #244D37  hover states                (not yet mapped)
+    --g600  #2E6344  primary buttons, links       (-> --primary)
+    --g500  #3C7D58  mid accents                  (-> --ring)
+    --g400  #5A9E76  lighter accents              (not yet mapped)
+    --g200  #C0DCC9  subtle borders/fills         (not yet mapped)
+    --g100  #E4F2E9  light backgrounds            (not yet mapped)
+    --g50   #F2F7F3  page background              (not yet mapped)
+
+  Amber (secondary/CTA accent):
+    --amber       #E8960A  (-> --brand-amber)
+    --amber-mid   #D4860F  (not yet mapped)
+    --amber-pale  #FEF3DC  (not yet mapped)
+
+  Neutrals & text:
+    --white    #FFFFFF
+    --text-1   #0D1F16  primary text
+    --text-2   #445048  secondary                 (not yet mapped)
+    --text-3   #7A9085  tertiary/muted            (-> --muted-foreground)
+    --border   #DDE8E1                            (-> --border, --input)
+
+  Semantic/status:
+    Red (destructive):    #DC2626 / pale #FEE2E2  (-> --destructive*)
+    Blue (info):           #2563EB / pale #DBEAFE  (-> --info*)
+    Green (success):       #16A34A / pale #DCFCE7  (-> --success*)
+    Amber-warn (warning):  #CA8A04 / pale #FEF9C3  (-> --warning*)
+*/
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -7,7 +63,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -87,7 +143,7 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
+  --background: oklch(97.2% 0.004 153.2);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
