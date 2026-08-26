@@ -46,6 +46,44 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* ============================================================
+     VintAI brand tokens (Stage 1A — design foundation)
+     ============================================================
+     Additive, not overwriting existing shadcn semantic slots.
+     --accent already has an established, different meaning in this
+     theme (a subtle neutral hover tint used throughout shadcn's own
+     components) — repurposing it for VintAI's vivid amber CTA color
+     would silently change behavior of every existing component that
+     already relies on --accent meaning "quiet hover state," not
+     "loud call-to-action." brand-amber is therefore a genuinely new,
+     separate token, not a replacement.
+
+     --destructive already existed and is REUSED as-is: converting the
+     wireframe's red (#DC2626) to OKLCH produced
+     oklch(0.577 0.215 27.3) — nearly identical to the existing
+     oklch(0.577 0.245 27.325) already in this file. No change was
+     needed; this is documented rather than silently left unexplained.
+
+     Every value below was computed via a precise sRGB->OKLCH
+     conversion of the approved wireframe's hex colors, not eyeballed.
+  */
+  --color-brand-amber: var(--brand-amber);
+  --color-brand-amber-foreground: var(--brand-amber-foreground);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-info: var(--info);
+  --color-info-muted: var(--info-muted);
+  --color-destructive-muted: var(--destructive-muted);
+
+  /* The wireframe's one real, deliberately-tested breakpoint (two-
+     column forms/layouts collapse to one column below this width).
+     Tailwind's default scale has nothing near 860px (md=768, lg=1024
+     are the closest, both meaningfully different) — this is a genuine
+     new value, not a duplicate of an existing one. */
+  --breakpoint-content: 860px;
 }
 
 :root {
@@ -55,18 +93,32 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  /* VintAI brand green (wireframe --g600 #2E6344), replacing the
+     default neutral primary. This is the one existing semantic slot
+     genuinely meant to carry a brand's main action color, so
+     overriding it (rather than adding a parallel token) is correct
+     here — unlike --accent above. */
+  --primary: oklch(0.454 0.077 155.9);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* wireframe --text-3, a green-tinted secondary text color rather
+     than pure neutral gray. */
+  --muted-foreground: oklch(0.633 0.030 163.8);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* wireframe --border (#DDE8E1) — a subtle green-tinted neutral
+     rather than pure gray. Very close in lightness to the previous
+     value; this is a deliberate, small brand touch, not a structural
+     change. */
+  --border: oklch(0.921 0.015 158.2);
+  --input: oklch(0.921 0.015 158.2);
+  /* wireframe --g500 — a brand-tinted focus ring rather than neutral
+     gray, so focus states read as unmistakably VintAI rather than a
+     generic gray outline. */
+  --ring: oklch(0.536 0.089 156.6);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -81,6 +133,26 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* New VintAI-specific tokens. Each status color follows the exact
+     pattern already established by the wireframe's own badges/status
+     pills: a saturated "text" color paired with a "muted" pale
+     background (e.g. status-paid: background var(--blue-pale), color
+     var(--blue)) — not a solid-fill-plus-white-text pattern, since
+     that's genuinely not how any status indicator in the approved
+     design actually looks. Grade A/B (per today's clarification —
+     no C/D) map directly onto --success/--info respectively; no
+     separate grade-specific tokens were added since these two
+     already cover exactly that need. */
+  --brand-amber: oklch(0.739 0.158 70.4);
+  --brand-amber-foreground: oklch(0.312 0.046 158.1);
+  --success: oklch(0.627 0.170 149.2);
+  --success-muted: oklch(0.962 0.043 156.7);
+  --warning: oklch(0.681 0.142 75.8);
+  --warning-muted: oklch(0.973 0.069 103.2);
+  --info: oklch(0.546 0.215 262.9);
+  --info-muted: oklch(0.932 0.032 255.6);
+  --destructive-muted: oklch(0.936 0.031 17.7);
 }
 
 .dark {
@@ -90,8 +162,9 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  /* Best-effort only — see the block comment below. */
+  --primary: oklch(0.643 0.092 156.7);
+  --primary-foreground: oklch(0.145 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -101,7 +174,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ring: oklch(0.643 0.092 156.7);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -115,6 +188,29 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* ============================================================
+     IMPORTANT — flagged explicitly, not silently guessed:
+     The approved wireframe has no dark-mode design anywhere in it —
+     all eight screens are light-mode only. The values below are a
+     mechanically-derived best effort (lightening the brand hues
+     enough to stay legible against a dark background, following the
+     same general pattern the pre-existing dark-mode overrides above
+     already use), NOT a verified design decision. If dark mode is
+     actually used anywhere in the product, this needs real design
+     review before being trusted — treat this as a placeholder that
+     prevents obviously broken/illegible dark-mode brand colors, not
+     as an approved dark theme.
+     ============================================================ */
+  --brand-amber: oklch(0.739 0.158 70.4);
+  --brand-amber-foreground: oklch(0.145 0 0);
+  --success: oklch(0.7 0.15 149.2);
+  --success-muted: oklch(0.28 0.05 156.7 / 40%);
+  --warning: oklch(0.75 0.13 75.8);
+  --warning-muted: oklch(0.3 0.05 103.2 / 40%);
+  --info: oklch(0.65 0.18 262.9);
+  --info-muted: oklch(0.28 0.06 255.6 / 40%);
+  --destructive-muted: oklch(0.3 0.08 17.7 / 40%);
 }
 
 @layer base {
