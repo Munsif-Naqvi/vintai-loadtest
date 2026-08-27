@@ -48,9 +48,8 @@ const NATIVE_FIELD_CLASS =
 // One page, no navigation between shipping and payment — initiatePurchase
 // already returns clientSecret + orderId directly on success, so this
 // component just switches local state to render the existing
-// CheckoutForm (Stripe Elements), reused completely unmodified. No new
-// payment implementation, no separate page for payment.
-//
+// CheckoutForm (Stripe Elements), reused completely unmodified. No new// payment implementation, no separate page for payment.
+
 // Restyled for Stage 4 (checkout UI migration): every field now uses
 // the shared Card/Field/Input primitives and design tokens (matching
 // the approach established by Stage 2/3), and the shipping form is the
