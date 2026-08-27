@@ -7,12 +7,24 @@ import type { CreateListingResult } from '../types'
 
 interface ArchiveListingButtonProps {
   listingId: string
+  // Presentational only, defaulting to the compact row treatment used
+  // on the list page — the edit page reuses this same component/action
+  // with a full-width destructive treatment instead of adding a second
+  // archive implementation.
+  variant?: 'outline' | 'destructive'
+  size?: 'sm' | 'default'
+  className?: string
 }
 
 // Mirrors PublishListingButton's bind pattern: archiveListing needs the
 // target listingId ahead of the (previousState, formData) shape
 // useActionState requires, so it's partially applied via .bind().
-export function ArchiveListingButton({ listingId }: ArchiveListingButtonProps) {
+export function ArchiveListingButton({
+  listingId,
+  variant = 'outline',
+  size = 'sm',
+  className,
+}: ArchiveListingButtonProps) {
   const archiveThisListing = archiveListing.bind(null, listingId)
 
   const [state, formAction, isPending] = useActionState<
@@ -23,7 +35,7 @@ export function ArchiveListingButton({ listingId }: ArchiveListingButtonProps) {
   return (
     <div className="flex flex-col items-end gap-1">
       <form action={formAction}>
-        <Button type="submit" variant="outline" size="sm" disabled={isPending}>
+        <Button type="submit" variant={variant} size={size} disabled={isPending} className={className}>
           {isPending ? 'Archiving…' : 'Archive'}
         </Button>
       </form>

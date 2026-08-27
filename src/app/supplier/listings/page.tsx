@@ -1,104 +1,80 @@
 import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
-import { formatPrice } from '@/lib/currency'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
-import { PublishListingButton } from '@/features/listings/components/publish-listing-button'
-import { ArchiveListingButton } from '@/features/listings/components/archive-listing-button'
-import { RestoreListingButton } from '@/features/listings/components/restore-listing-button'
+import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { SupplierListingRow } from '@/features/listings/components/supplier-listing-row'
+
+function EmptyIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="16" height="14" rx="2" />
+      <path d="M3 9h16" />
+    </svg>
+  )
+}
 
 // Authentication and authorization for this route are already enforced by
 // the Proxy + authorizeRoute() before this page renders. This page only
 // reads data for the profile the Proxy already confirmed access for.
+//
+// Restyled for Stage 5 (supplier listings UI migration), using the
+// approved wireframe's listings-empty/listings-list screens as visual
+// reference. Rendered inside AppShell (see app/supplier/layout.tsx),
+// which already provides the page's outer <main>/max-width/padding —
+// this page returns a plain fragment rather than a second nested
+// <main>, matching the convention Stage 3 established for
+// (marketplace)/page.tsx. getMyListings and every lifecycle action
+// (Publish/Archive/Restore) are completely unchanged; only presentation
+// moved into SupplierListingRow.
 export default async function SupplierListingsPage() {
   const profile = await getCurrentUserProfile()
 
   // Defensive only, same as the existing /supplier page — not a second
   // authorization policy.
   if (!profile) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">
-          Unable to load your profile.
-        </p>
-      </main>
-    )
+    return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }
 
   const supabase = await createClient()
   const listings = await getMyListings(supabase, profile.id)
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">My Listings</h1>
-        <Link
-          href="/supplier/listings/new"
-          className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:opacity-90"
-        >
-          Create Listing
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold">Listings</h1>
+          <p className="text-muted-foreground text-sm">
+            All statuses, unlike the public marketplace.
+          </p>
+        </div>
+        <Link href="/supplier/listings/new">
+          <Button type="button">New Listing</Button>
         </Link>
       </div>
 
       {listings.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          You haven&apos;t created any listings yet.
-        </p>
+        <Card className="py-0">
+          <EmptyState
+            icon={<EmptyIcon />}
+            title="No listings yet"
+            description="Create your first listing before you can present it live or sell it."
+            action={
+              <Link href="/supplier/listings/new">
+                <Button type="button">Create a listing</Button>
+              </Link>
+            }
+          />
+        </Card>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <Card className="gap-0 py-0">
           {listings.map((listing) => (
-            <li
-              key={listing.id}
-              className="flex flex-col gap-1 rounded-md border border-input p-4"
-            >
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="font-medium">{listing.title}</h2>
-                <span className="text-xs uppercase text-muted-foreground">
-                  {listing.status}
-                </span>
-              </div>
-
-              <p className="text-sm text-muted-foreground">
-                {listing.brand} · {listing.category} · Grade {listing.declared_grade}
-              </p>
-
-              <p className="text-sm text-muted-foreground">
-                {formatPrice(listing.price)} / bale · {listing.available_quantity}{' '}
-                bales available
-              </p>
-
-              <div className="flex items-center justify-between gap-4">
-                <p className="text-xs text-muted-foreground">
-                  Created {new Date(listing.created_at).toLocaleDateString()}
-                </p>
-                <div className="flex items-center gap-3">
-                  <Link
-                    href={`/supplier/listings/${listing.id}/edit`}
-                    className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-                  >
-                    Edit
-                  </Link>
-                  <Link
-                    href={`/supplier/listings/${listing.id}/media`}
-                    className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-                  >
-                    Media
-                  </Link>
-                  {listing.status === 'Draft' && (
-                    <PublishListingButton listingId={listing.id} />
-                  )}
-                  {(listing.status === 'Draft' || listing.status === 'Published') && (
-                    <ArchiveListingButton listingId={listing.id} />
-                  )}
-                  {listing.status === 'Archived' && (
-                    <RestoreListingButton listingId={listing.id} />
-                  )}
-                </div>
-              </div>
-            </li>
+            <SupplierListingRow key={listing.id} listing={listing} />
           ))}
-        </ul>
+        </Card>
       )}
-    </main>
+    </div>
   )
 }

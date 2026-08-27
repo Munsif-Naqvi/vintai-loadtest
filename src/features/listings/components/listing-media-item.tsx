@@ -2,6 +2,8 @@
 
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
 import { setCoverListingMedia } from '../actions/set-cover-listing-media'
 import { deleteListingMedia } from '../actions/delete-listing-media'
 import type { CreateListingResult, ListingMedia } from '../types'
@@ -12,6 +14,10 @@ interface ListingMediaItemProps {
   publicUrl: string
 }
 
+// Restyled for Stage 5 (supplier listings UI migration) — presentation
+// only, using the shared Card/Badge primitives instead of ad hoc
+// borders. setCoverListingMedia, deleteListingMedia, and every disabled
+// condition below are unchanged.
 export function ListingMediaItem({ media, listingId, publicUrl }: ListingMediaItemProps) {
   const setCoverForThisMedia = setCoverListingMedia.bind(null, listingId, media.id)
   const deleteThisMedia = deleteListingMedia.bind(null, listingId, media.id)
@@ -27,18 +33,14 @@ export function ListingMediaItem({ media, listingId, publicUrl }: ListingMediaIt
   >(deleteThisMedia, null)
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-input p-3">
-      <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
+    <Card className="gap-2 p-3">
+      <div className="bg-muted relative aspect-square w-full overflow-hidden rounded-md">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={publicUrl}
-          alt=""
-          className="h-full w-full object-cover"
-        />
+        <img src={publicUrl} alt="" className="h-full w-full object-cover" />
         {media.is_cover && (
-          <span className="absolute left-2 top-2 rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+          <Badge tone="success" className="absolute top-2 left-2">
             Cover
-          </span>
+          </Badge>
         )}
       </div>
 
@@ -62,16 +64,16 @@ export function ListingMediaItem({ media, listingId, publicUrl }: ListingMediaIt
       </div>
 
       {setCoverState?.success === false && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-destructive text-xs">
           {setCoverState.error}
         </p>
       )}
 
       {deleteState?.success === false && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-destructive text-xs">
           {deleteState.error}
         </p>
       )}
-    </div>
+    </Card>
   )
 }
