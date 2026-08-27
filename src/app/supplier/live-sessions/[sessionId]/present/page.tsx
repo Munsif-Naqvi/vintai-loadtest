@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { EmptyState } from '@/components/ui/empty-state'
+import { buttonVariants } from '@/components/ui/button'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import {
@@ -6,58 +8,64 @@ import {
   getActivePresentation,
 } from '@/features/presentations/queries/get-presenting-context'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
-import { PresentListingButton } from '@/features/presentations/components/present-listing-button'
-import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
-import { getLivePlaybackInfo } from '@/features/live-sessions/queries/get-live-playback-info'
-import { WebRtcPlayer } from '@/features/live-sessions/components/webrtc-player'
-import { LiveViewerCount } from '@/features/live-sessions/components/live-viewer-count'
-import { LiveBroadcastAndGrading } from '@/features/live-sessions/components/live-broadcast-and-grading'
-import { LiveGradingResultViewer } from '@/features/live-sessions/components/live-grading-result-viewer'
 import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
 import { UpcomingListingsManager } from '@/features/live-sessions/components/upcoming-listings-manager'
-import { LiveSessionCountdownWithRefresh } from '@/features/live-sessions/components/live-session-countdown-with-refresh'
+import { SupplierLiveWorkspace } from '@/features/live-sessions/components/supplier-live-workspace'
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
 }
- 
-// Minimal UI to exercise the domain operation, per the milestone's scope
-// — not final visual design. Reuses getMyListings() from the listings
-// feature as-is rather than duplicating a listing query here.
+
+function AlertIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M10 6.5v4M10 14h.01" />
+    </svg>
+  )
+}
+
+// Supplier Live Workspace (Stage 10 UI migration). Every data-fetching
+// call below is unchanged from before this migration — getOwnedLiveSession,
+// getMyListings, getUpcomingListingsForLiveSession, getActivePresentation
+// all still exist, still run the same queries, still enforce the same
+// ownership/eligibility. Only how the fetched data is composed into UI
+// changed: SupplierLiveWorkspace now owns the broadcast + control layout
+// (see that component for the viewer-preview removal and mobile-first
+// layout notes).
 export default async function PresentListingPage({ params }: PresentPageProps) {
   const { sessionId } = await params
- 
+
   const profile = await getCurrentUserProfile()
- 
+
   if (!profile) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">
-          Unable to load your profile.
-        </p>
-      </main>
+      <EmptyState
+        icon={<AlertIcon />}
+        title="Unable to load your profile"
+        description="Try refreshing the page, or sign in again."
+      />
     )
   }
- 
+
   const supabase = await createClient()
   const session = await getOwnedLiveSession(supabase, sessionId, profile.id)
- 
+
   if (!session) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">
-          This live session doesn't exist, or you don't have permission to manage it.
-        </p>
-        <Link
-          href="/supplier/live-sessions"
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          Back to Live Sessions
-        </Link>
-      </main>
+      <EmptyState
+        icon={<AlertIcon />}
+        title="This live session isn't available"
+        description="It doesn't exist, or you don't have permission to manage it."
+        action={
+          <Link href="/supplier/live-sessions" className={buttonVariants({ variant: 'secondary' })}>
+            Back to Live Sessions
+          </Link>
+        }
+      />
     )
   }
- 
+
   // Pre-selection (Upcoming Listings) is deliberately available
   // regardless of session status — a session can be Scheduled up to 12
   // hours before going live, and a supplier may want to curate/adjust
@@ -72,7 +80,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       ? Promise.resolve([])
       : getUpcomingListingsForLiveSession(supabase, sessionId),
   ])
- 
+
   // Widened (2026-08-27) to match live_session_selected_listings_insert_own's
   // own RLS condition, which now also allows OutOfStock — same
   // Published/OutOfStock eligibility already used by the existing ad-hoc
@@ -82,22 +90,22 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
   )
   const upcomingIds = new Set(upcomingListings.map((listing) => listing.id))
   const availableToSelect = presentableListings.filter((listing) => !upcomingIds.has(listing.id))
- 
+
   if (session.status !== 'Live') {
     return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
+      <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <Link
             href="/supplier/live-sessions"
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
           >
             ← Back to Live Sessions
           </Link>
-          <h1 className="text-2xl font-semibold">{session.title}</h1>
+          <h1 className="text-xl font-bold">{session.title}</h1>
           {session.status === 'Expired' ? (
             <>
               <p className="text-sm font-medium">Live session ended</p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-muted-foreground text-sm">
                 This session reached its 60-minute maximum duration. Broadcasting, grading, and
                 presenting are no longer available for it.
               </p>
@@ -109,13 +117,13 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
               </Link>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               This session is currently {session.status}. Broadcasting, grading, and presenting
               are only available once it's Live.
             </p>
           )}
         </div>
- 
+
         {/* Available while Scheduled specifically so a supplier can
             curate their selection well ahead of going live, including
             after publishing something new in the meantime — see the
@@ -128,132 +136,44 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
             initialUpcoming={upcomingListings}
           />
         )}
-      </main>
+      </div>
     )
   }
- 
-  const [activePresentation, playbackInfo] = await Promise.all([
-    getActivePresentation(supabase, sessionId),
-    getLivePlaybackInfo(supabase, sessionId, profile.id),
-  ])
- 
+
+  const activePresentation = await getActivePresentation(supabase, sessionId)
+
   // Bug fix (2026-08-19): present_listing() previously only checked
   // ownership, not status, so a Draft/Archived listing could be
-  // presented even though no viewer could ever see it (the viewer
-  // correctly shows "No item is currently being presented" for a
-  // non-public listing — that side was working as designed; this picker
-  // offering Draft/Archived at all was the actual gap). getMyListings()
-  // itself is intentionally left unfiltered — it also backs the general
-  // listing-management page, where a supplier should see everything
-  // regardless of status. presentableListings (computed above, now
-  // shared with the pre-selection filter above too) is exactly what's
-  // actually presentable here.
-  const listings = presentableListings
- 
+  // presented even though no viewer could ever see it. presentableListings
+  // (computed above, now shared with the pre-selection filter above too)
+  // is exactly what's actually presentable here — unchanged from before
+  // this migration.
+  const activeListing = activePresentation
+    ? (presentableListings.find((listing) => listing.id === activePresentation.listing_id) ?? null)
+    : null
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
         <Link
           href="/supplier/live-sessions"
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
         >
           ← Back to Live Sessions
         </Link>
-        <h1 className="text-2xl font-semibold">{session.title}</h1>
-        {session.started_at && (
-          <LiveSessionCountdownWithRefresh sessionId={sessionId} startedAt={session.started_at} />
-        )}
-        <p className="text-sm text-muted-foreground">
-          Select a listing to present. Selecting a new listing ends the currently
-          presented one.
-        </p>
-        <ViewBroadcastDetailsButton sessionId={sessionId} />
+        <h1 className="text-lg font-bold">{session.title}</h1>
       </div>
- 
-      <UpcomingListingsManager
-        liveSessionId={sessionId}
-        availableToSelect={availableToSelect}
-        initialUpcoming={upcomingListings}
-      />
- 
-      {/* Primary supplier broadcast path (Milestone C) — browser
-          camera/mic direct to Cloudflare. The RTMPS/OBS credentials
-          above remain available as a fallback for suppliers who prefer
-          a dedicated broadcaster app; neither replaces the other.
-          LiveGradingPanel (Milestone D) is layered on top of the same
-          broadcaster instance here — grading never navigates away from
-          this page or restarts the broadcast. */}
-      <LiveBroadcastAndGrading
+
+      <SupplierLiveWorkspace
         sessionId={sessionId}
+        startedAt={session.started_at}
         activePresentationId={activePresentation?.id ?? null}
+        activeListing={activeListing}
+        presentableListings={presentableListings}
+        hasAnyListings={allListings.length > 0}
+        upcomingListings={upcomingListings}
+        availableToSelect={availableToSelect}
       />
- 
-      {playbackInfo.status === 'ready' && (
-        <>
-          {/* Deliberately NOT passing liveSessionId/countAsViewer here —
-              this is the supplier's own self-preview of their own
-              broadcast, not a real viewer. Passing those would
-              incorrectly count the supplier watching their own stream.
-              LiveViewerCount below is still shown, independently — it
-              only reads the count, it never registers anyone. */}
-          <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
-          <LiveViewerCount liveSessionId={sessionId} />
-        </>
-      )}
- 
-      {playbackInfo.status === 'no_stream_id' && (
-        <p className="text-sm text-muted-foreground">
-          Playback is not currently available for this session.
-        </p>
-      )}
- 
-      {playbackInfo.status === 'cloudflare_error' && (
-        <p className="text-sm text-muted-foreground">
-          Playback could not be resolved right now. Please try again shortly.
-        </p>
-      )}
- 
-      {/* Same component a real viewer sees on /live/[sessionId]/watch,
-          shown here too as a live sanity check that the Realtime
-          broadcast path is actually reaching a subscriber — separate
-          from LiveGradingPanel's own result display above, which comes
-          directly from the capture action's response, not the
-          broadcast. */}
-      <LiveGradingResultViewer
-        liveSessionId={sessionId}
-        activePresentationId={activePresentation?.id ?? null}
-      />
- 
-      {listings.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {allListings.length === 0
-            ? "You don't have any listings yet."
-            : 'None of your listings are currently presentable. Publish or restock a listing to present it here.'}
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {listings.map((listing) => (
-            <li
-              key={listing.id}
-              className="flex items-center justify-between gap-4 rounded-md border border-input p-4"
-            >
-              <div className="flex flex-col gap-1">
-                <span className="font-medium">{listing.title}</span>
-                <span className="text-xs text-muted-foreground">
-                  {listing.brand} · {listing.category}
-                </span>
-              </div>
- 
-              <PresentListingButton
-                liveSessionId={sessionId}
-                listingId={listing.id}
-                isActive={activePresentation?.listing_id === listing.id}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+    </div>
   )
 }
- 

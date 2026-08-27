@@ -13,7 +13,7 @@ export async function getMyListings(
   const { data, error } = await supabase
     .from('listings')
     .select(
-      'id, title, brand, category, price, available_quantity, declared_grade, status, created_at'
+      'id, title, brand, category, price, available_quantity, pieces_per_bale, declared_grade, status, created_at'
     )
     .eq('supplier_id', supplierId)
     .order('created_at', { ascending: false })

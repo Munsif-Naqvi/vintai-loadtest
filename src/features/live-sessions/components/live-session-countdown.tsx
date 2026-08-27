@@ -47,8 +47,17 @@ export function LiveSessionCountdown({ sessionId, startedAt, onExpired }: LiveSe
     return () => clearInterval(interval)
   }, [deadlineMs, sessionId, onExpired])
 
+  // Restyled (Stage 10 — Supplier Live Workspace migration) into a
+  // compact pill suited to being docked in the workspace's mobile
+  // header/sheet. remainingMs, the deadline calculation, and the
+  // expiry call above are all completely unchanged — only this
+  // returned markup differs from before this migration.
   if (remainingMs <= 0) {
-    return <p className="text-sm text-muted-foreground">Ending…</p>
+    return (
+      <span className="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold">
+        Ending…
+      </span>
+    )
   }
 
   const totalSeconds = Math.floor(remainingMs / 1000)
@@ -59,8 +68,12 @@ export function LiveSessionCountdown({ sessionId, startedAt, onExpired }: LiveSe
   const isNearLimit = remainingMs < 5 * 60 * 1000
 
   return (
-    <p className={`text-sm ${isNearLimit ? 'text-destructive' : 'text-muted-foreground'}`}>
-      LIVE · {display} remaining
-    </p>
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+        isNearLimit ? 'bg-destructive-muted text-destructive' : 'bg-muted text-muted-foreground'
+      }`}
+    >
+      {display} remaining
+    </span>
   )
 }

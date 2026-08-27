@@ -15,6 +15,13 @@ export interface Listing {
   category: string
   price: number
   available_quantity: number
+  // Added (Stage 10 — Supplier Live Workspace migration): getMyListings
+  // already scopes to the calling supplier, so this is a genuinely
+  // existing column, not a new field — needed here so the workspace's
+  // "Currently presenting" card can honestly show lot size ("Lot of 12"),
+  // which available_quantity alone can't express (that's remaining
+  // stock, not the original bale size).
+  pieces_per_bale: number
   declared_grade: 'A' | 'B'
   status: 'Draft' | 'Published' | 'OutOfStock' | 'Archived'
   created_at: string

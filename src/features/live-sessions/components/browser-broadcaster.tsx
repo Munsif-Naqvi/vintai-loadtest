@@ -6,6 +6,23 @@ import { getBroadcastConnectionInfo } from '../queries/get-broadcast-connection-
 
 interface BrowserBroadcasterProps {
   sessionId: string
+  // Optional overlay content rendered absolutely inside this component's
+  // own relative video container — e.g. the LIVE badge, viewer count, and
+  // End Session control in the Supplier Live Workspace (Stage 10). This
+  // is a pure presentation slot: nothing here reads or affects
+  // broadcast state, and every existing caller that doesn't pass it
+  // (there are none outside this migration) renders exactly as before.
+  topOverlay?: React.ReactNode
+}
+
+function MicIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5.5" y="1.5" width="4" height="7" rx="2" />
+      <path d="M3 7.5a4.5 4.5 0 009 0M7.5 12v2" />
+      {muted && <path d="M1.5 1.5l12 12" />}
+    </svg>
+  )
 }
 
 // Imperative handle (Milestone D): lets a parent component — the new
@@ -57,7 +74,7 @@ const ICE_SERVERS: RTCIceServer[] = [
 // cross-browser-safe pattern (see GradingCaptureCamera) rather than
 // firing automatically on mount.
 export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBroadcasterProps>(
-  function BrowserBroadcaster({ sessionId }, ref) {
+  function BrowserBroadcaster({ sessionId, topOverlay }, ref) {
     const localVideoRef = useRef<HTMLVideoElement>(null)
     const streamRef = useRef<MediaStream | null>(null)
     const pcRef = useRef<RTCPeerConnection | null>(null)
@@ -97,13 +114,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       [state]
     )
 
-    useEffect(() => {
-      return () => {
-        stopEverything()
-      }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
-
   // (An orientation-change listener that auto-reopened the camera on
   // rotation lived here previously, as part of the now-abandoned
   // orientation auto-correction effort — see webrtc-player.tsx and the
@@ -118,6 +128,13 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     streamRef.current?.getTracks().forEach((track) => track.stop())
     streamRef.current = null
   }
+
+    useEffect(() => {
+      return () => {
+        stopEverything()
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
 
   // One retry with a longer delay if the first attempt hits the
@@ -545,94 +562,139 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     })
   }
 
-  return (
-    <div className="flex flex-col gap-3 rounded-md border border-input p-4">
-      <p className="text-sm font-medium">Broadcast from this device</p>
+  // Restyled (Stage 10 — Supplier Live Workspace migration) into a
+  // single full-bleed, mobile-first video stage: portrait by default
+  // (matching how a supplier actually holds a phone to broadcast),
+  // widening at the lg breakpoint for desktop. Every state below
+  // (idle/requesting_camera/permission_denied/camera_unavailable/ready/
+  // connecting/live/connection_lost/ending/ended) is the exact same
+  // BroadcastState this component already computed — only how each one
+  // is presented changed. topOverlay (LIVE badge/viewer count/End
+  // Session) is rendered inside this same relative container so it
+  // visually sits on the video, without this component needing to know
+  // anything about what it contains.
+  const isControlsState =
+    state === 'ready' || state === 'connecting' || state === 'live' || state === 'connection_lost'
 
-      <div className="aspect-[3/4] w-full max-w-xs overflow-hidden rounded-md bg-black">
-        {/* Local raw preview — muted, since monitoring the supplier's own
-            mic back to them would cause feedback. */}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-        <video
-          ref={localVideoRef}
-          autoPlay
-          playsInline
-          muted
-          className="h-full w-full object-cover"
-        />
-      </div>
+  return (
+    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-black lg:aspect-video">
+      {/* Local raw preview — muted, since monitoring the supplier's own
+          mic back to them would cause feedback. Always mounted (not
+          conditionally rendered per state) so localVideoRef never goes
+          stale across state transitions — identical to before this
+          migration, just filling its container instead of a fixed
+          max-w-xs box. */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <video
+        ref={localVideoRef}
+        autoPlay
+        playsInline
+        muted
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+
+      {topOverlay}
 
       {state === 'idle' && (
-        <Button type="button" onClick={() => startCamera()}>
-          Enable Camera
-        </Button>
-      )}
-
-      {state === 'requesting_camera' && (
-        <p className="text-sm text-muted-foreground">Requesting camera access…</p>
-      )}
-
-      {(state === 'permission_denied' || state === 'camera_unavailable') && (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-destructive">{errorMessage}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => startCamera()}>
-            Try Again
+        <div className="absolute inset-0 flex items-center justify-center bg-black/40 p-6">
+          <Button type="button" variant="amber" onClick={() => startCamera()}>
+            Enable Camera
           </Button>
         </div>
       )}
 
-      {(state === 'ready' ||
-        state === 'connecting' ||
-        state === 'live' ||
-        state === 'connection_lost') && (
-        <div className="flex flex-col gap-2">
-          {cameras.length > 1 && (
-            <select
-              value={selectedDeviceId ?? ''}
-              onChange={(event) => switchCamera(event.target.value)}
-              className="rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+      {state === 'requesting_camera' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/40 p-6">
+          <p className="text-sm text-white/70">Requesting camera access…</p>
+        </div>
+      )}
+
+      {(state === 'permission_denied' || state === 'camera_unavailable') && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 p-6 text-center">
+          <p className="text-sm font-medium text-white">Camera or microphone unavailable</p>
+          <p className="text-xs text-white/60">{errorMessage}</p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => startCamera()}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {state === 'ending' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+          <p className="text-sm text-white/70">Ending…</p>
+        </div>
+      )}
+
+      {state === 'ended' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+          <p className="text-sm text-white/70">Broadcast ended.</p>
+        </div>
+      )}
+
+      {isControlsState && (
+        <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 pt-8">
+          {(state === 'connecting' ||
+            state === 'live' ||
+            state === 'connection_lost' ||
+            errorMessage) && (
+            <p
+              className={`text-center text-xs font-medium ${
+                state === 'connection_lost' || (errorMessage && state === 'ready')
+                  ? 'text-red-300'
+                  : state === 'live'
+                    ? 'text-emerald-300'
+                    : 'text-white/70'
+              }`}
             >
-              {cameras.map((camera) => (
-                <option key={camera.deviceId} value={camera.deviceId}>
-                  {camera.label || 'Camera'}
-                </option>
-              ))}
-            </select>
+              {state === 'connecting' && 'Connecting…'}
+              {state === 'live' && 'Live — broadcasting'}
+              {state === 'connection_lost' && 'Broadcast connection lost. Tap Reconnect to resume.'}
+              {errorMessage && state === 'ready' && errorMessage}
+            </p>
           )}
 
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={toggleMute}>
-              {isMuted ? 'Unmute Mic' : 'Mute Mic'}
-            </Button>
+          <div className="flex items-center justify-center gap-2">
+            {cameras.length > 1 && (
+              <label className="relative">
+                <span className="sr-only">Choose camera</span>
+                <select
+                  value={selectedDeviceId ?? ''}
+                  onChange={(event) => switchCamera(event.target.value)}
+                  className="h-9 rounded-full border border-white/20 bg-black/50 px-3 text-xs text-white backdrop-blur-sm"
+                >
+                  {cameras.map((camera) => (
+                    <option key={camera.deviceId} value={camera.deviceId} className="text-black">
+                      {camera.label || 'Camera'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+              aria-pressed={isMuted}
+              className="flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-sm hover:bg-black/70"
+            >
+              <MicIcon muted={isMuted} />
+            </button>
 
             {(state === 'ready' || state === 'connection_lost') && (
-              <Button type="button" size="sm" onClick={startBroadcast}>
+              <Button type="button" variant="amber" size="sm" onClick={startBroadcast}>
                 {state === 'connection_lost' ? 'Reconnect' : 'Start Broadcasting'}
               </Button>
             )}
 
             {(state === 'connecting' || state === 'live') && (
-              <Button type="button" variant="outline" size="sm" onClick={stopBroadcast}>
+              <Button type="button" variant="secondary" size="sm" onClick={stopBroadcast}>
                 Stop Broadcasting
               </Button>
             )}
           </div>
-
-          {state === 'connecting' && <p className="text-xs text-muted-foreground">Connecting…</p>}
-          {state === 'live' && <p className="text-xs text-emerald-600">Live — broadcasting</p>}
-          {state === 'connection_lost' && (
-            <p className="text-xs text-destructive">
-              Broadcast connection lost. Tap Reconnect to resume.
-            </p>
-          )}
-          {errorMessage && state === 'ready' && (
-            <p className="text-xs text-destructive">{errorMessage}</p>
-          )}
         </div>
       )}
-
-      {state === 'ending' && <p className="text-sm text-muted-foreground">Ending…</p>}
-      {state === 'ended' && <p className="text-sm text-muted-foreground">Broadcast ended.</p>}
     </div>
   )
   }
