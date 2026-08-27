@@ -53,7 +53,7 @@ export async function AppShell({ children }: AppShellProps) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="bg-sidebar sticky top-0 z-40">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2 content:h-13 content:flex-nowrap content:px-6 content:py-0">
+        <div className="mx-auto flex max-w-6xl flex-nowrap items-center gap-x-3 px-4 py-2 content:h-13 content:gap-x-5 content:px-6 content:py-0">
           <Link
             href={profile?.role === "supplier" ? "/supplier" : "/"}
             className="text-sidebar-foreground shrink-0 text-lg font-extrabold tracking-tight"

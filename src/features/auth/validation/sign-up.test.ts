@@ -10,7 +10,7 @@ function makeFormData(overrides: Record<string, string> = {}) {
   const defaults = {
     email: 'buyer@example.com',
     password: 'password123',
-    role: 'Reseller',
+    role: 'reseller',
     displayName: 'Jane Reseller',
   }
   for (const [key, value] of Object.entries({ ...defaults, ...overrides })) {
@@ -55,7 +55,7 @@ describe('signUp — display name required at signup', () => {
     expect(result.success).toBe(true)
     expect(signUpSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        options: { data: { role: 'Reseller', display_name: 'Jane Reseller' } },
+        options: { data: { role: 'reseller', display_name: 'Jane Reseller' } },
       })
     )
   })
@@ -67,7 +67,7 @@ describe('signUp — display name required at signup', () => {
     await signUp(null, makeFormData({ displayName: '  Jane Reseller  ' }))
 
     expect(signUpSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ options: { data: { role: 'Reseller', display_name: 'Jane Reseller' } } })
+      expect.objectContaining({ options: { data: { role: 'reseller', display_name: 'Jane Reseller' } } })
     )
   })
 })

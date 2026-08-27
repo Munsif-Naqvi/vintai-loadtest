@@ -5,28 +5,48 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { signUp } from '../actions/sign-up'
-import type { AuthResult } from '../types'
 
-// Connected to the signUp Server Action via useActionState (the App
-// Router-recommended pattern for reading a server action's result), still
-// submitted through the native form action.
 export function SignUpForm() {
-  const [state, formAction] = useActionState<AuthResult | null, FormData>(
-    signUp,
-    null
-  )
+  // 1. Destructure `isPending` (3rd item returned in React 19's useActionState)
+  const [state, formAction, isPending] = useActionState(signUp, null)
+
+  // Success state UI (e.g. email verification notice)
+  if (state?.success) {
+    return (
+      <div className="rounded-md bg-muted p-4 text-sm text-foreground">
+        {state.requiresEmailVerification
+          ? 'Please check your email to verify your account before logging in.'
+          : 'Account created successfully! Redirecting...'}
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <form action={formAction} className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <Label htmlFor="displayName">Display name</Label>
-          <Input id="displayName" name="displayName" type="text" autoComplete="name" required maxLength={80} />
+          <Input
+            id="displayName"
+            name="displayName"
+            type="text"
+            autoComplete="name"
+            required
+            maxLength={80}
+            disabled={isPending}
+          />
         </div>
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" autoComplete="email" required />
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            disabled={isPending}
+          />
         </div>
 
         <div className="flex flex-col gap-2">
@@ -37,10 +57,12 @@ export function SignUpForm() {
             type="password"
             autoComplete="new-password"
             required
+            minLength={8} // Matches Zod schema min length
+            disabled={isPending}
           />
         </div>
 
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="flex flex-col gap-2" disabled={isPending}>
           <legend className="text-sm font-medium">I am signing up as a</legend>
 
           <div className="flex items-center gap-2">
@@ -71,7 +93,9 @@ export function SignUpForm() {
           </div>
         </fieldset>
 
-        <Button type="submit">Sign up</Button>
+        <Button type="submit" disabled={isPending}>
+          {isPending ? 'Creating account...' : 'Sign up'}
+        </Button>
       </form>
 
       {state?.success === false && (
