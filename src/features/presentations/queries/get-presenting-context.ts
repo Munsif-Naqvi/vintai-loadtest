@@ -72,6 +72,13 @@ export interface PublicLiveSession {
   id: string
   title: string
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
+  // Added for the Live Viewer UI migration (Stage 9): lets the watch
+  // page honestly tell a viewer who lands on a not-yet-started session
+  // *when* it's due to start, using real data already on the row —
+  // rather than a single generic "not available" message for every
+  // non-Live status. Still no new column, no new RLS: this is the exact
+  // same publicly-selectable row the query already fetched.
+  scheduled_start_at: string
 }
 
 // Sibling of getOwnedLiveSession, for the public/viewer page (Milestone
@@ -86,7 +93,7 @@ export async function getPublicLiveSession(
 ): Promise<PublicLiveSession | null> {
   const { data, error } = await supabase
     .from('live_sessions')
-    .select('id, title, status')
+    .select('id, title, status, scheduled_start_at')
     .eq('id', liveSessionId)
     .single()
 

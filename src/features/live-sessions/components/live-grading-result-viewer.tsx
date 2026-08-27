@@ -109,37 +109,83 @@ export function LiveGradingResultViewer({
   }, [liveSessionId, activePresentationId])
  
  
+  // Restyled (Stage 9 — Live Viewer UI migration) into the wireframe's
+  // floating "AI Verification" panel treatment. Every condition below
+  // (isGradingInProgress/!result/result.status/assessment_status) is
+  // identical to before this migration — only the returned markup
+  // changed. In particular: this still renders nothing at all once
+  // grading hasn't started for the active presentation (no fabricated
+  // "not started yet" idle panel) — that is the existing, preserved
+  // visibility rule, not a wireframe reproduction gap to fix.
   if (isGradingInProgress && !result) {
     return (
-      <div className="flex flex-col gap-1 rounded-md border border-input p-4 text-sm">
-        <p className="text-muted-foreground">Grading in progress…</p>
+      <div className="absolute top-3 left-3 z-20 w-[210px] rounded-xl border border-emerald-400/25 bg-black/80 p-3 text-white backdrop-blur-sm">
+        <div className="mb-2.5 flex items-center gap-1.5">
+          <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+          <span className="text-[11px] font-bold tracking-wide text-emerald-400 uppercase">
+            AI Verification
+          </span>
+        </div>
+        <div className="flex gap-1 pb-1">
+          <span className="size-1 animate-bounce rounded-full bg-emerald-400 [animation-delay:-0.3s]" />
+          <span className="size-1 animate-bounce rounded-full bg-emerald-400 [animation-delay:-0.15s]" />
+          <span className="size-1 animate-bounce rounded-full bg-emerald-400" />
+        </div>
+        <p className="text-[11px] text-white/50">Verifying against the declared grade…</p>
       </div>
     )
   }
- 
+
   if (!result) {
     return null
   }
- 
+
+  const verificationTone =
+    result.status === 'Failed'
+      ? { text: 'text-white/45', label: "Verification couldn't complete this time" }
+      : result.verification_result === 'Match'
+        ? { text: 'text-emerald-400', label: "Matches supplier's declared grade" }
+        : result.verification_result === 'Mismatch'
+          ? { text: 'text-red-400', label: 'Differs from the declared grade' }
+          : { text: 'text-amber-400', label: 'Not enough confidence for a clear result' }
+
   return (
-    <div className="flex flex-col gap-1 rounded-md border border-input p-4 text-sm">
-      <p className="font-medium">Grading result — Status: {result.status}</p>
- 
+    <div className="absolute top-3 left-3 z-20 w-[220px] rounded-xl border border-emerald-400/25 bg-black/80 p-3 text-white backdrop-blur-sm">
+      <div className="mb-2.5 flex items-center gap-1.5">
+        <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+        <span className="text-[11px] font-bold tracking-wide text-emerald-400 uppercase">
+          AI Verification
+        </span>
+        <span className="ml-auto text-[10px] text-white/40">
+          {result.status === 'Completed' ? 'Verified' : result.status === 'Failed' ? 'Unavailable' : result.status}
+        </span>
+      </div>
+
       {result.status === 'Completed' && (
         <>
-          <p>Grade: {result.observed_grade ?? '—'}</p>
-          <p>Verification: {result.verification_result}</p>
-          {result.verification_reason && (
-            <p className="text-muted-foreground">{result.verification_reason}</p>
+          <div className="flex items-center justify-between py-0.5">
+            <span className="text-[10px] tracking-wide text-white/35 uppercase">Observed</span>
+            <span className="text-xs font-semibold">
+              {result.observed_grade ? `Grade ${result.observed_grade}` : '—'}
+            </span>
+          </div>
+          {result.confidence !== null && (
+            <div className="flex items-center justify-between py-0.5">
+              <span className="text-[10px] tracking-wide text-white/35 uppercase">Confidence</span>
+              <span className="text-xs font-semibold">{Math.round(result.confidence * 100)}%</span>
+            </div>
           )}
+          <div className={`mt-2 flex items-center gap-1.5 border-t border-white/10 pt-2 text-[11px] ${verificationTone.text}`}>
+            {verificationTone.label}
+          </div>
           {result.assessment_status === 'uncertain' && result.uncertainty_reason && (
-            <p className="text-amber-600">Uncertain: {result.uncertainty_reason}</p>
+            <p className="mt-1 text-[10.5px] text-amber-400/80">{result.uncertainty_reason}</p>
           )}
           {result.assessment && (
-            <p className="text-muted-foreground">{result.assessment}</p>
+            <p className="mt-1.5 text-[10.5px] text-white/45">{result.assessment}</p>
           )}
           {result.defects_found && result.defects_found.length > 0 && (
-            <ul className="list-disc pl-5 text-muted-foreground">
+            <ul className="mt-1.5 list-disc pl-4 text-[10.5px] text-white/45">
               {result.defects_found.map((defect, index) => (
                 <li key={index}>
                   {defect.type} — {defect.location}: {defect.description}
@@ -149,11 +195,16 @@ export function LiveGradingResultViewer({
           )}
         </>
       )}
- 
+
       {result.status === 'Failed' && (
-        <p className="text-destructive">
-          {result.failure_reason ?? 'Grading could not be completed.'}
-        </p>
+        <>
+          <div className={`flex items-center gap-1.5 text-[11px] ${verificationTone.text}`}>
+            {verificationTone.label}
+          </div>
+          <p className="mt-1 text-[10px] text-white/35">
+            {result.failure_reason ?? "This doesn't mean the item failed grading — just that VintAI couldn't confirm it."}
+          </p>
+        </>
       )}
     </div>
   )

@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import {
   getPublicLiveSession,
@@ -9,40 +8,45 @@ import { getPublishedListingById } from '@/features/listings/queries/get-publish
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
 import { LiveViewerExperience } from '@/features/live-sessions/components/live-viewer-experience'
- 
+import { LiveViewerUnavailableState } from '@/features/live-sessions/components/live-viewer-unavailable-state'
+
 interface WatchPageProps {
   params: Promise<{ sessionId: string }>
 }
- 
-// Reseller-facing live viewer (Milestone E). Deliberately still minimal
-// per that milestone's own scope note — listing browsing, Buy Now, order
-// flow, etc. remain out of scope. This route only ever needed to become
-// the entry point + initial (server-rendered) state; everything reactive
-// (presentation switches, session ending, grading results) lives in
-// LiveViewerExperience, a client component. No auth required: relies
-// entirely on existing public RLS policies (live_sessions_select_public,
-// presentations_select_public) for what it's allowed to read — the same
-// visibility/security model already governing everything else here, not
-// a new one introduced for this page.
+
+// Reseller-facing live viewer (Stage 9 UI migration of Milestone E).
+// Still the same minimal entry-point/composition role as before this
+// migration — everything reactive (presentation switches, session
+// ending, grading results) lives in LiveViewerExperience, a client
+// component; this route only resolves initial server-rendered state.
+// No auth required: relies entirely on existing public RLS policies
+// (live_sessions_select_public, presentations_select_public) for what
+// it's allowed to read — the same visibility/security model already
+// governing everything else here, not a new one introduced for this
+// page.
 export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
   const { sessionId } = await params
   const supabase = await createClient()
- 
+
   const session = await getPublicLiveSession(supabase, sessionId)
- 
-  if (!session || session.status !== 'Live') {
+
+  // Unchanged eligibility check (session exists AND status === 'Live')
+  // — only the two "not watchable" outcomes now render distinct,
+  // honest messaging instead of one generic message. See
+  // LiveViewerUnavailableState's own comment for why "not_found" can't
+  // honestly say "ended" (live_sessions_select_public hides Ended/
+  // Expired rows entirely, so a nonexistent id and an already-ended
+  // session are indistinguishable from here).
+  if (!session) {
+    return <LiveViewerUnavailableState reason="not_found" />
+  }
+
+  if (session.status !== 'Live') {
     return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">
-          This live session is not currently available.
-        </p>
-        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          Back to marketplace
-        </Link>
-      </main>
+      <LiveViewerUnavailableState reason="scheduled" scheduledStartAt={session.scheduled_start_at} />
     )
   }
- 
+
   const [activePresentation, playbackInfo, viewerProfile, upcomingListings] = await Promise.all([
     getActivePresentation(supabase, sessionId),
     getPublicLivePlaybackInfo(supabase, sessionId),
@@ -59,23 +63,21 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
     // per that component's own subscriptions).
     getUpcomingListingsForLiveSession(supabase, sessionId),
   ])
- 
+
   // Fetched server-side purely to avoid an extra client round-trip on
   // first paint — LiveViewerExperience takes over from here for any
   // subsequent presentation change.
   const initialListingDetails = activePresentation
     ? await getPublishedListingById(supabase, activePresentation.listing_id)
     : null
- 
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
-        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Back to marketplace
-        </Link>
-        <h1 className="text-2xl font-semibold">{session.title}</h1>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-bold">{session.title}</h1>
+        <p className="text-muted-foreground text-sm">Live now</p>
       </div>
- 
+
       <LiveViewerExperience
         sessionId={sessionId}
         initialActivePresentation={activePresentation}
@@ -84,8 +86,6 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
         viewerRole={viewerProfile?.role ?? null}
         initialUpcomingListings={upcomingListings}
       />
-    </main>
+    </div>
   )
 }
- 
- 

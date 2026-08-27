@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { Card } from '@/components/ui/card'
 import { WebRtcPlayer } from './webrtc-player'
-import { LiveViewerCount } from './live-viewer-count'
+import { LiveViewerCountBadge } from './live-viewer-count-badge'
 import { LiveGradingResultViewer } from './live-grading-result-viewer'
-import { BuyNowForm } from '@/features/orders/components/buy-now-form'
-import { formatPrice } from '@/lib/currency'
+import { PresentedListingPanel } from '@/features/presentations/components/presented-listing-panel'
+import { UpcomingListingsViewer } from './upcoming-listings-viewer'
 import { getPresentedListingDetails } from '@/features/presentations/actions/get-presented-listing'
 import { getUpcomingListingsForLiveSessionAction } from '../actions/get-upcoming-listings-action'
 import { sessionEndedBroadcastPayloadSchema } from '../validation/session-ended-broadcast'
@@ -192,104 +193,104 @@ export function LiveViewerExperience({
     }
   }, [sessionId])
 
+  // Restyled (Stage 9 — Live Viewer UI migration) to match the
+  // wireframe's stream-wrap layout (video column + sidebar). Every
+  // condition/branch above and below is unchanged from before this
+  // migration — sessionEnded, playbackInfo.status, activePresentation/
+  // listingDetails, and upcomingListings.length all drive exactly the
+  // same decisions they did before; only the markup each branch renders
+  // is new. WebRtcPlayer itself is untouched (imported and invoked
+  // exactly as before) — the LIVE viewer-count badge and the AI
+  // grading overlay are absolutely positioned by *wrapping* it in a
+  // relative container, not by editing anything inside it, so streaming
+  // internals stay completely out of scope for this migration.
   if (sessionEnded) {
     return (
-      <div className="flex flex-col gap-2 rounded-md border border-input p-4">
-        <p className="text-sm font-medium">This live session has ended.</p>
-      </div>
+      <Card className="items-center gap-2 border-dashed py-10 text-center">
+        <p className="text-base font-semibold">This live session has ended</p>
+        <p className="text-muted-foreground max-w-sm text-sm">
+          Anything you bought during it is already in your order history.
+        </p>
+      </Card>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {playbackInfo.status === 'ready' && (
-        <>
-          <WebRtcPlayer
-            playbackUrl={playbackInfo.webRtcPlaybackUrl}
-            liveSessionId={sessionId}
-            countAsViewer
-          />
-          <LiveViewerCount liveSessionId={sessionId} />
-        </>
-      )}
+    <div className="grid gap-3.5 lg:grid-cols-[1fr_336px] lg:items-start">
+      <div className="flex flex-col gap-2">
+        {playbackInfo.status === 'ready' && (
+          // Deliberately NOT a fixed-aspect, overflow-hidden box: WebRtcPlayer
+          // itself renders both the video AND its own status/Mute/Reconnect
+          // controls row beneath it (see that component), and clipping this
+          // wrapper to the video's own aspect ratio would cut those controls
+          // off — including Reconnect, which is how a viewer recovers from
+          // connection_lost. This wrapper only needs `relative` so the
+          // viewer-count badge and grading overlay (both absolutely
+          // positioned, anchored to the top) land on the video itself, which
+          // sits at the top of WebRtcPlayer's own layout — nothing here
+          // changes WebRtcPlayer's internal markup, sizing, or behavior.
+          <div className="relative w-full overflow-hidden rounded-xl">
+            <WebRtcPlayer
+              playbackUrl={playbackInfo.webRtcPlaybackUrl}
+              liveSessionId={sessionId}
+              countAsViewer
+            />
+            <div className="pointer-events-none absolute top-3 right-3 z-20">
+              <LiveViewerCountBadge liveSessionId={sessionId} />
+            </div>
+            <LiveGradingResultViewer
+              liveSessionId={sessionId}
+              activePresentationId={activePresentation?.id ?? null}
+            />
+          </div>
+        )}
 
-      {playbackInfo.status === 'no_stream_id' && (
-        <p className="text-sm text-muted-foreground">
-          Playback is not currently available for this session.
-        </p>
-      )}
-
-      {playbackInfo.status === 'cloudflare_error' && (
-        <p className="text-sm text-muted-foreground">
-          Playback could not be resolved right now. Please try again shortly.
-        </p>
-      )}
-
-      {playbackInfo.status === 'ended' && (
-        <p className="text-sm text-muted-foreground">This live session has ended.</p>
-      )}
-
-      {activePresentation && listingDetails ? (
-        <div className="flex flex-col gap-2 rounded-md border border-input p-4">
-          <div className="flex flex-col gap-1">
-            <p className="font-medium">{listingDetails.title}</p>
-            <p className="text-xs text-muted-foreground">
-              {listingDetails.brand} · {listingDetails.category} · Grade{' '}
-              {listingDetails.declared_grade}
-            </p>
-            <p className="text-sm">
-              {formatPrice(listingDetails.price)} · {listingDetails.available_quantity} available
+        {playbackInfo.status === 'no_stream_id' && (
+          <div className="flex aspect-[3/2] w-full items-center justify-center rounded-xl bg-black p-6 text-center">
+            <p className="text-sm text-white/60">
+              Playback is not currently available for this session.
             </p>
           </div>
+        )}
 
-          {/* Reused completely unmodified — no second payment
-              implementation. BuyNowForm/CheckoutFlow/initiatePurchase
-              are entirely presentation-agnostic by design (orders are
-              tied to listing_id, not presentation_id), so nothing here
-              needs to know or pass along the current Presentation at
-              all — it operates on whichever listing is currently
-              presented, resolved the same way it always has been. */}
-          <BuyNowForm
-            listingId={listingDetails.id}
-            availableQuantity={listingDetails.available_quantity}
-            viewerRole={viewerRole}
-          />
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          No item is currently being presented.
-        </p>
-      )}
+        {playbackInfo.status === 'cloudflare_error' && (
+          <div className="flex aspect-[3/2] w-full items-center justify-center rounded-xl bg-black p-6 text-center">
+            <p className="text-sm text-white/60">
+              Playback could not be resolved right now. Please try again shortly.
+            </p>
+          </div>
+        )}
 
-      <LiveGradingResultViewer
-        liveSessionId={sessionId}
-        activePresentationId={activePresentation?.id ?? null}
-      />
+        {playbackInfo.status === 'ended' && (
+          <div className="flex aspect-[3/2] w-full items-center justify-center rounded-xl bg-black p-6 text-center">
+            <p className="text-sm text-white/60">This live session has ended.</p>
+          </div>
+        )}
+      </div>
 
-      {/* Optional feature — only renders anything if the supplier has
-          selected at least one listing not yet presented. Simplified
-          design (2026-08-26): upcomingListings already excludes
-          anything ever presented in this session — including whatever's
-          currently active, which gets its presentations row the instant
-          it becomes active — so no filtering happens here at render
-          time at all. "Upcoming" is an accurate name again specifically
-          because this list only ever contains things genuinely not yet
-          shown; there's no tag to reconcile against the section title. */}
-      {upcomingListings.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-md border border-input p-4">
-          <h2 className="text-sm font-medium text-muted-foreground">Upcoming</h2>
-          <ul className="flex flex-col gap-1">
-            {upcomingListings.map((listing) => (
-              <li key={listing.id} className="flex items-center gap-2 text-sm">
-                <span>{listing.title}</span>
-                <span className="text-xs text-muted-foreground">
-                  {listing.brand} · Grade {listing.declared_grade}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="flex flex-col gap-2.5">
+        {activePresentation && listingDetails ? (
+          <PresentedListingPanel listing={listingDetails} viewerRole={viewerRole} />
+        ) : (
+          <Card className="items-center gap-1 py-8 text-center">
+            <p className="text-sm font-semibold">Waiting for the next item</p>
+            <p className="text-muted-foreground max-w-[220px] text-xs">
+              The supplier is live but isn&apos;t presenting anything yet. This updates automatically.
+            </p>
+          </Card>
+        )}
+
+        {/* Optional feature — only renders anything if the supplier has
+            selected at least one listing not yet presented. Simplified
+            design (2026-08-26): upcomingListings already excludes
+            anything ever presented in this session — including
+            whatever's currently active, which gets its presentations
+            row the instant it becomes active — so no filtering happens
+            here at render time at all. "Upcoming" is an accurate name
+            again specifically because this list only ever contains
+            things genuinely not yet shown. */}
+        <UpcomingListingsViewer listings={upcomingListings} />
+      </div>
     </div>
   )
 }
