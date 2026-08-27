@@ -9,6 +9,7 @@ import {
   useStripe,
 } from '@stripe/react-stripe-js'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { getOrderStatus } from '../actions/get-order-status'
 import { OrderResultDisplay } from './order-result-display'
 import type { OrderStatus } from '../types'
@@ -51,6 +52,12 @@ type FlowState = 'idle' | 'authorizing' | 'confirming' | 'client_declined'
 
 const POLL_INTERVAL_MS = 2000
 
+// Restyled for Stage 4 (checkout UI migration): PaymentElement and the
+// confirming state now sit inside the shared Card primitive, and the
+// submit button uses the amber CTA variant (same treatment as Buy Now)
+// since this is the final purchase-commit action. The flow state
+// machine, polling logic, and onResolved contract below are unchanged.
+//
 // Manual-capture semantics (the core requirement this component exists
 // to satisfy): confirmPayment() succeeding only means the AUTHORIZATION
 // went through — it does NOT mean the order is paid. The actual
@@ -162,26 +169,37 @@ function PaymentForm({
 
   if (flowState === 'confirming') {
     return (
-      <div className="rounded-md border border-input p-4">
-        <p className="text-sm text-muted-foreground">
-          Your payment is being confirmed. Please don't try again yet.
-        </p>
-      </div>
+      <Card className="py-5">
+        <CardContent className="flex flex-col items-center gap-2 text-center">
+          <div
+            className="border-primary/25 border-t-primary size-6 animate-spin rounded-full border-2"
+            aria-hidden="true"
+          />
+          <p className="text-muted-foreground text-sm">
+            Your payment is being confirmed. Please don&apos;t try again yet.
+          </p>
+        </CardContent>
+      </Card>
     )
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <PaymentElement />
+      <Card className="py-4">
+        <CardContent>
+          <PaymentElement />
+        </CardContent>
+      </Card>
 
       {clientError && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {clientError}
         </p>
       )}
 
       <Button
         type="button"
+        variant="amber"
         onClick={handleSubmit}
         disabled={!stripe || !elements || flowState === 'authorizing'}
       >
