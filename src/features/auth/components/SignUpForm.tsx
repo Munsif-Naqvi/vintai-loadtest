@@ -48,7 +48,7 @@ export function SignUpForm() {
               id="role-supplier"
               name="role"
               type="radio"
-              value="Supplier"
+              value="supplier"
               defaultChecked
               className="h-4 w-4"
             />
@@ -62,7 +62,7 @@ export function SignUpForm() {
               id="role-reseller"
               name="role"
               type="radio"
-              value="Reseller"
+              value="reseller"
               className="h-4 w-4"
             />
             <Label htmlFor="role-reseller" className="font-normal">
