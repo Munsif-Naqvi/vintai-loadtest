@@ -47,7 +47,7 @@ export default async function SupplierListingsPage() {
         <div>
           <h1 className="text-xl font-bold">Listings</h1>
           <p className="text-muted-foreground text-sm">
-            All statuses, unlike the public marketplace.
+            Every Listing you've created, newest first. 
           </p>
         </div>
         <Link href="/supplier/listings/new">

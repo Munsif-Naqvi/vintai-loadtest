@@ -5,7 +5,7 @@ vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi
 
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import { shipOrder } from '../actions/fulfill-order'
+import { shipOrder } from '../actions/ship-order'
 
 const VERIFIED_SUPPLIER = { id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }
 const RESELLER = { id: 'buyer-1', role: 'reseller', supplier_verification_status: 'NotApplied' }

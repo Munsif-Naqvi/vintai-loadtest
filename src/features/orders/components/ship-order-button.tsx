@@ -13,13 +13,20 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { shipOrder } from '../actions/fulfill-order'
+import { shipOrder } from '../actions/ship-order'
 import type { ShipOrderResult } from '../types'
 
 interface ShipOrderButtonProps {
   orderId: string
   orderNumber: string
   recipientName: string | null
+  // Presentational only, defaulting to the compact treatment used on
+  // the orders list — the order detail page reuses this same component/
+  // action with a fuller, primary-button treatment instead of adding a
+  // second "ship order" implementation.
+  variant?: 'outline' | 'default'
+  size?: 'sm' | 'default'
+  className?: string
 }
 
 // UI visibility is decided by the caller (only rendered for orders
@@ -39,6 +46,9 @@ export function ShipOrderButton({
   orderId,
   orderNumber,
   recipientName,
+  variant = 'outline',
+  size = 'sm',
+  className,
 }: ShipOrderButtonProps) {
   const shipThisOrder = shipOrder.bind(null, orderId)
 
@@ -48,14 +58,14 @@ export function ShipOrderButton({
   )
 
   if (state?.success) {
-    return <span className="text-xs text-emerald-600">Shipped</span>
+    return <span className="text-success text-xs font-semibold">Shipped</span>
   }
 
   return (
     <div className="flex flex-col items-end gap-1">
       <AlertDialog>
         <AlertDialogTrigger
-          render={<Button type="button" variant="outline" size="sm" disabled={isPending} />}
+          render={<Button type="button" variant={variant} size={size} className={className} disabled={isPending} />}
         >
           {isPending ? 'Marking…' : 'Mark Shipped'}
         </AlertDialogTrigger>

@@ -5,10 +5,22 @@ import { createClient } from '@/lib/supabase/server'
 import { getSupplierOrderDetail } from '@/features/orders/queries/get-supplier-order-detail'
 import { formatPrice } from '@/lib/currency'
 import { getCountryName } from '@/data/countries'
+import { getSupplierOrderStatusDescription } from '@/features/orders/supplier-status-description'
+import { Card, CardHeader, CardContent } from '@/components/ui/card'
+import { OrderStatusPill } from '@/features/orders/components/order-status-pill'
 import { ShipOrderButton } from '@/features/orders/components/ship-order-button'
 
 interface SupplierOrderDetailPageProps {
   params: Promise<{ orderId: string }>
+}
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between border-b border-border py-2 text-sm last:border-b-0">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-medium">{value}</span>
+    </div>
+  )
 }
 
 // Authentication/authorization for this route are already enforced by
@@ -17,8 +29,20 @@ interface SupplierOrderDetailPageProps {
 // accessing another supplier's order by changing the URL is
 // getSupplierOrderDetail's RLS-backed query, not this page — a
 // nonexistent/not-owned order simply returns null and this page 404s,
-// exactly the same outcome whether the order doesn't exist or just isn't
-// this supplier's.
+// exactly the same outcome whether the order doesn't exist or just
+// isn't this supplier's.
+//
+// Restyled for Stage 7 (supplier orders UI migration), using the
+// approved wireframe's order-paid/order-fulfilled/order-completed
+// screens as visual reference, and mirroring ResellerOrderDetail's
+// (Stage 2) already-approved conventions: the shipping-address card is
+// shown unconditionally for every status (it's a real, immutable
+// snapshot regardless of outcome — see docs/orders.md), while the
+// "Shipping action" card only exists at all for the statuses that
+// actually have something to do or say (Paid/Shipped) — matching the
+// reseller page's own "no card for nothing to do" pattern, and
+// incidentally also matching the wireframe's own Completed screen,
+// which shows no such card either. getSupplierOrderDetail is unchanged.
 export default async function SupplierOrderDetailPage({
   params,
 }: SupplierOrderDetailPageProps) {
@@ -26,11 +50,7 @@ export default async function SupplierOrderDetailPage({
   const profile = await getCurrentUserProfile()
 
   if (!profile) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">Unable to load your profile.</p>
-      </main>
-    )
+    return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }
 
   const supabase = await createClient()
@@ -45,74 +65,115 @@ export default async function SupplierOrderDetailPage({
   // Falls back to the raw stored value for any pre-migration order that
   // predates the ISO-code convention.
   const countryDisplayName = order.country ? getCountryName(order.country) ?? order.country : null
+  const buyerName = order.buyer_display_name ?? 'the buyer'
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
-        <Link href="/supplier/orders" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Back to Orders
-        </Link>
-        <h1 className="text-2xl font-semibold">{order.order_number}</h1>
-      </div>
+    <div className="mx-auto flex max-w-lg flex-col gap-4">
+      <Link
+        href="/supplier/orders"
+        className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
+      >
+        ← Back to Orders
+      </Link>
 
-      <section className="flex flex-col gap-1 rounded-md border border-input p-4">
-        <h2 className="text-sm font-medium text-muted-foreground">Order</h2>
-        <p>Order number: {order.order_number}</p>
-        <p>Status: {order.status}</p>
-        <p>Created: {new Date(order.created_at).toLocaleString()}</p>
-      </section>
-
-      <section className="flex flex-col gap-1 rounded-md border border-input p-4">
-        <h2 className="text-sm font-medium text-muted-foreground">Buyer</h2>
-        <p>{order.buyer_display_name ?? 'Buyer'}</p>
-      </section>
-
-      <section className="flex flex-col gap-1 rounded-md border border-input p-4">
-        <h2 className="text-sm font-medium text-muted-foreground">Shipping</h2>
-        {order.recipient_name ? (
-          <>
-            <p>{order.recipient_name}</p>
-            <p>{order.phone}</p>
-            <p>{order.address}</p>
-            {order.address_line_2 && <p>{order.address_line_2}</p>}
-            <p>{order.city}</p>
-            {order.state && <p>{order.state}</p>}
-            <p>{order.postal_code}</p>
-            <p>{countryDisplayName}</p>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            No shipping information on file for this order.
+      <Card className="gap-3 pb-5">
+        <CardHeader className="gap-2 border-b border-border pb-4">
+          <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
+            Order {order.order_number}
           </p>
-        )}
-      </section>
+          <p className="text-lg font-semibold">
+            {order.quantity}× {order.listing_title}
+          </p>
+          <OrderStatusPill status={order.status} className="mt-1 w-fit" />
+          <p className="text-muted-foreground text-sm">
+            {getSupplierOrderStatusDescription(order.status, buyerName)}
+          </p>
+        </CardHeader>
+        <CardContent>
+          <DetailRow label="Buyer" value={order.buyer_display_name ?? 'Buyer'} />
+          <DetailRow label="Order date" value={new Date(order.created_at).toLocaleString()} />
+          <DetailRow label="Unit price" value={formatPrice(order.unit_price)} />
+          <DetailRow label="Quantity" value={order.quantity} />
+          <DetailRow
+            label="Total"
+            value={<span className="text-base">{formatPrice(order.total_price)}</span>}
+          />
+        </CardContent>
+      </Card>
 
-      <section className="flex flex-col gap-1 rounded-md border border-input p-4">
-        <h2 className="text-sm font-medium text-muted-foreground">Purchase</h2>
-        <p>{order.listing_title}</p>
-        <p>Quantity: {order.quantity}</p>
-        <p>Unit price: {formatPrice(order.unit_price)}</p>
-        <p className="font-medium">Total: {formatPrice(order.total_price)}</p>
-      </section>
+      <Card className="gap-2 py-5">
+        <CardHeader className="pb-0">
+          <p className="text-sm font-semibold">Ship to</p>
+        </CardHeader>
+        <CardContent>
+          {order.recipient_name ? (
+            <p className="text-sm leading-relaxed">
+              {order.recipient_name}
+              <br />
+              {order.phone}
+              <br />
+              {order.address}
+              {order.address_line_2 && (
+                <>
+                  <br />
+                  {order.address_line_2}
+                </>
+              )}
+              <br />
+              {order.city}
+              {order.state && `, ${order.state}`} {order.postal_code}
+              <br />
+              {countryDisplayName}
+            </p>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              No shipping information on file for this order.
+            </p>
+          )}
+          {order.address_recognized === true && (
+            <p className="text-success mt-2 text-sm">✓ Address recognized</p>
+          )}
+          {order.address_recognized === false && (
+            <p className="text-muted-foreground mt-2 text-sm">
+              This address could not be automatically verified at the time of purchase.
+            </p>
+          )}
+          {/* address_recognized === null: recognition wasn't performed at
+              all — nothing shown, matching ResellerOrderDetail's exact
+              same tri-state handling (a check that didn't happen is
+              never implied to mean anything about the address). */}
+        </CardContent>
+      </Card>
 
-      <section className="flex flex-col gap-2 rounded-md border border-input p-4">
-        <h2 className="text-sm font-medium text-muted-foreground">Shipping Status</h2>
-        {order.status === 'Paid' && (
-          <ShipOrderButton
-                  orderId={order.id}
-                  orderNumber={order.order_number}
-                  recipientName={order.recipient_name}
-                />
-        )}
-        {order.status === 'Shipped' && (
-          <span className="text-xs text-emerald-600">Shipped</span>
-        )}
-        {order.status !== 'Paid' && order.status !== 'Shipped' && (
-          <span className="text-xs text-muted-foreground">
-            No shipping action available for status: {order.status}
-          </span>
-        )}
-      </section>
-    </main>
+      {order.status === 'Paid' && (
+        <Card className="gap-2 py-5">
+          <CardContent className="flex flex-col gap-3">
+            <p className="text-sm font-semibold">Shipping action</p>
+            <p className="text-muted-foreground text-xs">
+              Once you&apos;ve packed and shipped this, mark it as shipped so {buyerName} knows to
+              expect it.
+            </p>
+            <ShipOrderButton
+              orderId={order.id}
+              orderNumber={order.order_number}
+              recipientName={order.recipient_name}
+              variant="default"
+              size="default"
+              className="w-full"
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {order.status === 'Shipped' && (
+        <Card className="gap-2 py-5">
+          <CardContent>
+            <p className="text-muted-foreground text-xs">
+              No further action needed — the shipping action is no longer shown for this order.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   )
 }
