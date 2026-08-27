@@ -18,13 +18,14 @@ const STATUS_TONE: Record<OrderStatus, "neutral" | "info" | "warning" | "success
 
 interface OrderStatusPillProps {
   status: OrderStatus
+  label?: string
   className?: string
 }
 
-export function OrderStatusPill({ status, className }: OrderStatusPillProps) {
+export function OrderStatusPill({ status, label, className }: OrderStatusPillProps) {
   return (
     <StatusPill tone={STATUS_TONE[status]} className={className}>
-      {status}
+      {label ?? status}
     </StatusPill>
   )
 }

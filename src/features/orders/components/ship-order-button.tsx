@@ -13,7 +13,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { shipOrder } from '../actions/ship-order'
+import { shipOrder } from '../actions/fulfill-order'
 import type { ShipOrderResult } from '../types'
 
 interface ShipOrderButtonProps {

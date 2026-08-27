@@ -20,6 +20,7 @@ export async function getSupplierOrders(supabase: SupabaseClient): Promise<Suppl
   const { data, error } = await supabase
     .from('orders')
     .select('*, buyer:users(display_name)')
+    .in('status', ['Paid', 'Shipped', 'Completed']) // only show orders that are actually in progress or completed
     .order('created_at', { ascending: false })
 
   if (error) {

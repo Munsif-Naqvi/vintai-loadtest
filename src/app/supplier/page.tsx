@@ -1,5 +1,4 @@
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
-import { LogoutButton } from '@/features/auth/components/logout-button'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentMonthRange } from '@/features/orders/month-range'
 import { getSupplierMonthlyGmv } from '@/features/orders/queries/get-supplier-monthly-gmv'
@@ -12,30 +11,42 @@ import { getCurrentLiveSession, getUpcomingLiveSessions } from '@/features/live-
 import { getActivePresentation } from '@/features/presentations/queries/get-presenting-context'
 import { getLiveSessionViewerCount } from '@/features/live-sessions/actions/viewer-presence'
 import { formatPrice } from '@/lib/currency'
+import { Card } from '@/components/ui/card'
+import { StatCard } from '@/components/ui/stat-card'
+import { LiveNowCard } from '@/features/live-sessions/components/live-now-card'
+import { UpcomingSessionsCard } from '@/features/live-sessions/components/upcoming-sessions-card'
+import { AwaitingShipmentCard } from '@/features/orders/components/awaiting-shipment-card'
+import { RecentOrdersCard } from '@/features/orders/components/recent-orders-card'
 
 const RECENT_ORDERS_LIMIT = 5
+
+function SectionHead({ title }: { title: string }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="bg-primary h-[3px] w-4.5 rounded-full" />
+      <p className="text-muted-foreground text-[11px] font-bold tracking-wide uppercase">{title}</p>
+    </div>
+  )
+}
 
 // Authentication and authorization for this route are already enforced by
 // the Proxy + authorizeRoute() before this page ever renders. This page
 // does not re-check role or verification status — it only reads the
 // profile the Proxy already confirmed access for.
 //
-// Pre-Stage 6 data preparation: fetches the additional data the approved
-// dashboard wireframe needs (published-listing/in-stock counts, orders
-// awaiting shipment, recent orders, current + upcoming live sessions),
-// on top of the pre-existing GMV section. Every value below comes from
-// an existing, unmodified query/action — getMyListings, getMyLiveSessions,
-// getSupplierOrders, getSupplierMonthlyGmv, getActivePresentation, and
-// getLiveSessionViewerCount all already existed for other features; this
-// page only calls them and derives simple counts/groupings via the new
-// pure helpers (getListingStats, getOrdersAwaitingShipment/
-// getRecentOrders, getCurrentLiveSession/getUpcomingLiveSessions) — no
-// new database query, RPC, or stored counter was added anywhere. GMV
-// itself is untouched: still derived on demand via the existing RPC.
-//
-// This is deliberately NOT the Stage 6 visual redesign — the new data is
-// rendered in the same plain style the pre-existing GMV block already
-// used, only to prove the data layer is wired correctly end-to-end.
+// Stage 6 (supplier dashboard UI migration): restyles the page onto the
+// approved wireframe's dashboard screen. Every data value comes from the
+// exact same queries/actions and derivation helpers Pre-Stage 6 already
+// wired up (getMyListings, getMyLiveSessions, getSupplierOrders,
+// getSupplierMonthlyGmv, getActivePresentation, getLiveSessionViewerCount,
+// getListingStats, getOrdersAwaitingShipment/getRecentOrders,
+// getCurrentLiveSession/getUpcomingLiveSessions) — unchanged, no new
+// query or duplicated data access was added for this stage; only the
+// presentation layer (this file's JSX, plus the new feature-owned card
+// components it composes) changed. Rendered inside AppShell, which
+// already provides the page's outer <main>/max-width/padding — this page
+// returns a plain container rather than a second nested <main>, matching
+// the convention Stage 3/5 established elsewhere.
 export default async function SupplierPage() {
   const profile = await getCurrentUserProfile()
 
@@ -44,20 +55,14 @@ export default async function SupplierPage() {
   // just a guard against rendering with no data if that invariant is
   // ever violated.
   if (!profile) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">
-          Unable to load your profile.
-        </p>
-      </main>
-    )
+    return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }
 
   // Every fetch below is gated on Verified status, mirroring the exact
   // condition the pre-existing GMV fetch already used — a supplier who
   // isn't Verified can't publish listings, go live, or receive orders
   // (see authorization.md), so none of this data is fetched for one at
-  // all, same as GMV before this change.
+  // all, same as before this stage.
   const isVerified = profile.supplier_verification_status === 'Verified'
   const monthRange = getCurrentMonthRange()
 
@@ -106,96 +111,60 @@ export default async function SupplierPage() {
     }
   }
 
+  if (!isVerified) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col gap-4">
+        <div>
+          <h1 className="text-xl font-bold">Dashboard</h1>
+          <p className="text-muted-foreground text-sm">
+            Welcome back, {profile.display_name ?? 'Supplier'}.
+          </p>
+        </div>
+        <Card className="p-5">
+          <p className="text-sm font-semibold">Verification required</p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Your account is currently {profile.supplier_verification_status}. Once verified, this
+            page will show your published listings, GMV, live sessions, and orders.
+          </p>
+        </Card>
+      </div>
+    )
+  }
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">Supplier</h1>
-        <p className="text-sm text-muted-foreground">
-          Role: {profile.role}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Verification status: {profile.supplier_verification_status}
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-xl font-bold">Dashboard</h1>
+        <p className="text-muted-foreground text-sm">
+          Welcome back, {profile.display_name ?? 'Supplier'}.
         </p>
       </div>
 
-      {gmv !== null && (
-        <div className="flex flex-col gap-1 rounded-md border border-input p-4">
-          <h2 className="text-sm font-medium text-muted-foreground">{monthRange.label} GMV</h2>
-          <p className="text-2xl font-semibold">{formatPrice(gmv)}</p>
-        </div>
-      )}
+      <div className="grid grid-cols-1 gap-4 content:grid-cols-[2fr_1fr]">
+        <LiveNowCard
+          session={currentLiveSession}
+          presentingListingTitle={currentPresentationListingTitle}
+          viewerCount={currentLiveViewerCount}
+        />
+        <AwaitingShipmentCard count={ordersAwaitingShipmentCount} />
+      </div>
 
-      {isVerified && (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1 rounded-md border border-input p-4">
-              <h2 className="text-xs font-medium text-muted-foreground">Published Listings</h2>
-              <p className="text-xl font-semibold">{publishedCount}</p>
-            </div>
-            <div className="flex flex-col gap-1 rounded-md border border-input p-4">
-              <h2 className="text-xs font-medium text-muted-foreground">Items In Stock</h2>
-              <p className="text-xl font-semibold">{itemsInStock}</p>
-            </div>
-            <div className="flex flex-col gap-1 rounded-md border border-input p-4">
-              <h2 className="text-xs font-medium text-muted-foreground">Orders To Ship</h2>
-              <p className="text-xl font-semibold">{ordersAwaitingShipmentCount}</p>
-            </div>
-          </div>
+      <div className="grid grid-cols-2 gap-3 content:grid-cols-4">
+        <StatCard label="Published Listings" value={publishedCount} />
+        <StatCard label={`${monthRange.label} GMV`} value={formatPrice(gmv ?? 0)} accent />
+        <StatCard label="Items In Stock" value={itemsInStock} />
+        <StatCard label="Orders To Ship" value={ordersAwaitingShipmentCount} />
+      </div>
 
-          <div className="flex flex-col gap-1 rounded-md border border-input p-4">
-            <h2 className="text-sm font-medium text-muted-foreground">Live now</h2>
-            {currentLiveSession ? (
-              <>
-                <p className="text-sm font-medium">{currentLiveSession.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {currentPresentationListingTitle
-                    ? `Presenting: ${currentPresentationListingTitle}`
-                    : 'Nothing presenting yet'}
-                  {currentLiveViewerCount !== null && ` · ${currentLiveViewerCount} watching`}
-                </p>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">No live session right now.</p>
-            )}
-          </div>
+      <div className="flex flex-col gap-3">
+        <SectionHead title="Upcoming Sessions" />
+        <UpcomingSessionsCard sessions={upcomingLiveSessions} />
+      </div>
 
-          <div className="flex flex-col gap-1 rounded-md border border-input p-4">
-            <h2 className="text-sm font-medium text-muted-foreground">Upcoming Sessions</h2>
-            {upcomingLiveSessions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No upcoming sessions scheduled.</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {upcomingLiveSessions.map((session) => (
-                  <li key={session.id} className="text-sm">
-                    {session.title}{' '}
-                    <span className="text-xs text-muted-foreground">
-                      ({new Date(session.scheduled_start_at).toLocaleString()})
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1 rounded-md border border-input p-4">
-            <h2 className="text-sm font-medium text-muted-foreground">Recent Orders</h2>
-            {recentOrders.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No orders yet.</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {recentOrders.map((order) => (
-                  <li key={order.id} className="text-sm">
-                    {order.order_number} · {order.listing_title}{' '}
-                    <span className="text-xs text-muted-foreground">({order.status})</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </>
-      )}
-
-      <LogoutButton />
-    </main>
+      <div className="flex flex-col gap-3">
+        <SectionHead title="Recent Orders" />
+        <RecentOrdersCard orders={recentOrders} />
+      </div>
+    </div>
   )
 }
