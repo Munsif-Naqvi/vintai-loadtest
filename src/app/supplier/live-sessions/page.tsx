@@ -2,25 +2,19 @@ import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getMyLiveSessions } from '@/features/live-sessions/queries/get-my-live-sessions'
-import { StartLiveSessionButton } from '@/features/live-sessions/components/start-live-session-button'
-import { EndLiveSessionButton } from '@/features/live-sessions/components/end-live-session-button'
 import { GoLiveNowForm } from '@/features/live-sessions/components/go-live-now-form'
-import { ViewBroadcastDetailsButton } from '@/features/live-sessions/components/view-broadcast-details-button'
+import { SupplierLiveSessionRow } from '@/features/live-sessions/components/supplier-live-session-row'
+import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 
-const START_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
-
-// UI-only convenience check mirroring the Server Action's real rule —
-// this decides whether to render the Start button, it does not enforce
-// anything. startLiveSession() independently re-checks status, ownership,
-// and this same window in its own database mutation regardless of what
-// this function returns.
-function isEligibleToStart(session: { status: string; scheduled_start_at: string }) {
-  if (session.status !== 'Scheduled') {
-    return false
-  }
-  const graceWindowEnd =
-    new Date(session.scheduled_start_at).getTime() + START_GRACE_PERIOD_MS
-  return Date.now() <= graceWindowEnd
+function EmptyIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="5" width="18" height="12" rx="2" />
+      <path d="M7 9l3 2.5L7 14" />
+    </svg>
+  )
 }
 
 // Authentication and authorization for this route are already enforced by
@@ -28,105 +22,66 @@ function isEligibleToStart(session: { status: string; scheduled_start_at: string
 // AND supplier_verification_status = Verified, via the same generic
 // /supplier/* rule that already gates /supplier/listings). This page only
 // reads data for the profile the Proxy already confirmed access for.
+//
+// Restyled to match the already-migrated /supplier/listings and
+// /supplier/orders pages, using the approved wireframe's Live Sessions
+// screens as visual reference. Rendered inside AppShell, which already
+// provides the page's outer <main>/max-width/padding — this page returns
+// a plain fragment rather than a second nested <main> (the old nested
+// <main className="min-h-screen ..."> pattern is removed here). Every
+// query/action is unchanged: getMyLiveSessions, GoLiveNowForm,
+// StartLiveSessionButton/EndLiveSessionButton/ViewBroadcastDetailsButton
+// (now composed via SupplierLiveSessionRow), and isEligibleToStart's
+// exact grace-window logic (moved into that row, not altered) — only
+// presentation changed.
 export default async function SupplierLiveSessionsPage() {
   const profile = await getCurrentUserProfile()
 
   // Defensive only, same as the existing /supplier/listings page — not a
   // second authorization policy.
   if (!profile) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">
-          Unable to load your profile.
-        </p>
-      </main>
-    )
+    return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }
 
   const supabase = await createClient()
   const sessions = await getMyLiveSessions(supabase, profile.id)
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold">Live Sessions</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold">Live Sessions</h1>
+          <p className="text-muted-foreground text-sm">
             Manage your scheduled and past live sessions.
           </p>
         </div>
-        <Link
-          href="/supplier/live-sessions/new"
-          className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:opacity-90"
-        >
-          Create Live Session
+        <Link href="/supplier/live-sessions/new">
+          <Button type="button">Schedule Session</Button>
         </Link>
       </div>
 
       <GoLiveNowForm />
 
       {sessions.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-md border border-input p-6">
-          <p className="text-sm text-muted-foreground">
-            You haven&apos;t scheduled any live sessions yet.
-          </p>
-          <Link
-            href="/supplier/live-sessions/new"
-            className="text-sm font-medium underline-offset-4 hover:underline"
-          >
-            Create your first Live Session
-          </Link>
-        </div>
+        <Card className="py-0">
+          <EmptyState
+            icon={<EmptyIcon />}
+            title="No live sessions yet"
+            description="You haven't scheduled any live sessions yet. Schedule one or Go Live Now to start presenting inventory to resellers."
+            action={
+              <Link href="/supplier/live-sessions/new">
+                <Button type="button">Create your first Live Session</Button>
+              </Link>
+            }
+          />
+        </Card>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <Card className="gap-0 py-0">
           {sessions.map((session) => (
-            <li
-              key={session.id}
-              className="flex flex-col gap-1 rounded-md border border-input p-4"
-            >
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="font-medium">{session.title}</h2>
-                <span className="text-xs uppercase text-muted-foreground">
-                  {session.status}
-                </span>
-              </div>
-
-              <p className="text-sm text-muted-foreground">
-                Scheduled for {new Date(session.scheduled_start_at).toLocaleString()}
-              </p>
-
-              {session.started_at && (
-                <p className="text-sm text-muted-foreground">
-                  Started {new Date(session.started_at).toLocaleString()}
-                </p>
-              )}
-
-              <div className="flex items-center justify-between gap-4">
-                <p className="text-xs text-muted-foreground">
-                  Created {new Date(session.created_at).toLocaleDateString()}
-                </p>
-                {session.status === 'Live' && (
-                  <Link
-                    href={`/supplier/live-sessions/${session.id}/present`}
-                    className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-                  >
-                    Present
-                  </Link>
-                )}
-                {isEligibleToStart(session) && (
-                  <StartLiveSessionButton sessionId={session.id} />
-                )}
-                {session.status === 'Live' && (
-                  <EndLiveSessionButton sessionId={session.id} />
-                )}
-                {session.status === 'Live' && (
-                  <ViewBroadcastDetailsButton sessionId={session.id} />
-                )}
-              </div>
-            </li>
+            <SupplierLiveSessionRow key={session.id} session={session} />
           ))}
-        </ul>
+        </Card>
       )}
-    </main>
+    </div>
   )
 }

@@ -3,6 +3,8 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Field } from '@/components/ui/field'
+import { Card, CardContent } from '@/components/ui/card'
 import { goLiveNow } from '../actions/go-live-now'
 import type { LiveIngestResult } from '../types'
 
@@ -10,6 +12,11 @@ import type { LiveIngestResult } from '../types'
 // dedicated page/route. Shares LiveIngestResult and its display shape
 // with StartLiveSessionButton — same underlying Cloudflare-backed
 // transition, just entered without a prior Scheduled session.
+//
+// Restyled to match the established Card + Field form pattern
+// (CreateListingForm, CreateLiveSessionForm) instead of a plain bordered
+// div — goLiveNow's action, its single "title" field, and both success/
+// error branches are otherwise unchanged.
 export function GoLiveNowForm() {
   const [state, formAction, isPending] = useActionState<LiveIngestResult | null, FormData>(
     goLiveNow,
@@ -17,28 +24,31 @@ export function GoLiveNowForm() {
   )
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-input p-4">
-      <form action={formAction} className="flex items-end gap-3">
-        <div className="flex flex-1 flex-col gap-2">
-          <label htmlFor="go-live-title" className="text-sm font-medium">
-            Go Live Now
-          </label>
-          <Input id="go-live-title" name="title" type="text" required />
-        </div>
+    <div className="flex flex-col gap-2">
+      <Card className="py-5">
+        <CardContent>
+          <form action={formAction} className="flex flex-col items-end gap-3 sm:flex-row">
+            <div className="w-full flex-1">
+              <Field label="Go Live Now" htmlFor="go-live-title">
+                <Input id="go-live-title" name="title" placeholder='Enter a title for your live session' type="text" required />
+              </Field>
+            </div>
 
-        <Button type="submit" disabled={isPending}>
-          {isPending ? 'Starting…' : 'Go Live'}
-        </Button>
-      </form>
+            <Button type="submit" variant="amber" disabled={isPending} className="w-full sm:w-auto">
+              {isPending ? 'Starting…' : 'Go Live Now'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
       {state?.success === false && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {state.error}
         </p>
       )}
 
       {state?.success === true && (
-        <div className="flex flex-col gap-1 rounded-md bg-muted p-3 text-xs">
+        <div className="border-border bg-muted flex flex-col gap-1 rounded-md border p-3 text-xs">
           <p className="font-medium">Broadcast ingest details</p>
           <p className="text-muted-foreground">Server URL: {state.ingest.rtmpsUrl}</p>
           <p className="text-muted-foreground break-all">

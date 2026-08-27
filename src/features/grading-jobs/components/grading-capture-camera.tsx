@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { captureGradingJobMedia } from '../actions/capture-grading-job-media'
 import type { CaptureGradingMediaResult, GradingJobResult } from '../types'
 
@@ -151,48 +152,27 @@ export function GradingCaptureCamera({
 
   if (isComplete) {
     return (
-      <div className="flex flex-col items-start gap-3">
-        <p className="text-sm text-emerald-600">
-          {TOTAL_IMAGES} images captured.
-        </p>
+      <div className="flex w-full flex-col items-start gap-3">
+        <p className="text-success text-sm font-medium">{TOTAL_IMAGES} images captured.</p>
 
         {/* Minimal result/state presentation, per the milestone — not
             the final grading overlay. Every value below is read from
             the persisted grading_jobs row (via the capture action's
-            returned `grading`), never recomputed here. */}
+            returned `grading`), never recomputed here. Tone treatment
+            (Match/Mismatch/Uncertain colors, Failed as destructive)
+            matches LiveGradingPanel's GradingResultSummary for the same
+            outcome, so a supplier sees the same visual language whether
+            they graded inline during a broadcast or via this standalone
+            page. */}
         {gradingResult ? (
-          <div className="flex w-full flex-col gap-1 rounded-md border border-input p-4 text-sm">
-            <p className="font-medium">Status: {gradingResult.status}</p>
-
-            {gradingResult.status === 'Completed' && (
-              <>
-                <p>Verification: {gradingResult.verification_result}</p>
-                {gradingResult.verification_reason && (
-                  <p className="text-muted-foreground">{gradingResult.verification_reason}</p>
-                )}
-                {gradingResult.assessment && (
-                  <p className="text-muted-foreground">{gradingResult.assessment}</p>
-                )}
-              </>
-            )}
-
-            {gradingResult.status === 'Failed' && (
-              <p className="text-destructive">
-                {gradingResult.failure_reason ?? 'Grading could not be completed.'}
-              </p>
-            )}
-
-            {(gradingResult.status === 'Pending' || gradingResult.status === 'Processing') && (
-              <p className="text-muted-foreground">Grading is still in progress.</p>
-            )}
-          </div>
+          <GradingResultCard result={gradingResult} />
         ) : (
-          <p className="text-sm text-muted-foreground">Grading inputs saved.</p>
+          <p className="text-muted-foreground text-sm">Grading inputs saved.</p>
         )}
 
         <Link
           href={`/supplier/live-sessions/${liveSessionId}/present`}
-          className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:opacity-90"
+          className={buttonVariants({ className: 'w-full' })}
         >
           Back to Presenting
         </Link>
@@ -256,6 +236,106 @@ export function GradingCaptureCamera({
         <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
+      )}
+    </div>
+  )
+}
+
+// Tone/chip treatment mirrors LiveGradingPanel's own GradingResultSummary
+// (features/live-sessions/components/live-grading-panel.tsx) exactly —
+// same Match/Mismatch/Uncertain colors, same Failed-as-destructive
+// handling — so the standalone capture page and the inline Live
+// Workspace panel present an identical outcome the same way. Kept as a
+// separate, local component rather than a shared import: the two pages
+// already independently define their own shot labels/instructions (see
+// that file's own comment), and this keeps this feature's presentation
+// self-contained rather than reaching into live-sessions for a UI-only
+// helper.
+function GradingResultCard({ result }: { result: GradingJobResult }) {
+  if (result.status === 'Pending' || result.status === 'Processing') {
+    return (
+      <Card className="w-full border-none p-3.5 text-sm">
+        <p className="text-muted-foreground">Grading is still in progress.</p>
+      </Card>
+    )
+  }
+
+  if (result.status === 'Failed') {
+    return (
+      <Card className="bg-destructive-muted w-full border-none p-3.5">
+        <p className="text-destructive text-sm">
+          {result.failure_reason ?? "Grading couldn't complete — this doesn't mean the item failed grading."}
+        </p>
+      </Card>
+    )
+  }
+
+  const isMatch = result.verification_result === 'Match'
+  const isMismatch = result.verification_result === 'Mismatch'
+
+  return (
+    <div className="flex w-full flex-col gap-2.5">
+      <div className="flex items-center gap-2.5">
+        <div
+          className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-base font-black ${
+            isMatch
+              ? 'bg-success-muted text-success'
+              : isMismatch
+                ? 'bg-destructive-muted text-destructive'
+                : 'bg-warning-muted text-warning'
+          }`}
+        >
+          {result.observed_grade ?? '?'}
+        </div>
+        <div>
+          <p className="text-sm font-extrabold">
+            {result.observed_grade ? `Observed: Grade ${result.observed_grade}` : 'Uncertain result'}
+          </p>
+          <p
+            className={`text-xs font-semibold ${
+              isMatch ? 'text-success' : isMismatch ? 'text-destructive' : 'text-warning'
+            }`}
+          >
+            {isMatch && '✓ Matches your declared grade'}
+            {isMismatch && '✕ Differs from your declared grade'}
+            {!isMatch && !isMismatch && 'Confidence below threshold for a clear result'}
+          </p>
+        </div>
+      </div>
+
+      <Card
+        className={`border-none p-3 text-xs ${
+          isMatch
+            ? 'bg-success-muted text-success'
+            : isMismatch
+              ? 'bg-destructive-muted text-destructive'
+              : 'bg-warning-muted text-warning'
+        }`}
+      >
+        {result.confidence !== null && <p>Confidence {Math.round(result.confidence * 100)}%.</p>}
+        {isMatch && 'This result is now visible live to your viewers, tied to this presentation.'}
+        {isMismatch &&
+          'Viewers will see this mismatch alongside your declared grade — consider re-declaring or presenting a different item.'}
+        {!isMatch &&
+          !isMismatch &&
+          (result.uncertainty_reason ??
+            'Not enough confidence for a clear result. Viewers see this as uncertain, not as a failed or passed grade.')}
+      </Card>
+
+      {result.verification_reason && (
+        <p className="text-muted-foreground text-xs">{result.verification_reason}</p>
+      )}
+
+      {result.assessment && <p className="text-muted-foreground text-xs">{result.assessment}</p>}
+
+      {result.defects_found && result.defects_found.length > 0 && (
+        <ul className="text-muted-foreground list-disc pl-4 text-xs">
+          {result.defects_found.map((defect, index) => (
+            <li key={index}>
+              {defect.type} — {defect.location}: {defect.description}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )

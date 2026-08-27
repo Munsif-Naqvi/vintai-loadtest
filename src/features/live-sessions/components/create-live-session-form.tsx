@@ -3,7 +3,8 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Field } from '@/components/ui/field'
+import { Card, CardContent } from '@/components/ui/card'
 import { createLiveSession } from '../actions/create-live-session'
 import type { CreateLiveSessionResult } from '../types'
 
@@ -11,6 +12,10 @@ import type { CreateLiveSessionResult } from '../types'
 // mirroring CreateListingForm's architecture. createLiveSession's
 // signature already matches (previousState, formData) => Promise<Result>,
 // so it's passed directly with no adapter needed.
+//
+// Restyled to match CreateListingForm's own Card + Field form pattern —
+// same two fields (title, scheduled start), same action, same validation,
+// same success/error handling; only presentation changed.
 export function CreateLiveSessionForm() {
   const [state, formAction] = useActionState<CreateLiveSessionResult | null, FormData>(
     createLiveSession,
@@ -19,27 +24,29 @@ export function CreateLiveSessionForm() {
 
   return (
     <div className="flex flex-col gap-4">
-      <form action={formAction} className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="title">Title</Label>
-          <Input id="title" name="title" type="text" required />
-        </div>
+      <Card className="py-5">
+        <CardContent>
+          <form action={formAction} className="flex flex-col gap-4">
+            <Field label="Title" htmlFor="title" required>
+              <Input id="title" name="title" type="text" required />
+            </Field>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="scheduled_start_at">Scheduled start</Label>
-          <Input
-            id="scheduled_start_at"
-            name="scheduled_start_at"
-            type="datetime-local"
-            required
-          />
-        </div>
+            <Field label="Scheduled start" htmlFor="scheduled_start_at" required>
+              <Input
+                id="scheduled_start_at"
+                name="scheduled_start_at"
+                type="datetime-local"
+                required
+              />
+            </Field>
 
-        <Button type="submit">Create Live Session</Button>
-      </form>
+            <Button type="submit">Create Live Session</Button>
+          </form>
+        </CardContent>
+      </Card>
 
       {state?.success === false && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {state.error}
         </p>
       )}
