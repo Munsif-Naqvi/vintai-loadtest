@@ -3,8 +3,9 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Field } from '@/components/ui/field'
 import { initiatePurchase } from '../actions/initiate-purchase'
 import { formatPrice } from '@/lib/currency'
 import { CheckoutForm } from './checkout-form'
@@ -35,11 +36,31 @@ const EMPTY_SHIPPING: ShippingInput = {
 
 type FlowStep = 'shipping' | 'payment'
 
+// Native <select>/<input> styling below deliberately mirrors the
+// existing Input primitive's own className string — there is no
+// components/ui/select.tsx primitive in this project yet, and adding
+// one is out of scope for a presentation-only migration, so the native
+// element is restyled by hand to look consistent with Input rather than
+// introducing a new shared primitive.
+const NATIVE_FIELD_CLASS =
+  'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-sm'
+
 // One page, no navigation between shipping and payment — initiatePurchase
 // already returns clientSecret + orderId directly on success, so this
 // component just switches local state to render the existing
 // CheckoutForm (Stripe Elements), reused completely unmodified. No new
 // payment implementation, no separate page for payment.
+//
+// Restyled for Stage 4 (checkout UI migration): every field now uses
+// the shared Card/Field/Input primitives and design tokens (matching
+// the approach established by Stage 2/3), and the shipping form is the
+// first real usage of the Field primitive built in Stage 1A. State,
+// handlers, validation, and every branch condition below are otherwise
+// byte-for-byte the same as before this stage — including the
+// deliberate Name -> Country -> Phone -> Address field ordering, which
+// stays as-is rather than matching any wireframe pass that shows Phone
+// before Country (country determines the calling code and the
+// country-aware validation phone entry depends on).
 export function CheckoutFlow({
   listingId,
   quantity,
@@ -154,7 +175,7 @@ export function CheckoutFlow({
         {paymentOutcome === 'Paid' ? (
           <Link
             href="/"
-            className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
+            className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
           >
             ← Back to listings
           </Link>
@@ -162,27 +183,29 @@ export function CheckoutFlow({
           <button
             type="button"
             onClick={() => setStep('shipping')}
-            className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
+            className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
           >
             ← Back to shipping details
           </button>
         )}
 
-        <div className="rounded-md border border-input p-4">
-          <p className="font-medium">{listingTitle}</p>
-          <p className="text-sm text-muted-foreground">
-            Qty {quantity} · Grade {declaredGrade} · {formatPrice(totalPrice)}
-          </p>
-          {addressRecognized === true && (
-            <p className="mt-2 text-sm text-emerald-600">✓ Shipping address recognized</p>
-          )}
-          {addressRecognized === false && (
-            <p className="mt-2 text-sm text-muted-foreground">
-              We couldn't automatically verify this address, but your order will still
-              proceed — please double-check it's correct.
+        <Card className="gap-2 py-4">
+          <CardContent>
+            <p className="font-medium">{listingTitle}</p>
+            <p className="text-muted-foreground text-sm">
+              Qty {quantity} · Grade {declaredGrade} · {formatPrice(totalPrice)}
             </p>
-          )}
-        </div>
+            {addressRecognized === true && (
+              <p className="text-success mt-2 text-sm">✓ Shipping address recognized</p>
+            )}
+            {addressRecognized === false && (
+              <p className="text-muted-foreground mt-2 text-sm">
+                We couldn't automatically verify this address, but your order will still
+                proceed — please double-check it's correct.
+              </p>
+            )}
+          </CardContent>
+        </Card>
 
         <CheckoutForm
           orderId={orderInfo.orderId}
@@ -197,24 +220,25 @@ export function CheckoutFlow({
     <div className="flex flex-col gap-4">
       <Link
         href={`/listings/${listingId}`}
-        className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
+        className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
       >
         ← Back to listing
       </Link>
 
-      <div className="rounded-md border border-input p-4">
-        <p className="font-medium">{listingTitle}</p>
-        <p className="text-sm text-muted-foreground">
-          Qty {quantity} · Grade {declaredGrade}
-        </p>
-        <p className="text-sm font-medium">Total: {formatPrice(totalPrice)}</p>
-      </div>
+      <Card className="gap-2 py-4">
+        <CardContent>
+          <p className="font-medium">{listingTitle}</p>
+          <p className="text-muted-foreground text-sm">
+            Qty {quantity} · Grade {declaredGrade}
+          </p>
+          <p className="text-sm font-semibold">Total: {formatPrice(totalPrice)}</p>
+        </CardContent>
+      </Card>
 
       <fieldset className="flex flex-col gap-3" disabled={isSubmitting}>
-        <legend className="text-sm font-medium">Shipping details</legend>
+        <legend className="text-sm font-semibold">Shipping details</legend>
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="recipientName">Recipient name</Label>
+        <Field label="Recipient name" htmlFor="recipientName" required>
           <Input
             id="recipientName"
             required
@@ -222,16 +246,15 @@ export function CheckoutFlow({
             value={shipping.recipientName}
             onChange={(event) => updateField('recipientName', event.target.value)}
           />
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="country">Country</Label>
+        <Field label="Country" htmlFor="country" required>
           <select
             id="country"
             required
             value={shipping.country}
             onChange={(event) => handleCountryChange(event.target.value)}
-            className="rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            className={NATIVE_FIELD_CLASS}
           >
             <option value="" disabled>
               Select a country
@@ -242,18 +265,20 @@ export function CheckoutFlow({
               </option>
             ))}
           </select>
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="phone">Phone number</Label>
-          {/* Calling code visually separated from the local number,
-              per this milestone's explicit preference — the reseller
-              never types the international prefix themselves; it's
-              derived entirely from the selected country. Disabled
-              (not just hidden) until a country is chosen, since there
-              is no calling code to show yet. */}
+        {/* Calling code visually separated from the local number, per
+            this milestone's explicit preference — the reseller never
+            types the international prefix themselves; it's derived
+            entirely from the selected country. Disabled (not just
+            hidden) until a country is chosen, since there is no calling
+            code to show yet. Country -> Phone ordering is deliberate:
+            preserved as-is even where a wireframe pass may show
+            Phone -> Country, since phone entry and validation both
+            depend on the country already being known. */}
+        <Field label="Phone number" htmlFor="phone" required error={phoneError ?? undefined}>
           <div className="flex items-center gap-2">
-            <span className="flex h-9 items-center rounded-md border border-input bg-muted px-3 text-sm text-muted-foreground">
+            <span className="border-input bg-muted text-muted-foreground flex h-8 items-center rounded-lg border px-2.5 text-sm">
               {shipping.country ? displayCallingCode(shipping.country) || '+--' : '+--'}
             </span>
             <Input
@@ -269,15 +294,9 @@ export function CheckoutFlow({
               className="flex-1"
             />
           </div>
-          {phoneError && (
-            <p role="alert" className="text-xs text-destructive">
-              {phoneError}
-            </p>
-          )}
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="addressLine1">Address line 1</Label>
+        <Field label="Address line 1" htmlFor="addressLine1" required>
           <Input
             id="addressLine1"
             required
@@ -285,20 +304,18 @@ export function CheckoutFlow({
             value={shipping.addressLine1}
             onChange={(event) => updateField('addressLine1', event.target.value)}
           />
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="addressLine2">Address line 2 (optional)</Label>
+        <Field label="Address line 2 (optional)" htmlFor="addressLine2">
           <Input
             id="addressLine2"
             maxLength={500}
             value={shipping.addressLine2 ?? ''}
             onChange={(event) => updateField('addressLine2', event.target.value)}
           />
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="city">City / Town</Label>
+        <Field label="City / Town" htmlFor="city" required>
           <Input
             id="city"
             required
@@ -306,20 +323,18 @@ export function CheckoutFlow({
             value={shipping.city}
             onChange={(event) => updateField('city', event.target.value)}
           />
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="state">County / Region / State (optional)</Label>
+        <Field label="County / Region / State (optional)" htmlFor="state">
           <Input
             id="state"
             maxLength={200}
             value={shipping.state ?? ''}
             onChange={(event) => updateField('state', event.target.value)}
           />
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="postalCode">Postcode / ZIP code</Label>
+        <Field label="Postcode / ZIP code" htmlFor="postalCode" required>
           <Input
             id="postalCode"
             required
@@ -327,7 +342,7 @@ export function CheckoutFlow({
             value={shipping.postalCode}
             onChange={(event) => updateField('postalCode', event.target.value)}
           />
-        </div>
+        </Field>
       </fieldset>
 
       <Button type="button" onClick={handleSubmitShipping} disabled={isSubmitting}>
@@ -335,7 +350,7 @@ export function CheckoutFlow({
       </Button>
 
       {errorMessage && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {errorMessage}
         </p>
       )}

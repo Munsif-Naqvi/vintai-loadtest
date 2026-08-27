@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getOwnedOrder } from '@/features/orders/queries/get-owned-order'
 import { getStripeClient } from '@/lib/stripe/client'
 import { formatPrice } from '@/lib/currency'
+import { Card, CardContent } from '@/components/ui/card'
 import { CheckoutForm } from '@/features/orders/components/checkout-form'
 import { OrderResultDisplay } from '@/features/orders/components/order-result-display'
 
@@ -49,8 +50,11 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
         <OrderResultDisplay status={order.status} />
-        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          Back to marketplace
+        <Link
+          href="/"
+          className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
+        >
+          ← Back to marketplace
         </Link>
       </main>
     )
@@ -65,8 +69,11 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
         <OrderResultDisplay status="Paid" />
-        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          Back to marketplace
+        <Link
+          href="/"
+          className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
+        >
+          ← Back to marketplace
         </Link>
       </main>
     )
@@ -82,7 +89,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     // silently rendering a broken payment form.
     return (
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-destructive">
+        <p className="text-destructive text-sm">
           This order could not be loaded for payment. Please contact support.
         </p>
       </main>
@@ -90,15 +97,17 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-4 py-12">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{order.listing_title}</h1>
-        <p className="text-sm text-muted-foreground">Quantity: {order.quantity}</p>
-        <p className="text-sm text-muted-foreground">
-          Unit price: {formatPrice(order.unit_price)}
-        </p>
-        <p className="text-base font-medium">Total: {formatPrice(order.total_price)}</p>
-      </div>
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-4 py-10">
+      <Card className="gap-2 py-4">
+        <CardContent>
+          <h1 className="text-lg font-semibold">{order.listing_title}</h1>
+          <p className="text-muted-foreground text-sm">Quantity: {order.quantity}</p>
+          <p className="text-muted-foreground text-sm">
+            Unit price: {formatPrice(order.unit_price)}
+          </p>
+          <p className="text-sm font-semibold">Total: {formatPrice(order.total_price)}</p>
+        </CardContent>
+      </Card>
 
       <CheckoutForm orderId={order.id} clientSecret={paymentIntent.client_secret} />
     </main>

@@ -22,6 +22,12 @@ interface CheckoutEntryPageProps {
 // this URL, but this page doesn't trust that — a direct/bookmarked visit
 // is re-checked here independently, same as every other protected page
 // in this project.
+//
+// Restyled for Stage 4 (checkout UI migration) — heading/spacing scale
+// matched to other route headers (e.g. the marketplace listing page);
+// every data fetch, redirect, and role check below is unchanged. This
+// route intentionally sits outside the (marketplace) route group, so
+// no AppShell wraps it here — same as before this stage.
 export default async function CheckoutEntryPage({
   params,
   searchParams,
@@ -46,8 +52,11 @@ export default async function CheckoutEntryPage({
   if (viewerProfile.role !== 'reseller') {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
-        <p className="text-sm text-muted-foreground">Only resellers can purchase items.</p>
-        <Link href={`/listings/${listingId}`} className="text-sm underline-offset-4 hover:underline">
+        <p className="text-muted-foreground text-sm">Only resellers can purchase items.</p>
+        <Link
+          href={`/listings/${listingId}`}
+          className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+        >
           Back to listing
         </Link>
       </main>
@@ -55,8 +64,8 @@ export default async function CheckoutEntryPage({
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-4 py-12">
-      <h1 className="text-2xl font-semibold">Checkout</h1>
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-4 py-10">
+      <h1 className="text-xl font-bold">Checkout</h1>
 
       <CheckoutFlow
         listingId={listing.id}
