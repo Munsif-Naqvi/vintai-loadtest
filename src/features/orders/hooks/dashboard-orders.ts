@@ -1,4 +1,4 @@
-import type { SupplierOrderView } from './types'
+import type { SupplierOrderView } from '../types'
 
 // Pure derivations over an already-fetched SupplierOrderView[] (from
 // getSupplierOrders, already sorted newest-first) — no new query. Paid

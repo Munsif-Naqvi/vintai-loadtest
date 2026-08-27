@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getOrderStatusDescription } from '../status-description'
+import { getOrderStatusDescription } from '../hooks/status-description'
 import type { OrderStatus } from '../types'
 
 const ALL_LOCKED_STATES: OrderStatus[] = [

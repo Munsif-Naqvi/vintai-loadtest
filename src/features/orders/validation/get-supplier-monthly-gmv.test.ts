@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { getSupplierMonthlyGmv } from '../queries/get-supplier-monthly-gmv'
-import { getCurrentMonthRange } from '../month-range'
+import { getCurrentMonthRange } from '../hooks/month-range'
 
 function makeSupabase(rpcData: unknown, rpcError: unknown = null) {
   return { rpc: async () => ({ data: rpcData, error: rpcError }) }

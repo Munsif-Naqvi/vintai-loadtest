@@ -1,4 +1,4 @@
-import type { LiveSession } from './types'
+import type { LiveSession } from '../types'
 
 // Pure derivations over an already-fetched LiveSession[] (from
 // getMyLiveSessions, already ordered soonest-scheduled-first) — no new

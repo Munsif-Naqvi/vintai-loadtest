@@ -1,4 +1,4 @@
-import type { OrderStatus } from './types'
+import type { OrderStatus } from '../types'
 
 // Sibling of status-description.ts's getOrderStatusDescription — that
 // function is written from the RESELLER's perspective ("waiting for the

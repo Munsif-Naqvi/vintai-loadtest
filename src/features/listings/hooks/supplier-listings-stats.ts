@@ -1,4 +1,4 @@
-import type { Listing } from './types'
+import type { Listing } from '../types'
 
 // Pure derivation over an already-fetched Listing[] (from getMyListings)
 // — no new query, no new stored counter. "Items in stock" is the sum of

@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getOwnedOrder } from '@/features/orders/queries/get-owned-order'
 import { formatPrice } from '@/lib/currency'
 import { getCountryName } from '@/data/countries'
-import { getOrderStatusDescription } from '@/features/orders/status-description'
+import { getOrderStatusDescription } from '@/features/orders/hooks/status-description'
 import { CompleteOrderButton } from '@/features/orders/components/complete-order-button'
 
 interface ResellerOrderDetailPageProps {

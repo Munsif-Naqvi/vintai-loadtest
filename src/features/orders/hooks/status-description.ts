@@ -1,4 +1,4 @@
-import type { OrderStatus } from './types'
+import type { OrderStatus } from '../types'
 
 // Plain-language description of what each locked order state means for
 // a reseller. Single source of truth — not duplicated inline on the

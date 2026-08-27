@@ -32,3 +32,32 @@ export async function getPublicLiveSessions(
 
   return data as PublicLiveSessionSummary[]
 }
+
+export interface PublicUpcomingLiveSessionSummary {
+  id: string
+  title: string
+  scheduled_start_at: string
+}
+
+// Sibling of getPublicLiveSessions, added for the Live Discovery UI
+// migration: the wireframe's "Upcoming" section reflects a real,
+// publicly-selectable slice of live_sessions_select_public (status =
+// 'Scheduled') that the original discovery page's query simply never
+// queried. No new RLS, no new table, no change to the Live query above —
+// same public-read pattern, same minimal column set, just the other
+// status value that policy already permits.
+export async function getPublicUpcomingLiveSessions(
+  supabase: SupabaseClient
+): Promise<PublicUpcomingLiveSessionSummary[]> {
+  const { data, error } = await supabase
+    .from('live_sessions')
+    .select('id, title, scheduled_start_at')
+    .eq('status', 'Scheduled')
+    .order('scheduled_start_at', { ascending: true })
+
+  if (error) {
+    return []
+  }
+
+  return data as PublicUpcomingLiveSessionSummary[]
+}

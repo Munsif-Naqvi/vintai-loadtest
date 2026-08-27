@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/utils/utils'
-import { getOrdersAwaitingShipment } from '../dashboard-orders'
+import { getOrdersAwaitingShipment } from '../hooks/dashboard-orders'
 import { SupplierOrderRow } from './supplier-order-row'
 import type { SupplierOrderView } from '../types'
 

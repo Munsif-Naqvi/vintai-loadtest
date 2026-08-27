@@ -7,7 +7,7 @@ import {
   heartbeatLiveSessionViewer,
   unregisterLiveSessionViewer,
 } from '../actions/viewer-presence'
-import { VIEWER_HEARTBEAT_INTERVAL_MS } from '../viewer-presence-constants'
+import { VIEWER_HEARTBEAT_INTERVAL_MS } from '../hooks/viewer-presence-constants'
 
 interface WebRtcPlayerProps {
   playbackUrl: string

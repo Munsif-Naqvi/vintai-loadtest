@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { MonthRange } from '../month-range'
+import type { MonthRange } from '../hooks/month-range'
 
 // Thin wrapper over get_supplier_monthly_gmv() — all real logic
 // (qualifying statuses, ownership scoping via RLS, the SUM itself)
