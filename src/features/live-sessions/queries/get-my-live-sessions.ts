@@ -21,8 +21,7 @@ export async function getMyLiveSessions(
     .from('live_sessions')
     .select('id, title, status, scheduled_start_at, started_at, created_at')
     .eq('supplier_id', supplierId)
-    .order('scheduled_start_at', { ascending: true })
-
+    .order('scheduled_start_at', { ascending: false })
   if (error) {
     return []
   }

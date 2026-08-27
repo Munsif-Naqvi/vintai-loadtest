@@ -3,12 +3,19 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Field } from '@/components/ui/field'
 import { signIn } from '../actions/sign-in'
 import type { AuthResult } from '../types'
 
 // Connected to the signIn Server Action via useActionState, mirroring
 // SignUpForm's architecture. No role field: sign-in doesn't select one.
+//
+// Restyled to use the shared Field primitive (matching CreateListingForm/
+// CreateLiveSessionForm's established form pattern) instead of raw
+// Label+Input pairs. The heading now lives in the page (inside the same
+// Card this form renders into) rather than here — every field, its
+// autoComplete/required attributes, the signIn action, and the error
+// rendering are otherwise byte-for-byte unchanged.
 export function SignInForm() {
   const [state, formAction] = useActionState<AuthResult | null, FormData>(
     signIn,
@@ -17,14 +24,12 @@ export function SignInForm() {
 
   return (
     <div className="flex flex-col gap-4">
-      <form action={formAction} className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="email">Email</Label>
+      <form action={formAction} className="flex flex-col gap-4">
+        <Field label="Email" htmlFor="email">
           <Input id="email" name="email" type="email" autoComplete="email" required />
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="password">Password</Label>
+        <Field label="Password" htmlFor="password">
           <Input
             id="password"
             name="password"
@@ -32,13 +37,15 @@ export function SignInForm() {
             autoComplete="current-password"
             required
           />
-        </div>
+        </Field>
 
-        <Button type="submit">Sign in</Button>
+        <Button type="submit" className="w-full">
+          Sign in
+        </Button>
       </form>
 
       {state?.success === false && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {state.error}
         </p>
       )}

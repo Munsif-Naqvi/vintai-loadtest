@@ -30,6 +30,12 @@ export type AuthResult =
 // up as reuse, not genuine reuse.
 export type ProfileUpdateResult = { success: true } | { success: false; error: string }
 
+// For resendConfirmationEmail() — same reasoning as ProfileUpdateResult:
+// requiresEmailVerification describes signUp()'s own outcome, not a
+// resend's, so this is its own minimal shape rather than reusing
+// AuthResult.
+export type ResendConfirmationEmailResult = { success: true } | { success: false; error: string }
+
 // Business profile types (public.users). Literal values mirror the
 // PostgreSQL enums/check constraints already defined in the project's
 // migrations — not redefined independently.
