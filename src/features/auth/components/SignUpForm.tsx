@@ -76,7 +76,12 @@ const ROLE_OPTIONS: Array<{
 // so the single real submission still contains every field the action
 // has always expected.
 export function SignUpForm() {
-  const [state, formAction] = useActionState<AuthResult | null, FormData>(
+  // Refinement 7 (2026-08-28): now reads isPending (previously discarded)
+  // to show in-flight feedback on the details step's submit button and
+  // disable its fields while the one real submission is in progress —
+  // signUp's own validation, error handling, and success/email-
+  // verification result are completely untouched.
+  const [state, formAction, isPending] = useActionState<AuthResult | null, FormData>(
     signUp,
     null
   )
@@ -239,37 +244,39 @@ export function SignUpForm() {
       </div>
 
       <form action={formAction} className="flex flex-col gap-4">
-        <Field label="Display name" htmlFor="displayName" hint="Shown to others. Doesn't need to be unique.">
-          <Input id="displayName" name="displayName" type="text" autoComplete="name" required maxLength={80} />
-        </Field>
+        <fieldset className="flex flex-col gap-4" disabled={isPending}>
+          <Field label="Display name" htmlFor="displayName" hint="Shown to others. Doesn't need to be unique.">
+            <Input id="displayName" name="displayName" type="text" autoComplete="name" required maxLength={80} />
+          </Field>
 
-        <Field label="Email" htmlFor="email" required>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </Field>
+          <Field label="Email" htmlFor="email" required>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </Field>
 
-        <Field label="Password" htmlFor="password" required>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-          />
-        </Field>
+          <Field label="Password" htmlFor="password" required>
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              required
+            />
+          </Field>
 
-        <input type="hidden" name="role" value={role} />
+          <input type="hidden" name="role" value={role} />
 
-        <Button type="submit" className="w-full">
-          Create account
-        </Button>
+          <Button type="submit" className="w-full" disabled={isPending}>
+            {isPending ? 'Creating account…' : 'Create account'}
+          </Button>
+        </fieldset>
 
         <p className="text-muted-foreground text-center text-xs">
           By continuing you agree to VintAI&apos;s marketplace terms.

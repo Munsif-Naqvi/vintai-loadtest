@@ -16,8 +16,16 @@ import type { AuthResult } from '../types'
 // Card this form renders into) rather than here — every field, its
 // autoComplete/required attributes, the signIn action, and the error
 // rendering are otherwise byte-for-byte unchanged.
+//
+// Refinement 7 (2026-08-28): now reads useActionState's third element
+// (isPending) — previously discarded entirely, so a slow sign-in gave no
+// feedback at all beyond the browser's own address-bar spinner. Disabling
+// the fields too (not just the button) prevents editing input that's
+// already been submitted while still in flight. signIn's own validation,
+// error handling, and redirect are completely untouched — this only adds
+// a loading affordance around the exact same action call.
 export function SignInForm() {
-  const [state, formAction] = useActionState<AuthResult | null, FormData>(
+  const [state, formAction, isPending] = useActionState<AuthResult | null, FormData>(
     signIn,
     null
   )
@@ -25,23 +33,25 @@ export function SignInForm() {
   return (
     <div className="flex flex-col gap-4">
       <form action={formAction} className="flex flex-col gap-4">
-        <Field label="Email" htmlFor="email">
-          <Input id="email" name="email" type="email" autoComplete="email" required />
-        </Field>
+        <fieldset className="flex flex-col gap-4" disabled={isPending}>
+          <Field label="Email" htmlFor="email">
+            <Input id="email" name="email" type="email" autoComplete="email" required />
+          </Field>
 
-        <Field label="Password" htmlFor="password">
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
-        </Field>
+          <Field label="Password" htmlFor="password">
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </Field>
 
-        <Button type="submit" className="w-full">
-          Sign in
-        </Button>
+          <Button type="submit" className="w-full" disabled={isPending}>
+            {isPending ? 'Signing in…' : 'Sign in'}
+          </Button>
+        </fieldset>
       </form>
 
       {state?.success === false && (
