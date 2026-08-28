@@ -47,6 +47,7 @@ export function PresentedListingPanel({ listing, viewerRole }: PresentedListingP
         <BuyNowForm
           listingId={listing.id}
           availableQuantity={listing.available_quantity}
+          unitPrice={listing.price}
           viewerRole={viewerRole}
         />
         <p className="text-muted-foreground text-center text-[11px]">

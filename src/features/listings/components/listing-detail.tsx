@@ -115,6 +115,7 @@ export function ListingDetail({ listing, cover, secondaryImages, viewerRole }: L
         <BuyNowForm
           listingId={listing.id}
           availableQuantity={listing.available_quantity}
+          unitPrice={listing.price}
           viewerRole={viewerRole}
         />
       </div>
