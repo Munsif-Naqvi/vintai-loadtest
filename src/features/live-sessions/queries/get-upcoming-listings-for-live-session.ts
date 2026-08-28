@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getAlreadyPresentedThisSelection } from './get-already-presented-this-selection'
 
 export interface UpcomingListing {
   id: string
@@ -16,21 +17,20 @@ export interface UpcomingListing {
 //
 // Refinement 2 (2026-08-28): "already presented" is scoped to the
 // current selection row, not the listing's full presentation history —
-// compare each selection's created_at against that listing's most
-// recent presentations.started_at for this session. A listing that's
-// been removed from the selection and re-added gets a fresh
-// selection row (a new created_at), so an OLD presentation (from before
-// the removal) no longer counts against it — it reappears here until
-// presented again, at which point a NEW presentations row (with a
-// started_at after the new selection's created_at) excludes it again.
-// The listing's full presentation history is never touched by this —
-// old presentations rows are preserved exactly as before; they simply
-// stop being relevant to a selection that postdates them. This also
-// still means the currently-active listing needs no special exclusion
-// of its own: present_listing() inserts its presentations row
-// synchronously as part of the same switch that makes it active, and
-// that row's started_at is always after the selection that made it
-// eligible to present, so it's excluded by the same rule as any other
+// see getAlreadyPresentedThisSelection (shared with
+// getSelectedListingsForLiveSession, Refinement 3's "Presented" badge)
+// for exactly how. In short: a listing that's been removed from the
+// selection and re-added gets a fresh selection row (a new created_at),
+// so an OLD presentation (from before the removal) no longer counts
+// against it — it reappears here until presented again. The listing's
+// full presentation history is never touched by this — old
+// presentations rows are preserved exactly as before; they simply stop
+// being relevant to a selection that postdates them. This also still
+// means the currently-active listing needs no special exclusion of its
+// own: present_listing() inserts its presentations row synchronously as
+// part of the same switch that makes it active, and that row's
+// started_at is always after the selection that made it eligible to
+// present, so it's excluded by the same rule as any other
 // presented-this-selection listing.
 //
 // Reused by both the supplier's present page and the reseller's watch
@@ -60,47 +60,15 @@ export async function getUpcomingListingsForLiveSession(
     return []
   }
 
-  const listingIds = selections
-    .map((row) => (row as unknown as { listing_id: string }).listing_id)
-    .filter(Boolean)
+  const rows = selections as unknown as {
+    listing_id: string
+    created_at?: string
+    listings: UpcomingListing | null
+  }[]
 
-  if (listingIds.length === 0) {
-    return []
-  }
+  const alreadyPresented = await getAlreadyPresentedThisSelection(supabase, liveSessionId, rows)
 
-  const { data: presented } = await supabase
-    .from('presentations')
-    .select('listing_id, started_at')
-    .eq('live_session_id', liveSessionId)
-    .in('listing_id', listingIds)
-
-  // Most recent presentation start per listing, for this session.
-  const latestPresentedAt = new Map<string, string>()
-  for (const row of (presented ?? []) as { listing_id: string; started_at: string }[]) {
-    const current = latestPresentedAt.get(row.listing_id)
-    if (!current || row.started_at > current) {
-      latestPresentedAt.set(row.listing_id, row.started_at)
-    }
-  }
-
-  return selections
-    .map((row) => {
-      const { listing_id, created_at, listings } = row as unknown as {
-        listing_id: string
-        created_at?: string
-        listings: UpcomingListing | null
-      }
-      if (!listings) {
-        return null
-      }
-      const presentedAt = latestPresentedAt.get(listing_id)
-      // No created_at on the selection row (shouldn't happen against
-      // the real schema — it's NOT NULL — but falls back to "always
-      // counts as presented" to match the prior, unscoped behavior
-      // rather than risk showing something already shown).
-      const alreadyPresentedThisSelection =
-        presentedAt !== undefined && presentedAt >= (created_at ?? '')
-      return alreadyPresentedThisSelection ? null : listings
-    })
+  return rows
+    .map((row) => (alreadyPresented.get(row.listing_id) ? null : row.listings))
     .filter((listing): listing is UpcomingListing => listing !== null)
 }

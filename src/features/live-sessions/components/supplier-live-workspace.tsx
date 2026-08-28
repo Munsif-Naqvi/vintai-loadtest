@@ -12,7 +12,7 @@ import { UpcomingListingsManager } from './upcoming-listings-manager'
 import { ActivePresentationCard } from '@/features/presentations/components/active-presentation-card'
 import { SwitchPresentationPanel } from '@/features/presentations/components/switch-presentation-panel'
 import type { Listing } from '@/features/listings/types'
-import type { UpcomingListing } from '../queries/get-upcoming-listings-for-live-session'
+import type { SelectedListing } from '../queries/get-selected-listings-for-live-session'
 
 interface SelectableListing {
   id: string
@@ -26,7 +26,7 @@ interface SupplierLiveWorkspaceProps {
   activeListing: Listing | null
   presentableListings: Listing[]
   hasAnyListings: boolean
-  upcomingListings: UpcomingListing[]
+  upcomingListings: SelectedListing[]
   availableToSelect: SelectableListing[]
 }
 
