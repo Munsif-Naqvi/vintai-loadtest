@@ -39,6 +39,7 @@ describe('getUpcomingListingsForLiveSession — simplified design (2026-08-26)',
       selections: [
         {
           listing_id: 'listing-1',
+          created_at: '2026-08-26T10:00:00Z',
           listings: { id: 'listing-1', title: 'A', brand: 'B', category: 'C', price: 10, declared_grade: 'A' },
         },
       ],
@@ -52,19 +53,21 @@ describe('getUpcomingListingsForLiveSession — simplified design (2026-08-26)',
     ])
   })
 
-  it('a listing that has been presented at least once is EXCLUDED entirely, not tagged — no already_shown field exists at all', async () => {
+  it('a listing presented since this selection was made is EXCLUDED entirely, not tagged — no already_shown field exists at all', async () => {
     const supabase = makeSupabase({
       selections: [
         {
           listing_id: 'listing-1',
+          created_at: '2026-08-26T10:00:00Z',
           listings: { id: 'listing-1', title: 'A', brand: 'B', category: 'C', price: 10, declared_grade: 'A' },
         },
         {
           listing_id: 'listing-2',
+          created_at: '2026-08-26T10:00:00Z',
           listings: { id: 'listing-2', title: 'D', brand: 'E', category: 'F', price: 20, declared_grade: 'B' },
         },
       ],
-      presented: [{ listing_id: 'listing-1' }],
+      presented: [{ listing_id: 'listing-1', started_at: '2026-08-26T10:05:00Z' }],
     })
 
     const result = await getUpcomingListingsForLiveSession(supabase as any, 'session-1')
@@ -79,10 +82,11 @@ describe('getUpcomingListingsForLiveSession — simplified design (2026-08-26)',
       selections: [
         {
           listing_id: 'listing-1',
+          created_at: '2026-08-26T10:00:00Z',
           listings: { id: 'listing-1', title: 'Active Now', brand: 'B', category: 'C', price: 10, declared_grade: 'A' },
         },
       ],
-      presented: [{ listing_id: 'listing-1' }],
+      presented: [{ listing_id: 'listing-1', started_at: '2026-08-26T10:05:00Z' }],
     })
 
     const result = await getUpcomingListingsForLiveSession(supabase as any, 'session-1')
@@ -100,6 +104,46 @@ describe('getUpcomingListingsForLiveSession — simplified design (2026-08-26)',
 
   it('returns an empty array on a query error', async () => {
     const supabase = makeSupabase({ selections: null, selectionsError: { message: 'boom' } })
+
+    const result = await getUpcomingListingsForLiveSession(supabase as any, 'session-1')
+
+    expect(result).toEqual([])
+  })
+
+  it('Refinement 2: a listing removed and re-added (fresh selection row, newer created_at than the old presentation) is included again', async () => {
+    const supabase = makeSupabase({
+      selections: [
+        {
+          listing_id: 'listing-1',
+          // Re-selected AFTER the earlier presentation below.
+          created_at: '2026-08-28T12:00:00Z',
+          listings: { id: 'listing-1', title: 'A', brand: 'B', category: 'C', price: 10, declared_grade: 'A' },
+        },
+      ],
+      presented: [{ listing_id: 'listing-1', started_at: '2026-08-26T10:05:00Z' }],
+    })
+
+    const result = await getUpcomingListingsForLiveSession(supabase as any, 'session-1')
+
+    expect(result).toEqual([
+      { id: 'listing-1', title: 'A', brand: 'B', category: 'C', price: 10, declared_grade: 'A' },
+    ])
+  })
+
+  it('Refinement 2: presenting it again after re-add excludes it again', async () => {
+    const supabase = makeSupabase({
+      selections: [
+        {
+          listing_id: 'listing-1',
+          created_at: '2026-08-28T12:00:00Z',
+          listings: { id: 'listing-1', title: 'A', brand: 'B', category: 'C', price: 10, declared_grade: 'A' },
+        },
+      ],
+      presented: [
+        { listing_id: 'listing-1', started_at: '2026-08-26T10:05:00Z' },
+        { listing_id: 'listing-1', started_at: '2026-08-28T12:30:00Z' },
+      ],
+    })
 
     const result = await getUpcomingListingsForLiveSession(supabase as any, 'session-1')
 

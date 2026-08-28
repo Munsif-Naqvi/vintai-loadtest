@@ -8,7 +8,7 @@ import {
   getActivePresentation,
 } from '@/features/presentations/queries/get-presenting-context'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
-import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
+import { getSelectedListingsForLiveSession } from '@/features/live-sessions/queries/get-selected-listings-for-live-session'
 import { UpcomingListingsManager } from '@/features/live-sessions/components/upcoming-listings-manager'
 import { SupplierLiveWorkspace } from '@/features/live-sessions/components/supplier-live-workspace'
 
@@ -27,12 +27,13 @@ function AlertIcon() {
 
 // Supplier Live Workspace (Stage 10 UI migration). Every data-fetching
 // call below is unchanged from before this migration — getOwnedLiveSession,
-// getMyListings, getUpcomingListingsForLiveSession, getActivePresentation
-// all still exist, still run the same queries, still enforce the same
-// ownership/eligibility. Only how the fetched data is composed into UI
-// changed: SupplierLiveWorkspace now owns the broadcast + control layout
-// (see that component for the viewer-preview removal and mobile-first
-// layout notes).
+// getMyListings, getActivePresentation all still exist, still run the
+// same queries, still enforce the same ownership/eligibility. Only how
+// the fetched data is composed into UI changed: SupplierLiveWorkspace
+// now owns the broadcast + control layout (see that component for the
+// viewer-preview removal and mobile-first layout notes). The selection
+// query itself did later change — see getSelectedListingsForLiveSession's
+// own comment (Refinement 2, 2026-08-28).
 export default async function PresentListingPage({ params }: PresentPageProps) {
   const { sessionId } = await params
 
@@ -74,11 +75,20 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
   // for exactly that reason — everything else on this page (broadcast
   // controls, grading, actually presenting) genuinely does require Live
   // and stays gated on it.
+  //
+  // getSelectedListingsForLiveSession, not getUpcomingListingsForLiveSession
+  // (Refinement 2, 2026-08-28): this panel is the supplier's OWN view of
+  // their selection, so it must keep showing a listing after it's been
+  // presented — otherwise it silently reappears as "available to add"
+  // and clicking Add fails (the underlying selection row was never
+  // removed). Viewers still get the presented-hiding behavior via
+  // getUpcomingListingsForLiveSession elsewhere (the watch page); that
+  // query is untouched here.
   const [allListings, upcomingListings] = await Promise.all([
     getMyListings(supabase, profile.id),
     session.status === 'Ended'
       ? Promise.resolve([])
-      : getUpcomingListingsForLiveSession(supabase, sessionId),
+      : getSelectedListingsForLiveSession(supabase, sessionId),
   ])
 
   // Widened (2026-08-27) to match live_session_selected_listings_insert_own's

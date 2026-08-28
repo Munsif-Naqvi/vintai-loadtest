@@ -27,16 +27,19 @@ interface UpcomingListingsManagerProps {
 // what's announced to viewers as "upcoming," not a restriction on what
 // can actually be presented.
 //
-// Simplified design (2026-08-26): once a listing has been presented at
-// least once, it drops out of this list entirely — no "Shown earlier"
-// tag, no keeping it visible. A real, accepted consequence of this: the
-// underlying selection row (live_session_selected_listings) is NOT
-// automatically removed when that happens — it just becomes a
-// permanently-hidden, harmless artifact for this session, since nothing
-// reads it once it's excluded here. There is no UI path to "clean it
-// up" after the fact, which is a deliberate simplification, not an
-// oversight — it has no effect on anything else (grading, orders,
-// what's actually presentable).
+// Design (2026-08-26, revised by Refinement 2 on 2026-08-28): the
+// supplier's own view here shows their FULL current selection —
+// including a listing that's already been presented — with the same
+// Remove button as anything else. Presented ≠ permanently ineligible:
+// removing it here deletes the underlying selection row (this
+// component's existing handleDeselect, unchanged), which lets it be
+// added again via "Add a listing" below, and it becomes visible to
+// viewers as upcoming again once re-added (see
+// getUpcomingListingsForLiveSession's own comment for how "already
+// presented" is scoped to the current selection, not the listing's full
+// history). None of this touches `presentations` — presentation history
+// is preserved exactly as before, both across a remove/re-add and
+// across being presented again afterwards.
 export function UpcomingListingsManager({
   liveSessionId,
   availableToSelect,
