@@ -284,9 +284,22 @@ export function SignUpForm() {
       </form>
 
       {state?.success === false && (
-        <p role="alert" className="text-destructive text-sm">
-          {state.error}
-        </p>
+        <div className="flex flex-col gap-2">
+          <p role="alert" className="text-destructive text-sm">
+            {state.error}
+          </p>
+          {/* Refinement 8 (2026-08-28): shown only for the specific
+              existing-account case signUp() now reports (see that
+              action's own comment) — a prominent, actionable way out,
+              without saying anything about which role the existing
+              account has. Every other sign-up error still renders as
+              just the plain message above, unchanged. */}
+          {state.accountExists && (
+            <Link href="/sign-in" className={buttonVariants({ variant: 'outline', className: 'w-full' })}>
+              Sign in instead
+            </Link>
+          )}
+        </div>
       )}
     </div>
   )

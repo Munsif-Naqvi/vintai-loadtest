@@ -20,9 +20,14 @@ export interface SignUpInput {
   password: string
 }
 
+// Refinement 8 (2026-08-28): accountExists is optional and only ever set
+// by signUp(), true only for the specific "an account already exists for
+// this email" case (see that action's own comment) — never which role it
+// is. signIn()'s failures never set it; every other existing `{ success:
+// false, error }` shape still satisfies this type unchanged.
 export type AuthResult =
   | { success: true; requiresEmailVerification: boolean }
-  | { success: false; error: string }
+  | { success: false; error: string; accountExists?: true }
 
 // For profile-update actions (e.g. updateDisplayName) — deliberately not
 // AuthResult: requiresEmailVerification is meaningless for a profile
