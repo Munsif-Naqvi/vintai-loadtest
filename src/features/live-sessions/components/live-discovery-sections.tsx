@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LiveSessionCard } from "./live-session-card"
 import { UpcomingLiveSessionCard } from "./upcoming-live-session-card"
@@ -54,12 +55,14 @@ function BroadcastIcon() {
 export function LiveDiscoverySections({ liveSessions, upcomingSessions }: LiveDiscoverySectionsProps) {
   if (liveSessions.length === 0 && upcomingSessions.length === 0) {
     return (
-      <EmptyState
-        icon={<BroadcastIcon />}
-        title="No one is live right now"
-        description="Nothing's scheduled either at the moment. Check back soon, or browse everything currently in stock below."
-        className="bg-card border-border rounded-xl border py-12"
-      />
+      <Card>
+        <EmptyState
+          icon={<BroadcastIcon />}
+          title="No one is live right now"
+          description="Nothing's scheduled either at the moment. Check back soon, or browse everything currently in stock below."
+          className="py-12"
+        />
+      </Card>
     )
   }
 

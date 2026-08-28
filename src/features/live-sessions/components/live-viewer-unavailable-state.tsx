@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { Card } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { buttonVariants } from "@/components/ui/button"
 
@@ -47,31 +48,35 @@ function AlertIcon() {
 export function LiveViewerUnavailableState({ reason, scheduledStartAt }: LiveViewerUnavailableStateProps) {
   if (reason === "scheduled" && scheduledStartAt) {
     return (
+      <Card>
+        <EmptyState
+          icon={<ClockIcon />}
+          title="This session hasn't gone live yet"
+          description={`Scheduled for ${new Date(scheduledStartAt).toLocaleString()}. Check back once the supplier starts broadcasting.`}
+          action={
+            <Link href="/live" className={buttonVariants({ variant: "secondary" })}>
+              Back to Live
+            </Link>
+          }
+          className="py-16"
+        />
+      </Card>
+    )
+  }
+
+  return (
+    <Card>
       <EmptyState
-        icon={<ClockIcon />}
-        title="This session hasn't gone live yet"
-        description={`Scheduled for ${new Date(scheduledStartAt).toLocaleString()}. Check back once the supplier starts broadcasting.`}
+        icon={<AlertIcon />}
+        title="This live session isn't available"
+        description="It may have ended, or the link may be incorrect."
         action={
           <Link href="/live" className={buttonVariants({ variant: "secondary" })}>
             Back to Live
           </Link>
         }
-        className="bg-card border-border rounded-xl border py-16"
+        className="py-16"
       />
-    )
-  }
-
-  return (
-    <EmptyState
-      icon={<AlertIcon />}
-      title="This live session isn't available"
-      description="It may have ended, or the link may be incorrect."
-      action={
-        <Link href="/live" className={buttonVariants({ variant: "secondary" })}>
-          Back to Live
-        </Link>
-      }
-      className="bg-card border-border rounded-xl border py-16"
-    />
+    </Card>
   )
 }

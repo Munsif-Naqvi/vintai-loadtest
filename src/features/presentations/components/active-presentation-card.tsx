@@ -27,12 +27,14 @@ function BroadcastIcon() {
 export function ActivePresentationCard({ listing }: ActivePresentationCardProps) {
   if (!listing) {
     return (
-      <EmptyState
-        icon={<BroadcastIcon />}
-        title="Nothing presenting yet"
-        description="Pick a listing below to start presenting it to your viewers."
-        className="bg-card border-border rounded-xl border py-8"
-      />
+      <Card>
+        <EmptyState
+          icon={<BroadcastIcon />}
+          title="Nothing presenting yet"
+          description="Pick a listing below to start presenting it to your viewers."
+          className="py-8"
+        />
+      </Card>
     )
   }
 

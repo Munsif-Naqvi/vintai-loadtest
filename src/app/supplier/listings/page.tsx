@@ -3,7 +3,7 @@ import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-p
 import { createClient } from '@/lib/supabase/server'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SupplierListingRow } from '@/features/listings/components/supplier-listing-row'
 
@@ -32,8 +32,6 @@ function EmptyIcon() {
 export default async function SupplierListingsPage() {
   const profile = await getCurrentUserProfile()
 
-  // Defensive only, same as the existing /supplier page — not a second
-  // authorization policy.
   if (!profile) {
     return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }
@@ -50,8 +48,8 @@ export default async function SupplierListingsPage() {
             Every Listing you've created, newest first. 
           </p>
         </div>
-        <Link href="/supplier/listings/new">
-          <Button type="button">New Listing</Button>
+        <Link href="/supplier/listings/new" className={buttonVariants()}>
+          New Listing
         </Link>
       </div>
 
@@ -62,8 +60,8 @@ export default async function SupplierListingsPage() {
             title="No listings yet"
             description="Create your first listing before you can present it live or sell it."
             action={
-              <Link href="/supplier/listings/new">
-                <Button type="button">Create a listing</Button>
+              <Link href="/supplier/listings/new" className={buttonVariants()}>
+                Create a listing
               </Link>
             }
           />
