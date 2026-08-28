@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -12,13 +12,18 @@ interface ListingMediaItemProps {
   media: ListingMedia
   listingId: string
   publicUrl: string
+  // Refinement 6 (2026-08-28): optional, same reasoning as
+  // UploadListingMediaForm's own onUploaded — only the New Listing
+  // page's inline image step needs this; Edit/media pages don't pass it
+  // and keep relying on revalidatePath as before.
+  onMutated?: () => void
 }
 
 // Restyled for Stage 5 (supplier listings UI migration) — presentation
 // only, using the shared Card/Badge primitives instead of ad hoc
 // borders. setCoverListingMedia, deleteListingMedia, and every disabled
 // condition below are unchanged.
-export function ListingMediaItem({ media, listingId, publicUrl }: ListingMediaItemProps) {
+export function ListingMediaItem({ media, listingId, publicUrl, onMutated }: ListingMediaItemProps) {
   const setCoverForThisMedia = setCoverListingMedia.bind(null, listingId, media.id)
   const deleteThisMedia = deleteListingMedia.bind(null, listingId, media.id)
 
@@ -31,6 +36,20 @@ export function ListingMediaItem({ media, listingId, publicUrl }: ListingMediaIt
     CreateListingResult | null,
     FormData
   >(deleteThisMedia, null)
+
+  useEffect(() => {
+    if (setCoverState?.success === true) {
+      onMutated?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setCoverState])
+
+  useEffect(() => {
+    if (deleteState?.success === true) {
+      onMutated?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deleteState])
 
   return (
     <Card className="gap-2 p-3">
@@ -52,7 +71,7 @@ export function ListingMediaItem({ media, listingId, publicUrl }: ListingMediaIt
             size="sm"
             disabled={media.is_cover || isSettingCover}
           >
-            {isSettingCover ? 'Setting…' : 'Set as cover'}
+            {isSettingCover ? 'Setting…' : media.is_cover ? 'Cover image' : 'Set as cover'}
           </Button>
         </form>
 

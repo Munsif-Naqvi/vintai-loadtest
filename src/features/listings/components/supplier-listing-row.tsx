@@ -36,11 +36,16 @@ function PlaceholderThumbIcon() {
 //     (matching the wireframe's own choice to show "—" for Draft/
 //     Archived rows).
 //   - All existing lifecycle actions are preserved and shown here
-//     exactly as they were on the pre-migration list page (Edit, Media,
-//     and the conditional Publish/Archive/Restore buttons) — the
-//     wireframe's simplified mock only shows "Edit" per row, but
-//     dropping the other real actions would be a behavior regression,
-//     not a restyle.
+//     exactly as they were on the pre-migration list page (Edit and the
+//     conditional Publish/Archive/Restore buttons) — the wireframe's
+//     simplified mock only shows "Edit" per row, but dropping the other
+//     real actions would be a behavior regression, not a restyle.
+//   - Refinement 5 (2026-08-28): the separate "Media" link that used to
+//     sit next to Edit is gone — the standalone /media route it pointed
+//     to has been removed entirely, since image management now lives
+//     only inline on the Edit Listing page (see that page's own
+//     ListingMediaManager usage). Edit is the sole entry point for both
+//     a listing's details and its images now.
 export function SupplierListingRow({ listing, coverUrl }: SupplierListingRowProps) {
   const showQuantity = listing.status === "Published" || listing.status === "OutOfStock"
 
@@ -74,12 +79,6 @@ export function SupplierListingRow({ listing, coverUrl }: SupplierListingRowProp
           className="text-muted-foreground hover:text-foreground text-xs font-semibold underline-offset-4 hover:underline"
         >
           Edit
-        </Link>
-        <Link
-          href={`/supplier/listings/${listing.id}/media`}
-          className="text-muted-foreground hover:text-foreground text-xs font-semibold underline-offset-4 hover:underline"
-        >
-          Media
         </Link>
         {listing.status === "Draft" && <PublishListingButton listingId={listing.id} />}
         {(listing.status === "Draft" || listing.status === "Published") && (

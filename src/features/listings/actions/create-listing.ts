@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createListingSchema } from '../validation/create-listing'
 import type { CreateListingResult } from '../types'
 
@@ -33,6 +34,15 @@ export async function createListing(
     }
   }
 
+  // Refinement 6 (2026-08-28): a strict two-value allowlist, not a
+  // trusted client value — anything other than the literal string
+  // 'Published' is treated as 'Draft', same as before this refinement.
+  // This is what lets New Listing create the listing with its final
+  // status directly (the wireframe's "Save as draft"/"Publish" pair),
+  // instead of always creating a Draft and requiring a separate
+  // publishListing transition afterward.
+  const requestedStatus = formData.get('status') === 'Published' ? 'Published' : 'Draft'
+
   const supabase = await createClient()
 
   const {
@@ -43,20 +53,43 @@ export async function createListing(
     return { success: false, error: 'You must be signed in to create a listing.' }
   }
 
-  // supplier_id comes from the authenticated identity, and status is
-  // fixed to Draft here — neither is ever read from client input.
+  // Same authorization publishListing already enforces before its own
+  // Draft -> Published transition — reused here, not a new rule, since
+  // creating directly as Published is the same privileged action taken
+  // one step earlier.
+  if (requestedStatus === 'Published') {
+    const profile = await getProfileById(supabase, user.id)
+
+    if (!profile) {
+      return { success: false, error: 'No business profile found for this account.' }
+    }
+
+    if (profile.role !== 'supplier') {
+      return { success: false, error: 'Only suppliers can publish listings.' }
+    }
+
+    if (profile.supplier_verification_status !== 'Verified') {
+      return {
+        success: false,
+        error: 'Your supplier account must be verified before publishing.',
+      }
+    }
+  }
+
+  // supplier_id comes from the authenticated identity, never from client
+  // input.
   //
   // .select('id').single() added (Refinement 4, 2026-08-28): the insert
   // itself is unchanged, this only reads back the id Postgres already
-  // generated, so the form can continue straight into the new listing's
-  // Edit page (where photos are now managed inline) instead of leaving
-  // the supplier to find it again from the listings list.
+  // generated, so the New Listing page can reveal image management for
+  // the new listing without leaving the page (Refinement 6) instead of
+  // leaving the supplier to find it again from the listings list.
   const { data, error } = await supabase
     .from('listings')
     .insert({
       ...parsed.data,
       supplier_id: user.id,
-      status: 'Draft',
+      status: requestedStatus,
     })
     .select('id')
     .single()
@@ -65,5 +98,5 @@ export async function createListing(
     return { success: false, error: error.message }
   }
 
-  return { success: true, listingId: data.id }
+  return { success: true, listingId: data.id, status: requestedStatus }
 }

@@ -1,15 +1,16 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useActionState, useEffect } from 'react'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { useActionState, useState, useTransition } from 'react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/field'
 import { Card, CardContent } from '@/components/ui/card'
 import { createListing } from '../actions/create-listing'
+import { getListingMediaWithUrls } from '../actions/get-listing-media-with-urls'
+import { ListingMediaManager } from './listing-media-manager'
 import { LISTING_CATEGORIES } from '../validation/create-listing'
-import type { CreateListingResult } from '../types'
+import type { CreateListingResult, ListingMedia } from '../types'
 
 // Mirrors CheckoutFlow's own local styling constant (Stage 4) — there is
 // no components/ui/select.tsx primitive in this project, so the native
@@ -23,48 +24,102 @@ const NATIVE_FIELD_CLASS =
 // signature already matches (previousState, formData) => Promise<Result>,
 // so it's passed directly with no adapter needed.
 //
-// Restyled for Stage 5 (supplier listings UI migration) using the
-// approved wireframe's listing-create screen as visual reference, with
-// field order matched to the wireframe's own grouping (Title -> Brand/
-// Category -> Pieces per bale/Available quantity -> Price/Grade ->
-// Description). One real adaptation from the wireframe, because the
-// current implementation doesn't support it, not a styling choice:
-// there is a single "Create Listing" action rather than the wireframe's
-// "Save as draft"/"Publish" pair (createListing always creates a Draft;
-// publishing is the separate, existing publishListing action, gated on
-// Verified status). Every field, every validation rule, and the Server
-// Action itself are unchanged from before this stage.
+// Refinement 6 (2026-08-28): New Listing is now a single, complete
+// two-part flow on this one page/component — no navigation to Edit or
+// to any other route in between, and no separate "Add Listing" step:
 //
-// Refinement 4 (2026-08-28): the wireframe's cover-photo dropzone still
-// isn't reproduced directly on THIS form — a listing_media row's storage
-// path is keyed by listing_id (see the listing_media migration), so a
-// photo genuinely cannot be attached before the listing itself exists;
-// building deferred/staged client-side uploads to work around that would
-// be new upload plumbing, not reuse of the existing one. Instead, a
-// successful create now continues straight into the new listing's Edit
-// page, where the exact same upload/preview/cover/delete UI (
-// ListingMediaManager, reused unmodified from the standalone /media
-// route) renders inline — so adding photos is the very next step of one
-// continuous flow, not a disconnected task reached later, even though
-// it isn't literally inside this one form submission.
+//   Part 1 (below, while !createdListingId): the listing's details, plus
+//   the wireframe's "Save as draft"/"Publish" pair as the two submit
+//   buttons of the SAME <form> — createListing now accepts and validates
+//   the chosen status itself (see that action's own comment: a strict
+//   Draft/Published allowlist, with the same Verified-supplier gate
+//   publishListing already enforces for Published), so the listing is
+//   created with its FINAL status in this one action call, not created
+//   as Draft and separately transitioned afterward.
+//
+//   Part 2 (below, once createdListingId is set): the exact same
+//   ListingMediaManager Edit already uses, reused completely unmodified,
+//   inline on this page — a listing_media row's storage path is keyed by
+//   listing_id (see the listing_media migration), so a photo genuinely
+//   cannot be attached before Part 1's insert exists; this is the
+//   earliest point images can become real. Because this is a client
+//   component with no listingId in this route's own URL, it can't lean
+//   on Next.js's usual revalidatePath-driven Server Component refetch
+//   the way Edit does — ListingMediaManager's onMutated callback (new in
+//   this refinement, optional, Edit doesn't pass it and is unaffected)
+//   triggers getListingMediaWithUrls, a thin read wrapper around the
+//   exact same getListingMedia query Edit's own page already uses, so
+//   this component's local media state reflects each upload/cover/
+//   delete immediately without a page navigation.
+//
+// A "Done" button ends the flow by redirecting to the existing Listings
+// page — the only redirect in this component; there is no automatic
+// redirect straight out of Part 1, since Part 2 (optional, but part of
+// the SAME flow, not a separate required step) still needs somewhere to
+// render.
 export function CreateListingForm() {
   const router = useRouter()
-  const [state, formAction] = useActionState<CreateListingResult | null, FormData>(
+  const [state, formAction, isPending] = useActionState<CreateListingResult | null, FormData>(
     createListing,
     null
   )
+  const [media, setMedia] = useState<{ item: ListingMedia; publicUrl: string }[]>([])
+  const [isRefreshingMedia, startMediaRefresh] = useTransition()
+  // Purely cosmetic — both submit buttons already share isPending for
+  // actual disabling, so a double-submit can't happen either way; this
+  // just remembers which one was clicked so only that one's label
+  // changes to "Saving…"/"Publishing…" instead of both at once.
+  const [clickedStatus, setClickedStatus] = useState<'Draft' | 'Published' | null>(null)
 
-  // Refinement 4 (2026-08-28): continues straight into the new listing's
-  // Edit page, where photos are now managed inline (ListingMediaManager)
-  // — createListing itself is otherwise unchanged, this only reads the
-  // listingId it now returns. The success message + explicit link below
-  // stay as a fallback for the moment before this fires (or if
-  // navigation is somehow blocked), not a replacement for it.
-  useEffect(() => {
-    if (state?.success === true && state.listingId) {
-      router.push(`/supplier/listings/${state.listingId}/edit`)
+  const createdListingId = state?.success === true ? state.listingId : undefined
+  const createdStatus = state?.success === true ? state.status : undefined
+
+  function refreshMedia() {
+    if (!createdListingId) {
+      return
     }
-  }, [state, router])
+    startMediaRefresh(async () => {
+      setMedia(await getListingMediaWithUrls(createdListingId))
+    })
+  }
+
+  if (createdListingId) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Card className="py-4">
+          <CardContent>
+            <p role="status" className="text-success text-sm font-medium">
+              {createdStatus === 'Published'
+                ? 'Listing published.'
+                : 'Listing created as a draft.'}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="py-5">
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-sm font-semibold">Photos</h2>
+              <p className="text-muted-foreground text-xs">
+                Add up to 3 images. The first one becomes the cover shown on the marketplace —
+                use &quot;Set as cover&quot; on any image to change it.
+              </p>
+            </div>
+            <ListingMediaManager listingId={createdListingId} media={media} onMutated={refreshMedia} />
+          </CardContent>
+        </Card>
+
+        <Button
+          type="button"
+          onClick={() => router.push('/supplier/listings')}
+          disabled={isRefreshingMedia}
+          className="w-fit"
+        >
+          Done — go to Listings
+        </Button>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -155,26 +210,36 @@ export function CreateListingForm() {
               />
             </Field>
 
-            <Button type="submit">Create Listing</Button>
+            {/* The clicked button's own name/value pair (native HTML
+                form-submission behavior) is what tells createListing
+                which status was chosen — no hidden input, no extra
+                client state needed just to carry this one value. */}
+            <div className="flex gap-3">
+              <Button
+                type="submit"
+                name="status"
+                value="Draft"
+                variant="outline"
+                className="flex-1"
+                disabled={isPending}
+                onClick={() => setClickedStatus('Draft')}
+              >
+                {isPending && clickedStatus === 'Draft' ? 'Saving…' : 'Save as Draft'}
+              </Button>
+              <Button
+                type="submit"
+                name="status"
+                value="Published"
+                className="flex-1"
+                disabled={isPending}
+                onClick={() => setClickedStatus('Published')}
+              >
+                {isPending && clickedStatus === 'Published' ? 'Publishing…' : 'Publish'}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
-
-      {state?.success === true && (
-        <div className="flex flex-col gap-2">
-          <p role="status" className="text-success text-sm">
-            Listing created as a draft. Continuing to add photos…
-          </p>
-          {state.listingId && (
-            <Link
-              href={`/supplier/listings/${state.listingId}/edit`}
-              className={buttonVariants({ variant: 'outline', className: 'w-fit' })}
-            >
-              Add photos now
-            </Link>
-          )}
-        </div>
-      )}
 
       {state?.success === false && (
         <p role="alert" className="text-destructive text-sm">

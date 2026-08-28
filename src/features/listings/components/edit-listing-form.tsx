@@ -42,9 +42,12 @@ const NATIVE_FIELD_CLASS =
 // upload/preview/cover/delete UI now renders directly on the Edit
 // Listing page itself (see that page's own ListingMediaManager usage),
 // so managing images is part of this same screen instead of a
-// disconnected second workflow. The standalone /media route itself
-// still exists and still works (e.g. still linked from the listings
-// list row) — only this form's own link to it was removed as redundant.
+// disconnected second workflow.
+//
+// Refinement 5 (2026-08-28): the standalone /media route itself has now
+// been removed entirely (it had become fully redundant, and nothing
+// else referenced it) — Edit is the only place a supplier manages a
+// listing's images.
 export function EditListingForm({ listing }: EditListingFormProps) {
   const updateListingForThisListing = updateListing.bind(null, listing.id)
 

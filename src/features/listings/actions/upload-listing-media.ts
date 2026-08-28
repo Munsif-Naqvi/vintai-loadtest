@@ -103,10 +103,20 @@ export async function uploadListingMedia(
     return { success: false, error: 'The image could not be uploaded.' }
   }
 
+  // Refinement 6 (2026-08-28): the first image ever uploaded for a
+  // listing becomes its cover automatically — count is already known
+  // from the cap check above, so this needs no extra query. Every
+  // subsequent upload is still is_cover: false, exactly as before; the
+  // supplier changes the cover explicitly via setCoverListingMedia
+  // (ListingMediaItem's "Set as cover" button) same as always. This
+  // doesn't touch the one-cover-per-listing constraint or
+  // setCoverListingMedia's own logic at all — it only changes what a
+  // listing with zero prior images defaults to, so "which image is the
+  // cover" is never ambiguous after adding just one photo.
   const { error: insertError } = await supabase.from('listing_media').insert({
     listing_id: listingId,
     storage_path: storagePath,
-    is_cover: false,
+    is_cover: (count ?? 0) === 0,
   })
 
   if (insertError) {
@@ -117,11 +127,9 @@ export async function uploadListingMedia(
     return { success: false, error: 'The image could not be saved.' }
   }
 
-  revalidatePath(`/supplier/listings/${listingId}/media`)
-  // Refinement 4 (2026-08-28): also revalidated here now that the same
-  // upload form renders inline on the Edit Listing page (see
-  // ListingMediaManager) — without this, a supplier uploading from that
-  // page wouldn't see the new image appear until a manual refresh.
+  // Refinement 5 (2026-08-28): the standalone /media route this used to
+  // also revalidate has been removed entirely — the Edit Listing page is
+  // now the only place this form renders (see ListingMediaManager).
   revalidatePath(`/supplier/listings/${listingId}/edit`)
 
   return { success: true }

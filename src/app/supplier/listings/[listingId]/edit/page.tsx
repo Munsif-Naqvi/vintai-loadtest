@@ -6,6 +6,7 @@ import { getListingMedia } from '@/features/listings/queries/get-listing-media'
 import { EditListingForm } from '@/features/listings/components/edit-listing-form'
 import { ListingStatusBadge } from '@/features/listings/components/listing-status-badge'
 import { ListingMediaManager } from '@/features/listings/components/listing-media-manager'
+import { Card, CardContent } from '@/components/ui/card'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -81,14 +82,26 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
 
       <EditListingForm listing={listing} />
 
-      <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Photos</h2>
-        <p className="text-muted-foreground text-xs">
-          Add up to 3 images. Choose one as the cover shown on the marketplace and in your
-          listings.
-        </p>
-        <ListingMediaManager listingId={listingId} media={mediaWithUrls} />
-      </div>
+      <Card className="py-5">
+        <CardContent className="flex flex-col gap-3">
+          {/* Refinement 5 (2026-08-28): the copy below is meant to make
+              this section legible on its own, without a separate
+              standalone page's own heading/intro to lean on any more —
+              same requirement ListingMediaManager's own count/Cover
+              badge/Set-as-cover/Delete controls already satisfy for
+              "which image is the cover" and "how to add, remove, or
+              change the cover"; "replace" is add-then-delete (or
+              delete-then-add) using those same two existing controls,
+              not a new third action. */}
+          <div className="flex flex-col gap-1">
+            <h2 className="text-sm font-semibold">Photos</h2>
+            <p className="text-muted-foreground text-xs">
+              Add up to 3 images.
+            </p>
+          </div>
+          <ListingMediaManager listingId={listingId} media={mediaWithUrls} />
+        </CardContent>
+      </Card>
     </div>
   )
 }
