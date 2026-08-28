@@ -12,7 +12,20 @@ import type {
   CaptureGradingMediaResult,
   GradingJobResult,
 } from '@/features/grading-jobs/types'
+import { getVerificationTone, type VerificationTone } from '@/features/grading-jobs/hooks/verification-tone'
 import type { BrowserBroadcasterHandle } from './browser-broadcaster'
+
+// Only the two shades this panel actually uses (a colored chip/card
+// surface, and standalone colored text) — not a generic "give me any
+// CSS for a tone" API. The reseller viewer overlay (dark video surface)
+// intentionally keeps its own, differently-colored class strings for
+// the same tones; see getVerificationTone's own comment for why that's
+// deliberate, not an inconsistency to fix.
+const TONE_CLASSES: Record<VerificationTone, { surface: string; text: string }> = {
+  success: { surface: 'bg-success-muted text-success', text: 'text-success' },
+  destructive: { surface: 'bg-destructive-muted text-destructive', text: 'text-destructive' },
+  warning: { surface: 'bg-warning-muted text-warning', text: 'text-warning' },
+}
 
 interface LiveGradingPanelProps {
   sessionId: string
@@ -259,18 +272,19 @@ function GradingResultSummary({ result }: { result: GradingJobResult }) {
 
   const isMatch = result.verification_result === 'Match'
   const isMismatch = result.verification_result === 'Mismatch'
+  // Null-verification_result never actually occurs once status is
+  // 'Completed' (processGradingJob() always sets both together) — the
+  // fallback to 'Uncertain' here only preserves the exact same styling
+  // isMatch/isMismatch both being false already produced before this
+  // change, for a value this typed field's status invariant rules out.
+  const tone = getVerificationTone(result.verification_result ?? 'Uncertain')
+  const toneClasses = TONE_CLASSES[tone]
 
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-2.5">
         <div
-          className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-base font-black ${
-            isMatch
-              ? 'bg-success-muted text-success'
-              : isMismatch
-                ? 'bg-destructive-muted text-destructive'
-                : 'bg-warning-muted text-warning'
-          }`}
+          className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-base font-black ${toneClasses.surface}`}
         >
           {result.observed_grade ?? '?'}
         </div>
@@ -278,11 +292,7 @@ function GradingResultSummary({ result }: { result: GradingJobResult }) {
           <p className="text-sm font-extrabold">
             {result.observed_grade ? `Observed: Grade ${result.observed_grade}` : 'Uncertain result'}
           </p>
-          <p
-            className={`text-xs font-semibold ${
-              isMatch ? 'text-success' : isMismatch ? 'text-destructive' : 'text-warning'
-            }`}
-          >
+          <p className={`text-xs font-semibold ${toneClasses.text}`}>
             {isMatch && "✓ Matches your declared grade"}
             {isMismatch && '✕ Differs from your declared grade'}
             {!isMatch && !isMismatch && 'Confidence below threshold for a clear result'}
@@ -290,15 +300,7 @@ function GradingResultSummary({ result }: { result: GradingJobResult }) {
         </div>
       </div>
 
-      <Card
-        className={`border-none p-3 text-xs ${
-          isMatch
-            ? 'bg-success-muted text-success'
-            : isMismatch
-              ? 'bg-destructive-muted text-destructive'
-              : 'bg-warning-muted text-warning'
-        }`}
-      >
+      <Card className={`border-none p-3 text-xs ${toneClasses.surface}`}>
         {result.confidence !== null && <p>Confidence {Math.round(result.confidence * 100)}%.</p>}
         {isMatch && 'This result is now visible live to your viewers, tied to this presentation.'}
         {isMismatch &&

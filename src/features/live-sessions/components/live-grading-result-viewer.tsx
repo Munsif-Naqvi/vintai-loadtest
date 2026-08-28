@@ -3,8 +3,27 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { GradingJobResult } from '@/features/grading-jobs/types'
+import { getVerificationTone, type VerificationTone } from '@/features/grading-jobs/hooks/verification-tone'
 import { gradingResultBroadcastPayloadSchema } from '../validation/grading-result-broadcast'
 import { gradingStartedBroadcastPayloadSchema } from '@/features/grading-jobs/validation/grading-started-broadcast'
+
+// This viewer overlays a live video feed, so it deliberately keeps its
+// own on-video color palette (bright emerald/red/amber against a dark
+// backdrop) rather than the semantic --success/--destructive/--warning
+// tokens LiveGradingPanel uses on the normal application surface — same
+// domain tone from getVerificationTone(), different CSS for a different
+// visual context, per this refinement's own scope.
+const TONE_TEXT_CLASSES: Record<VerificationTone, string> = {
+  success: 'text-emerald-400',
+  destructive: 'text-red-400',
+  warning: 'text-amber-400',
+}
+
+const TONE_LABELS: Record<VerificationTone, string> = {
+  success: "Matches supplier's declared grade",
+  destructive: 'Differs from the declared grade',
+  warning: 'Not enough confidence for a clear result',
+}
 
 interface LiveGradingResultViewerProps {
   liveSessionId: string
@@ -140,14 +159,22 @@ export function LiveGradingResultViewer({
     return null
   }
 
+  // Failed is a GradingJobStatus, not a VerificationResult — it stays
+  // its own distinct, muted-text branch here (matching LiveGradingPanel's
+  // equally separate, but destructive-styled, Failed branch) rather than
+  // being folded into getVerificationTone(), which only ever covers
+  // Match/Mismatch/Uncertain. Null-verification_result never actually
+  // occurs once status is 'Completed' (processGradingJob() always sets
+  // both together) — the fallback to 'Uncertain' below only preserves
+  // the exact same styling this ternary's own final `: {...amber...}`
+  // branch already produced for that unreachable case before this change.
+  const domainTone =
+    result.status === 'Failed' ? null : getVerificationTone(result.verification_result ?? 'Uncertain')
+
   const verificationTone =
-    result.status === 'Failed'
+    domainTone === null
       ? { text: 'text-white/45', label: "Verification couldn't complete this time" }
-      : result.verification_result === 'Match'
-        ? { text: 'text-emerald-400', label: "Matches supplier's declared grade" }
-        : result.verification_result === 'Mismatch'
-          ? { text: 'text-red-400', label: 'Differs from the declared grade' }
-          : { text: 'text-amber-400', label: 'Not enough confidence for a clear result' }
+      : { text: TONE_TEXT_CLASSES[domainTone], label: TONE_LABELS[domainTone] }
 
   return (
     <div className="absolute top-3 left-3 z-20 w-[220px] rounded-xl border border-emerald-400/25 bg-black/80 p-3 text-white backdrop-blur-sm">
