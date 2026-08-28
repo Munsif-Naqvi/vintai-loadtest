@@ -90,6 +90,10 @@ export async function deleteListingMedia(
   // If the deleted image was the cover, no new cover is selected here —
   // the listing may temporarily have no cover image, by design.
   revalidatePath(`/supplier/listings/${listingId}/media`)
+  // Refinement 4 (2026-08-28): also revalidated here now that the same
+  // delete control renders inline on the Edit Listing page (see
+  // ListingMediaManager).
+  revalidatePath(`/supplier/listings/${listingId}/edit`)
 
   return { success: true }
 }

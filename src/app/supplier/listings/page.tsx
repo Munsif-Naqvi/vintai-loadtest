@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
+import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { Card } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -39,6 +40,25 @@ export default async function SupplierListingsPage() {
   const supabase = await createClient()
   const listings = await getMyListings(supabase, profile.id)
 
+  // Refinement 4 (2026-08-28): getMyListings itself still selects no
+  // media column (unchanged, per its own comment) — the cover is looked
+  // up separately here, same "build a listing_id -> public URL map once
+  // at the page level" pattern the marketplace page already established
+  // for getPublishedListingCovers, just via getListingCoversByIds so it
+  // also covers Draft/Archived listings (listing_media_select_own
+  // permits a supplier to see their own listings' media regardless of
+  // status).
+  const covers = await getListingCoversByIds(
+    supabase,
+    listings.map((listing) => listing.id)
+  )
+  const coverUrlByListingId = new Map(
+    covers.map((cover) => [
+      cover.listing_id,
+      supabase.storage.from('listing-media').getPublicUrl(cover.storage_path).data.publicUrl,
+    ])
+  )
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -69,7 +89,11 @@ export default async function SupplierListingsPage() {
       ) : (
         <Card className="gap-0 py-0">
           {listings.map((listing) => (
-            <SupplierListingRow key={listing.id} listing={listing} />
+            <SupplierListingRow
+              key={listing.id}
+              listing={listing}
+              coverUrl={coverUrlByListingId.get(listing.id) ?? null}
+            />
           ))}
         </Card>
       )}

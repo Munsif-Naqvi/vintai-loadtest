@@ -1,8 +1,12 @@
 // Feature-level result type for listings workflows, mirroring the auth
-// feature's AuthResult convention.
-
+// feature's AuthResult convention. Shared by createListing/updateListing
+// and the listing_media actions (upload/delete/set-cover) — listingId is
+// optional and only ever set by createListing (Refinement 4, 2026-08-28:
+// so the create form can continue straight into the newly created
+// listing's Edit page, where photos are now managed inline). Every other
+// action's `{ success: true }` still satisfies this type unchanged.
 export type CreateListingResult =
-  | { success: true }
+  | { success: true; listingId?: string }
   | { success: false; error: string }
 
 // Minimal shape for "My Listings" — only the fields this slice displays.

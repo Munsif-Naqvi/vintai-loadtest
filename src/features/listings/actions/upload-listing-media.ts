@@ -118,6 +118,11 @@ export async function uploadListingMedia(
   }
 
   revalidatePath(`/supplier/listings/${listingId}/media`)
+  // Refinement 4 (2026-08-28): also revalidated here now that the same
+  // upload form renders inline on the Edit Listing page (see
+  // ListingMediaManager) — without this, a supplier uploading from that
+  // page wouldn't see the new image appear until a manual refresh.
+  revalidatePath(`/supplier/listings/${listingId}/edit`)
 
   return { success: true }
 }

@@ -2,8 +2,12 @@ import Link from 'next/link'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getListingForEdit } from '@/features/listings/queries/get-listing-for-edit'
+import { getListingMedia } from '@/features/listings/queries/get-listing-media'
 import { EditListingForm } from '@/features/listings/components/edit-listing-form'
 import { ListingStatusBadge } from '@/features/listings/components/listing-status-badge'
+import { ListingMediaManager } from '@/features/listings/components/listing-media-manager'
+
+const STORAGE_BUCKET = 'listing-media'
 
 interface EditListingPageProps {
   params: Promise<{ listingId: string }>
@@ -47,6 +51,17 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
     )
   }
 
+  // Refinement 4 (2026-08-28): media is now managed inline on this page
+  // (see ListingMediaManager below) instead of only via the separate
+  // "Manage photos" link — same getListingMedia query and public-URL
+  // resolution the standalone /media page already used, reused here
+  // unmodified, not a new fetch pattern.
+  const media = await getListingMedia(supabase, listingId)
+  const mediaWithUrls = media.map((item) => ({
+    item,
+    publicUrl: supabase.storage.from(STORAGE_BUCKET).getPublicUrl(item.storage_path).data.publicUrl,
+  }))
+
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4">
       <Link
@@ -65,6 +80,15 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
       </div>
 
       <EditListingForm listing={listing} />
+
+      <div className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">Photos</h2>
+        <p className="text-muted-foreground text-xs">
+          Add up to 3 images. Choose one as the cover shown on the marketplace and in your
+          listings.
+        </p>
+        <ListingMediaManager listingId={listingId} media={mediaWithUrls} />
+      </div>
     </div>
   )
 }

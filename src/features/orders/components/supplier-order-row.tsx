@@ -6,6 +6,7 @@ import type { SupplierOrderView } from "../types"
 
 interface SupplierOrderRowProps {
   order: SupplierOrderView
+  coverUrl: string | null
 }
 
 function PlaceholderThumbIcon() {
@@ -19,18 +20,26 @@ function PlaceholderThumbIcon() {
 }
 
 // Maps the wireframe's .order-row onto the real SupplierOrderView shape
-// getSupplierOrders() already returns — same real gap as the supplier
-// listings row (Stage 5) and the dashboard's recent-orders row
-// (Stage 6): getSupplierOrders has no cover-photo/media join, so the
-// thumbnail is a generic placeholder icon, never a fabricated image.
-// Reuses OrderStatusPill (Stage 2) and ShipOrderButton (unchanged
+// getSupplierOrders() already returns. Refinement 4 (2026-08-28): the
+// cover-photo gap noted here previously is now closed for this row (and
+// for the dashboard's recent-orders row, per that component's own
+// comment) — coverUrl is looked up separately by the page via
+// getListingCoversByIds, keyed by order.listing_id, since
+// getSupplierOrders itself still selects no media join. Falls back to
+// the same placeholder icon only when the listing genuinely has no
+// cover. Reuses OrderStatusPill (Stage 2) and ShipOrderButton (unchanged
 // action/logic, only its own presentational props were extended) rather
 // than reimplementing either.
-export function SupplierOrderRow({ order }: SupplierOrderRowProps) {
+export function SupplierOrderRow({ order, coverUrl }: SupplierOrderRowProps) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 sm:gap-4 sm:px-5">
-      <div className="bg-muted text-muted-foreground flex h-12 w-10 shrink-0 items-center justify-center rounded-md">
-        <PlaceholderThumbIcon />
+      <div className="bg-muted text-muted-foreground relative flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md">
+        {coverUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={coverUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <PlaceholderThumbIcon />
+        )}
       </div>
 
       <Link href={`/supplier/orders/${order.id}`} className="min-w-0 flex-1 basis-40 hover:underline">

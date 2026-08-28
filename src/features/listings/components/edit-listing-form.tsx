@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useActionState } from 'react'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/field'
 import { Card, CardContent } from '@/components/ui/card'
@@ -27,18 +27,24 @@ const NATIVE_FIELD_CLASS =
 //
 // Restyled for Stage 5 (supplier listings UI migration) using the
 // approved wireframe's listing-edit screen as visual reference, field
-// order matched to CreateListingForm for consistency. Two additions
-// beyond the pre-migration form, both reusing existing, unmodified
-// components/actions rather than adding new ones: a "Manage photos"
-// link to the existing media route, and the same lifecycle actions
-// (Publish/Archive/Restore) the list page already offers, shown here
-// too under the same status conditions — the wireframe's edit screen
-// implies managing a listing's lifecycle from its own detail view, and
-// every one of these already exists as a component/action; none is new.
-// The wireframe's cover-photo-implying "Manage photos" flow itself is
-// unchanged (still the separate, existing upload page) — only a link to
-// it was added here. updateListing's own logic — including the
-// auto Published<->OutOfStock sync on available_quantity — is untouched.
+// order matched to CreateListingForm for consistency. One addition
+// beyond the pre-migration form, reusing existing, unmodified
+// components/actions rather than adding new ones: the same lifecycle
+// actions (Publish/Archive/Restore) the list page already offers, shown
+// here too under the same status conditions — the wireframe's edit
+// screen implies managing a listing's lifecycle from its own detail
+// view, and every one of these already exists as a component/action;
+// none is new. updateListing's own logic — including the auto
+// Published<->OutOfStock sync on available_quantity — is untouched.
+//
+// Refinement 4 (2026-08-28): the "Manage photos" link that used to sit
+// here (pointing to the separate /media route) is gone — the same
+// upload/preview/cover/delete UI now renders directly on the Edit
+// Listing page itself (see that page's own ListingMediaManager usage),
+// so managing images is part of this same screen instead of a
+// disconnected second workflow. The standalone /media route itself
+// still exists and still works (e.g. still linked from the listings
+// list row) — only this form's own link to it was removed as redundant.
 export function EditListingForm({ listing }: EditListingFormProps) {
   const updateListingForThisListing = updateListing.bind(null, listing.id)
 
@@ -150,12 +156,6 @@ export function EditListingForm({ listing }: EditListingFormProps) {
 
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit">Save Changes</Button>
-              <Link
-                href={`/supplier/listings/${listing.id}/media`}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                Manage photos
-              </Link>
               <Link
                 href="/supplier/listings"
                 className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"

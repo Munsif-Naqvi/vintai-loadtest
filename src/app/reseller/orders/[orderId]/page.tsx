@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getOwnedOrder } from '@/features/orders/queries/get-owned-order'
+import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { formatPrice } from '@/lib/currency'
 import { getCountryName } from '@/data/countries'
 import { getOrderStatusDescription } from '@/features/orders/hooks/status-description'
@@ -55,6 +56,13 @@ export default async function ResellerOrderDetailPage({
   // detail page already does.
   const countryDisplayName = order.country ? getCountryName(order.country) ?? order.country : null
 
+  // Refinement 4 (2026-08-28): same cover lookup as the reseller orders
+  // list, just for this order's one listing_id.
+  const [cover] = await getListingCoversByIds(supabase, [order.listing_id])
+  const coverUrl = cover
+    ? supabase.storage.from('listing-media').getPublicUrl(cover.storage_path).data.publicUrl
+    : null
+
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-12">
       <div className="flex flex-col gap-2">
@@ -74,7 +82,15 @@ export default async function ResellerOrderDetailPage({
 
       <section className="flex flex-col gap-1 rounded-md border border-input p-4">
         <h2 className="text-sm font-medium text-muted-foreground">Purchase</h2>
-        <p>{order.listing_title}</p>
+        <div className="flex items-center gap-3">
+          <div className="bg-muted flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md">
+            {coverUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={coverUrl} alt="" className="h-full w-full object-cover" />
+            )}
+          </div>
+          <p>{order.listing_title}</p>
+        </div>
         <p>Quantity: {order.quantity}</p>
         <p>Unit price: {formatPrice(order.unit_price)}</p>
         <p className="font-medium">Total: {formatPrice(order.total_price)}</p>

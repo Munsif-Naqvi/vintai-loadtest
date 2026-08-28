@@ -1,7 +1,9 @@
 'use client'
 
-import { useActionState } from 'react'
-import { Button } from '@/components/ui/button'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useActionState, useEffect } from 'react'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/field'
 import { Card, CardContent } from '@/components/ui/card'
@@ -25,22 +27,44 @@ const NATIVE_FIELD_CLASS =
 // approved wireframe's listing-create screen as visual reference, with
 // field order matched to the wireframe's own grouping (Title -> Brand/
 // Category -> Pieces per bale/Available quantity -> Price/Grade ->
-// Description). Two real adaptations from the wireframe, both because
-// the current implementation doesn't support them, not styling
-// choices: the wireframe's cover-photo dropzone is not reproduced here
-// (createListing has no media/file handling at all — photos are a
-// separate, existing flow on /supplier/listings/[id]/media, reachable
-// only once the listing exists), and there is a single "Create
-// Listing" action rather than the wireframe's "Save as draft"/
-// "Publish" pair (createListing always creates a Draft; publishing is
-// the separate, existing publishListing action, gated on Verified
-// status). Every field, every validation rule, and the Server Action
-// itself are unchanged from before this stage.
+// Description). One real adaptation from the wireframe, because the
+// current implementation doesn't support it, not a styling choice:
+// there is a single "Create Listing" action rather than the wireframe's
+// "Save as draft"/"Publish" pair (createListing always creates a Draft;
+// publishing is the separate, existing publishListing action, gated on
+// Verified status). Every field, every validation rule, and the Server
+// Action itself are unchanged from before this stage.
+//
+// Refinement 4 (2026-08-28): the wireframe's cover-photo dropzone still
+// isn't reproduced directly on THIS form — a listing_media row's storage
+// path is keyed by listing_id (see the listing_media migration), so a
+// photo genuinely cannot be attached before the listing itself exists;
+// building deferred/staged client-side uploads to work around that would
+// be new upload plumbing, not reuse of the existing one. Instead, a
+// successful create now continues straight into the new listing's Edit
+// page, where the exact same upload/preview/cover/delete UI (
+// ListingMediaManager, reused unmodified from the standalone /media
+// route) renders inline — so adding photos is the very next step of one
+// continuous flow, not a disconnected task reached later, even though
+// it isn't literally inside this one form submission.
 export function CreateListingForm() {
+  const router = useRouter()
   const [state, formAction] = useActionState<CreateListingResult | null, FormData>(
     createListing,
     null
   )
+
+  // Refinement 4 (2026-08-28): continues straight into the new listing's
+  // Edit page, where photos are now managed inline (ListingMediaManager)
+  // — createListing itself is otherwise unchanged, this only reads the
+  // listingId it now returns. The success message + explicit link below
+  // stay as a fallback for the moment before this fires (or if
+  // navigation is somehow blocked), not a replacement for it.
+  useEffect(() => {
+    if (state?.success === true && state.listingId) {
+      router.push(`/supplier/listings/${state.listingId}/edit`)
+    }
+  }, [state, router])
 
   return (
     <div className="flex flex-col gap-4">
@@ -137,9 +161,19 @@ export function CreateListingForm() {
       </Card>
 
       {state?.success === true && (
-        <p role="status" className="text-success text-sm">
-          Listing created as a draft.
-        </p>
+        <div className="flex flex-col gap-2">
+          <p role="status" className="text-success text-sm">
+            Listing created as a draft. Continuing to add photos…
+          </p>
+          {state.listingId && (
+            <Link
+              href={`/supplier/listings/${state.listingId}/edit`}
+              className={buttonVariants({ variant: 'outline', className: 'w-fit' })}
+            >
+              Add photos now
+            </Link>
+          )}
+        </div>
       )}
 
       {state?.success === false && (

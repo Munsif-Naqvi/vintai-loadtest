@@ -88,6 +88,13 @@ export async function setCoverListingMedia(
   }
 
   revalidatePath(`/supplier/listings/${listingId}/media`)
+  // Refinement 4 (2026-08-28): also revalidated here now that the same
+  // "Set as cover" control renders inline on the Edit Listing page (see
+  // ListingMediaManager), and because the cover is now also surfaced on
+  // the supplier's own listings list and on order displays elsewhere in
+  // the app — those pages re-fetch on their own next load regardless,
+  // this just keeps the Edit page itself in sync immediately.
+  revalidatePath(`/supplier/listings/${listingId}/edit`)
 
   return { success: true }
 }

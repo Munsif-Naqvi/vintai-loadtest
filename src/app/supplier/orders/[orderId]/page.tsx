@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
 import { getSupplierOrderDetail } from '@/features/orders/queries/get-supplier-order-detail'
+import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { formatPrice } from '@/lib/currency'
 import { getCountryName } from '@/data/countries'
 import { getSupplierOrderStatusDescription } from '@/features/orders/hooks/supplier-status-description'
@@ -67,6 +68,13 @@ export default async function SupplierOrderDetailPage({
   const countryDisplayName = order.country ? getCountryName(order.country) ?? order.country : null
   const buyerName = order.buyer_display_name ?? 'the buyer'
 
+  // Refinement 4 (2026-08-28): same cover lookup as the orders list,
+  // just for this order's one listing_id.
+  const [cover] = await getListingCoversByIds(supabase, [order.listing_id])
+  const coverUrl = cover
+    ? supabase.storage.from('listing-media').getPublicUrl(cover.storage_path).data.publicUrl
+    : null
+
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4">
       <Link
@@ -78,12 +86,22 @@ export default async function SupplierOrderDetailPage({
 
       <Card className="gap-3 pb-5">
         <CardHeader className="gap-2 border-b border-border pb-4">
-          <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
-            Order {order.order_number}
-          </p>
-          <p className="text-lg font-semibold">
-            {order.quantity}× {order.listing_title}
-          </p>
+          <div className="flex items-center gap-3">
+            <div className="bg-muted flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md">
+              {coverUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={coverUrl} alt="" className="h-full w-full object-cover" />
+              )}
+            </div>
+            <div>
+              <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
+                Order {order.order_number}
+              </p>
+              <p className="text-lg font-semibold">
+                {order.quantity}× {order.listing_title}
+              </p>
+            </div>
+          </div>
           <OrderStatusPill status={order.status} className="mt-1 w-fit" />
           <p className="text-muted-foreground text-sm">
             {getSupplierOrderStatusDescription(order.status, buyerName)}

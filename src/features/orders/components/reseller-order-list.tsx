@@ -1,21 +1,32 @@
-import Link from "next/link"
-import { Card } from "@/components/ui/card"
-import { EmptyState } from "@/components/ui/empty-state"
-import { formatPrice } from "@/lib/currency"
-import { OrderStatusPill } from "./order-status-pill"
-import type { Order } from "../types"
+import Link from "next/link";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { formatPrice } from "@/lib/currency";
+import { OrderStatusPill } from "./order-status-pill";
+import type { Order } from "../types";
 
 interface ResellerOrderListProps {
-  orders: Order[]
+  orders: Order[];
+  coverUrlByListingId: Map<string, string>;
 }
 
 function ReceiptIcon() {
   return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 22 22"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M4 6h14l-1.5 11h-11L4 6z" />
       <path d="M8 6V4.5a3 3 0 016 0V6" />
     </svg>
-  )
+  );
 }
 
 // Composes Stage 1A primitives (Card, EmptyState) with this feature's
@@ -31,7 +42,15 @@ function ReceiptIcon() {
 // not add new functionality," "preserve existing queries unless
 // absolutely necessary"). Reported as a found gap, not silently
 // invented or silently dropped without mention.
-export function ResellerOrderList({ orders }: ResellerOrderListProps) {
+//
+// Refinement 4 (2026-08-28): coverUrlByListingId is a separate lookup
+// built by the page (see that file's own comment) — same treatment as
+// the cover image gap noted above, closed the same way, via
+// getListingCoversByIds rather than widening this query.
+export function ResellerOrderList({
+  orders,
+  coverUrlByListingId,
+}: ResellerOrderListProps) {
   if (orders.length === 0) {
     return (
       <EmptyState
@@ -47,32 +66,53 @@ export function ResellerOrderList({ orders }: ResellerOrderListProps) {
           </Link>
         }
       />
-    )
+    );
   }
 
   return (
     <Card className="divide-border divide-y overflow-hidden py-0">
-      {orders.map((order) => (
-        <Link
-          key={order.id}
-          href={`/reseller/orders/${order.id}`}
-          className="hover:bg-muted flex items-center gap-3.5 px-5 py-4 transition-colors"
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <p className="truncate text-sm font-semibold">{order.listing_title}</p>
-              <span className="text-muted-foreground shrink-0 text-xs">{order.order_number}</span>
+      {orders.map((order) => {
+        const coverUrl = coverUrlByListingId.get(order.listing_id) ?? null;
+        return (
+          <Link
+            key={order.id}
+            href={`/reseller/orders/${order.id}`}
+            className="hover:bg-muted flex items-center gap-3.5 px-5 py-4 transition-colors"
+          >
+            <div className="bg-muted flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md">
+              {coverUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={coverUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              )}
             </div>
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              Qty {order.quantity} · {new Date(order.created_at).toLocaleDateString()}
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <p className="text-sm font-semibold">{formatPrice(order.total_price)}</p>
-            <OrderStatusPill status={order.status} />
-          </div>
-        </Link>
-      ))}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <p className="truncate text-sm font-semibold">
+                  {order.listing_title}
+                </p>
+                <span className="text-muted-foreground shrink-0 text-xs">
+                  {order.order_number}
+                </span>
+              </div>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                Qty {order.quantity} ·{" "}
+                {new Date(order.created_at).toLocaleDateString()}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <p className="text-sm font-semibold">
+                {formatPrice(order.total_price)}
+              </p>
+              <OrderStatusPill status={order.status} />
+            </div>
+          </Link>
+        );
+      })}
     </Card>
-  )
+  );
 }

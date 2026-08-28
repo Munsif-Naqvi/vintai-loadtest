@@ -3,24 +3,12 @@ import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-p
 import { createClient } from '@/lib/supabase/server'
 import { getListingForEdit } from '@/features/listings/queries/get-listing-for-edit'
 import { getListingMedia } from '@/features/listings/queries/get-listing-media'
-import { UploadListingMediaForm } from '@/features/listings/components/upload-listing-media-form'
-import { ListingMediaItem } from '@/features/listings/components/listing-media-item'
-import { EmptyState } from '@/components/ui/empty-state'
+import { ListingMediaManager } from '@/features/listings/components/listing-media-manager'
 
 const STORAGE_BUCKET = 'listing-media'
 
 interface ListingMediaPageProps {
   params: Promise<{ listingId: string }>
-}
-
-function ImageIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="4" width="16" height="14" rx="2" />
-      <circle cx="7.5" cy="9" r="1.3" />
-      <path d="M19 14l-5-5-8 8" />
-    </svg>
-  )
 }
 
 // Authentication and authorization for this route are already enforced by
@@ -64,6 +52,10 @@ export default async function ListingMediaPage({ params }: ListingMediaPageProps
   }
 
   const media = await getListingMedia(supabase, listingId)
+  const mediaWithUrls = media.map((item) => ({
+    item,
+    publicUrl: supabase.storage.from(STORAGE_BUCKET).getPublicUrl(item.storage_path).data.publicUrl,
+  }))
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
@@ -79,32 +71,7 @@ export default async function ListingMediaPage({ params }: ListingMediaPageProps
         <p className="text-muted-foreground text-sm">{listing.title}</p>
       </div>
 
-      <UploadListingMediaForm listingId={listingId} currentCount={media.length} />
-
-      {media.length === 0 ? (
-        <EmptyState
-          icon={<ImageIcon />}
-          title="No images yet"
-          description="Upload an image above, then choose one as the cover shown on the marketplace."
-        />
-      ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          {media.map((item) => {
-            const { data } = supabase.storage
-              .from(STORAGE_BUCKET)
-              .getPublicUrl(item.storage_path)
-
-            return (
-              <ListingMediaItem
-                key={item.id}
-                media={item}
-                listingId={listingId}
-                publicUrl={data.publicUrl}
-              />
-            )
-          })}
-        </div>
-      )}
+      <ListingMediaManager listingId={listingId} media={mediaWithUrls} />
     </div>
   )
 }

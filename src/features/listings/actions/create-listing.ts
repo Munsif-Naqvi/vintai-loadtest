@@ -45,15 +45,25 @@ export async function createListing(
 
   // supplier_id comes from the authenticated identity, and status is
   // fixed to Draft here — neither is ever read from client input.
-  const { error } = await supabase.from('listings').insert({
-    ...parsed.data,
-    supplier_id: user.id,
-    status: 'Draft',
-  })
+  //
+  // .select('id').single() added (Refinement 4, 2026-08-28): the insert
+  // itself is unchanged, this only reads back the id Postgres already
+  // generated, so the form can continue straight into the new listing's
+  // Edit page (where photos are now managed inline) instead of leaving
+  // the supplier to find it again from the listings list.
+  const { data, error } = await supabase
+    .from('listings')
+    .insert({
+      ...parsed.data,
+      supplier_id: user.id,
+      status: 'Draft',
+    })
+    .select('id')
+    .single()
 
   if (error) {
     return { success: false, error: error.message }
   }
 
-  return { success: true }
+  return { success: true, listingId: data.id }
 }

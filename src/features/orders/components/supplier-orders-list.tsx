@@ -10,6 +10,7 @@ import type { SupplierOrderView } from '../types'
 
 interface SupplierOrdersListProps {
   orders: SupplierOrderView[]
+  coverUrlByListingId: Record<string, string>
 }
 
 type Filter = 'All' | 'Awaiting shipment' | 'Shipped' | 'Completed'
@@ -38,7 +39,7 @@ function EmptyIcon() {
 // reseller can buy a listing directly off the marketplace with no live
 // session involved at all (see docs/orders.md). Adapted below rather
 // than reproduced verbatim.
-export function SupplierOrdersList({ orders }: SupplierOrdersListProps) {
+export function SupplierOrdersList({ orders, coverUrlByListingId }: SupplierOrdersListProps) {
   const [filter, setFilter] = useState<Filter>('All')
 
   if (orders.length === 0) {
@@ -99,7 +100,11 @@ export function SupplierOrdersList({ orders }: SupplierOrdersListProps) {
       ) : (
         <Card className="gap-0 py-0">
           {filteredOrders.map((order) => (
-            <SupplierOrderRow key={order.id} order={order} />
+            <SupplierOrderRow
+              key={order.id}
+              order={order}
+              coverUrl={coverUrlByListingId[order.listing_id] ?? null}
+            />
           ))}
         </Card>
       )}

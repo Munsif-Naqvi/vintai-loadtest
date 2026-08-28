@@ -7,6 +7,7 @@ import type { Listing } from "../types"
 
 interface SupplierListingRowProps {
   listing: Listing
+  coverUrl: string | null
 }
 
 function PlaceholderThumbIcon() {
@@ -22,9 +23,11 @@ function PlaceholderThumbIcon() {
 // Feature-owned row for the supplier's own listing table — the visual
 // unit the wireframe's .listing-row establishes for /supplier/listings,
 // adapted to the real data getMyListings() actually returns:
-//   - getMyListings selects no cover-photo/media column at all, so the
-//     thumbnail slot is a generic, feature-agnostic placeholder icon,
-//     never a fabricated image.
+//   - Refinement 4 (2026-08-28): the cover image gap noted below is now
+//     closed — coverUrl is looked up separately by the page (see that
+//     file's own comment) via getListingCoversByIds, since getMyListings
+//     itself still selects no media column. Falls back to the same
+//     placeholder icon only when the listing genuinely has no cover.
 //   - The wireframe's "9 / 12" available/total fraction has no real
 //     "original quantity" concept anywhere in the domain
 //     (pieces_per_bale is lot size, not a stock ceiling) — only the
@@ -38,13 +41,18 @@ function PlaceholderThumbIcon() {
 //     wireframe's simplified mock only shows "Edit" per row, but
 //     dropping the other real actions would be a behavior regression,
 //     not a restyle.
-export function SupplierListingRow({ listing }: SupplierListingRowProps) {
+export function SupplierListingRow({ listing, coverUrl }: SupplierListingRowProps) {
   const showQuantity = listing.status === "Published" || listing.status === "OutOfStock"
 
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 sm:gap-4 sm:px-5">
-      <div className="bg-muted text-muted-foreground flex h-12 w-10 shrink-0 items-center justify-center rounded-md">
-        <PlaceholderThumbIcon />
+      <div className="bg-muted text-muted-foreground relative flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md">
+        {coverUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={coverUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <PlaceholderThumbIcon />
+        )}
       </div>
 
       <div className="min-w-0 flex-1 basis-40">
