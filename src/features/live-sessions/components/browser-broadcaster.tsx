@@ -653,14 +653,27 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
             </p>
           )}
 
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex min-w-0 items-center justify-center gap-2">
             {cameras.length > 1 && (
-              <label className="relative">
+              // min-w-0 + max-w-[55%] + truncate: a <select> otherwise
+              // sizes itself to its longest <option> text with no upper
+              // bound — real device camera labels (Android especially,
+              // e.g. "Back Ultra Wide Triple Camera 0, facing back") can
+              // run well past 300px, which was pushing the mute button
+              // beside it out past this row's own container on mobile
+              // (confirmed via a throwaway repro: an unconstrained select
+              // rendered at 393px inside a 358px-wide video container).
+              // overflow-hidden on the video container upstream kept this
+              // from becoming page-level horizontal scroll, but it was
+              // clipping the mute button. Constraining + truncating the
+              // select is a container/CSS fix — capture/stream logic and
+              // the actual list of cameras are untouched.
+              <label className="relative min-w-0 max-w-[55%] flex-1">
                 <span className="sr-only">Choose camera</span>
                 <select
                   value={selectedDeviceId ?? ''}
                   onChange={(event) => switchCamera(event.target.value)}
-                  className="h-9 rounded-full border border-white/20 bg-black/50 px-3 text-xs text-white backdrop-blur-sm"
+                  className="h-9 w-full truncate rounded-full border border-white/20 bg-black/50 px-3 text-xs text-white backdrop-blur-sm"
                 >
                   {cameras.map((camera) => (
                     <option key={camera.deviceId} value={camera.deviceId} className="text-black">
