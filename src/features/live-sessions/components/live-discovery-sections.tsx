@@ -1,3 +1,4 @@
+import { cn } from "@/utils/utils"
 import { Card } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LiveSessionCard } from "./live-session-card"
@@ -15,6 +16,14 @@ export interface UpcomingLiveSessionSummary {
 interface LiveDiscoverySectionsProps {
   liveSessions: LiveSessionWithPresenting[]
   upcomingSessions: UpcomingLiveSessionSummary[]
+  // Opt-in, off by default — every existing caller (the full /live
+  // discovery page) keeps its current fixed 1/2/3-column grid unless it
+  // explicitly asks otherwise. The landing page's preview strip is the
+  // only caller that passes this: it wants the approved wireframe's own
+  // sizing (`repeat(auto-fill, minmax(240px, 1fr))`), which packs more,
+  // smaller cards per row than the fixed-column grid does at wide
+  // viewports.
+  compact?: boolean
 }
 
 function BroadcastIcon() {
@@ -44,7 +53,16 @@ function BroadcastIcon() {
 // section on the page itself (matching the wireframe's own layout,
 // where "Browse Listings" appears in every discovery state, not just
 // the empty one).
-export function LiveDiscoverySections({ liveSessions, upcomingSessions }: LiveDiscoverySectionsProps) {
+export function LiveDiscoverySections({
+  liveSessions,
+  upcomingSessions,
+  compact,
+}: LiveDiscoverySectionsProps) {
+  const gridClassName = cn(
+    "grid gap-3.5",
+    compact ? "grid-cols-[repeat(auto-fill,minmax(240px,1fr))]" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+  )
+
   if (liveSessions.length === 0 && upcomingSessions.length === 0) {
     return (
       <Card>
@@ -69,7 +87,7 @@ export function LiveDiscoverySections({ liveSessions, upcomingSessions }: LiveDi
               {liveSessions.length} {liveSessions.length === 1 ? "session" : "sessions"}
             </span>
           </div>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={gridClassName}>
             {liveSessions.map((session) => (
               <LiveSessionCard
                 key={session.id}
@@ -91,7 +109,7 @@ export function LiveDiscoverySections({ liveSessions, upcomingSessions }: LiveDi
               {upcomingSessions.length} {upcomingSessions.length === 1 ? "session" : "sessions"}
             </span>
           </div>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={gridClassName}>
             {upcomingSessions.map((session) => (
               <UpcomingLiveSessionCard
                 key={session.id}

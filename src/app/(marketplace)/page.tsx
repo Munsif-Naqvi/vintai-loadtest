@@ -121,6 +121,7 @@ export default async function HomePage() {
             <LiveDiscoverySections
               liveSessions={liveSessionsWithPresenting}
               upcomingSessions={upcomingSessionsPreview}
+              compact
             />
           )}
         </section>
@@ -138,7 +139,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <ListingGrid listings={listings} coverUrlByListingId={coverUrlByListingId} />
+          <ListingGrid listings={listings} coverUrlByListingId={coverUrlByListingId} compact />
         </section>
 
         {isSignedOut && <HowItWorks />}
