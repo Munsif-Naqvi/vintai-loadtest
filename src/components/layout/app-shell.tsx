@@ -30,7 +30,16 @@ const SUPPLIER_NAV_ITEMS: NavItem[] = [
 // has always meant to a reseller. The logo link (below) still goes to /
 // for either role, which is exactly the homepage/landing concept this
 // refinement introduces — no change needed there.
+//
+// Refinement 11: added Dashboard (-> /reseller, the existing reseller
+// dashboard route — same page SUPPLIER_NAV_ITEMS' own "Dashboard" entry
+// points at for the supplier side, just the reseller equivalent).
+// Resellers previously had no way back to their own dashboard from the
+// nav at all; this brings them to parity with suppliers, who already
+// had one. No new route — /reseller already existed and was already
+// reachable directly by URL, just not linked from here.
 const RESELLER_NAV_ITEMS: NavItem[] = [
+  { href: "/reseller", label: "Dashboard" },
   { href: "/live", label: "Live" },
   { href: "/listings", label: "Listings" },
   { href: "/reseller/orders", label: "My Orders" },
@@ -98,8 +107,17 @@ export async function AppShell({ children, fullBleedMain = false }: AppShellProp
             height would drift with font metrics/line-height instead of
             being a number anything else can depend on. */}
         <div className="mx-auto flex h-12 max-w-6xl flex-nowrap items-center gap-x-3 px-4 content:h-13 content:gap-x-5 content:px-6">
+          {/* Refinement 11: the logo is the application's global home
+              link for every role, including a signed-in supplier — it
+              previously went to /supplier instead of /, which meant a
+              supplier had no logo-click path back to the public
+              homepage at all. Reaching /supplier is still one click
+              away via the "Dashboard" nav item right next to it (see
+              SUPPLIER_NAV_ITEMS above), so nothing supplier-specific
+              becomes harder to reach — this only changes what the logo
+              itself does. */}
           <Link
-            href={profile?.role === "supplier" ? "/supplier" : "/"}
+            href="/"
             className="text-sidebar-foreground shrink-0 text-lg font-extrabold tracking-tight"
           >
             Vint<span className="text-brand-amber">AI</span>
