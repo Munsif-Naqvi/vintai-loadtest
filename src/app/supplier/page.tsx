@@ -10,6 +10,7 @@ import { getMyLiveSessions } from '@/features/live-sessions/queries/get-my-live-
 import { getCurrentLiveSession, getUpcomingLiveSessions } from '@/features/live-sessions/hooks/session-groups'
 import { getActivePresentation } from '@/features/presentations/queries/get-presenting-context'
 import { getLiveSessionViewerCount } from '@/features/live-sessions/actions/viewer-presence'
+import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { formatPrice } from '@/lib/currency'
 import { Card } from '@/components/ui/card'
 import { StatCard } from '@/components/ui/stat-card'
@@ -71,6 +72,7 @@ export default async function SupplierPage() {
   let itemsInStock = 0
   let ordersAwaitingShipmentCount = 0
   let recentOrders: Awaited<ReturnType<typeof getSupplierOrders>> = []
+  let recentCoverUrlByListingId: Record<string, string> = {}
   let currentLiveSession: Awaited<ReturnType<typeof getMyLiveSessions>>[number] | null = null
   let currentPresentationListingTitle: string | null = null
   let currentLiveViewerCount: number | null = null
@@ -94,6 +96,17 @@ export default async function SupplierPage() {
 
     ordersAwaitingShipmentCount = getOrdersAwaitingShipment(orders).length
     recentOrders = getRecentOrders(orders, RECENT_ORDERS_LIMIT)
+
+    const recentOrderCovers = await getListingCoversByIds(
+      supabase,
+      recentOrders.map((order) => order.listing_id)
+    )
+    recentCoverUrlByListingId = Object.fromEntries(
+      recentOrderCovers.map((cover) => [
+        cover.listing_id,
+        supabase.storage.from('listing-media').getPublicUrl(cover.storage_path).data.publicUrl,
+      ])
+    )
 
     currentLiveSession = getCurrentLiveSession(liveSessions)
     upcomingLiveSessions = getUpcomingLiveSessions(liveSessions)
@@ -163,7 +176,10 @@ export default async function SupplierPage() {
 
       <div className="flex flex-col gap-3">
         <SectionHead title="Recent Orders" />
-        <RecentOrdersCard orders={recentOrders} />
+        <RecentOrdersCard
+          orders={recentOrders}
+          coverUrlByListingId={recentCoverUrlByListingId ?? {}}
+        />
       </div>
     </div>
   )
