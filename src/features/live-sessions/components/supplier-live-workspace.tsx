@@ -82,7 +82,19 @@ export function SupplierLiveWorkspace({
         />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_340px] lg:items-start">
+      {/* grid-cols-1 at the base breakpoint is load-bearing, not
+          decorative: with no explicit column count, CSS Grid sizes an
+          implicit column to `auto` — which grows to the MAX-CONTENT
+          width of whatever it contains, not the grid's own available
+          width. Any un-shrinkable content anywhere inside this column
+          (long text, a fixed-size control, etc.) was silently widening
+          the entire grid — and therefore the video, the cards, every
+          child — past the mobile viewport, which is what forced the
+          whole page to render zoomed out until manually pinch-zoomed.
+          `grid-cols-1` makes the column an actual 1fr track (sized to
+          the grid's real available space) instead of a content-driven
+          one; lg:grid-cols-[1fr_340px] still overrides it for desktop. */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_340px] lg:items-start">
         <div className="flex flex-col gap-2">
           <BrowserBroadcaster
             ref={broadcasterRef}
