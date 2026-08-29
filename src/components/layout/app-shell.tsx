@@ -23,9 +23,16 @@ const SUPPLIER_NAV_ITEMS: NavItem[] = [
   { href: "/supplier/orders", label: "Orders" },
 ]
 
+// Refinement 9 (2026-08-28): "Listings" now points at /listings (the
+// full catalogue), not / — / is the homepage/discovery landing page
+// (a small preview of each), while /listings remains the actual full
+// listings discovery surface, matching what clicking "Listings" here
+// has always meant to a reseller. The logo link (below) still goes to /
+// for either role, which is exactly the homepage/landing concept this
+// refinement introduces — no change needed there.
 const RESELLER_NAV_ITEMS: NavItem[] = [
   { href: "/live", label: "Live" },
-  { href: "/", label: "Listings" },
+  { href: "/listings", label: "Listings" },
   { href: "/reseller/orders", label: "My Orders" },
 ]
 

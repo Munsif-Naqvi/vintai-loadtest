@@ -74,7 +74,7 @@ export function ListingDetail({ listing, cover, secondaryImages, viewerRole }: L
 
       <div className="flex flex-col gap-4">
         <Link
-          href="/"
+          href="/listings"
           className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm font-medium"
         >
           ← Back to Listings
