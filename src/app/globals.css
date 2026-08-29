@@ -287,3 +287,16 @@
     @apply font-sans;
   }
 }
+
+/* Landing-page hero grading simulation only (HeroGradingTile) — a
+   scan-line sweep with no existing Tailwind/tw-animate-css equivalent.
+   Applied via `animate-[scan-sweep_...]` and gated behind
+   prefers-reduced-motion in the component itself, not here. */
+@keyframes scan-sweep {
+  0% {
+    transform: translateY(-8%);
+  }
+  100% {
+    transform: translateY(108%);
+  }
+}

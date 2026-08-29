@@ -16,17 +16,12 @@ interface ListingCardProps {
 // exactly), which is what makes the entire card safely clickable
 // without creating invalid nested-interactive markup.
 //
-// Two things the approved wireframe shows that are deliberately NOT
-// reproduced here — real data gaps, not omissions of convenience:
-//   1. The supplier's business name ("DenimKing Manchester") — the
-//      current getPublishedListings()/PublicListing type has no
-//      supplier join at all.
-//   2. A "Live now" indicator on listings whose supplier is currently
-//      broadcasting — there is no connection between the marketplace
-//      query and live-session state today; this would need a genuinely
-//      new join, not a styling change.
-// Both are reported in this stage's final summary rather than
-// fabricated or silently dropped without mention.
+// One thing the approved wireframe shows that is deliberately NOT
+// reproduced here — a real data gap, not an omission of convenience: a
+// "Live now" indicator on listings whose supplier is currently
+// broadcasting. There is no connection between the marketplace query
+// and live-session state today; that would need a genuinely new join,
+// not a styling change.
 export function ListingCard({ listing, coverUrl }: ListingCardProps) {
   const isOutOfStock = listing.status === "OutOfStock"
 
@@ -60,11 +55,21 @@ export function ListingCard({ listing, coverUrl }: ListingCardProps) {
 
         <div className="flex flex-col gap-1 p-3.5">
           <p className="truncate text-sm font-semibold">{listing.title}</p>
-          <p className="text-sm font-semibold">
-            {formatPrice(listing.price)}{" "}
-            <span className="text-muted-foreground text-xs font-normal">/ bale</span>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">
+              {formatPrice(listing.price)}{" "}
+              <span className="text-muted-foreground text-xs font-normal">/ bale</span>
+            </p>
+            {/* Grade is A/B only — the badge shows exactly that letter,
+                never a "Declared grade:" prefix. Tone mirrors the
+                wireframe's mapping: A -> success, B -> info. */}
+            <Badge tone={listing.declared_grade === "A" ? "success" : "info"}>
+              {listing.declared_grade}
+            </Badge>
+          </div>
+          <p className="text-muted-foreground truncate text-xs">
+            {listing.supplier_display_name ?? listing.brand}
           </p>
-          <p className="text-muted-foreground truncate text-xs">{listing.brand}</p>
         </div>
       </Card>
     </Link>

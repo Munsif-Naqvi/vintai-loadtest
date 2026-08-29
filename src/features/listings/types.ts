@@ -77,6 +77,12 @@ export interface PublicListing {
   declared_grade: 'A' | 'B'
   status: 'Published' | 'OutOfStock'
   created_at: string
+  // Supplier's public.users.display_name, joined at read time (users is
+  // publicly readable — see users_select_public RLS). Null when the
+  // supplier hasn't set one, same as display_name itself is nullable.
+  // Not supplier_id or anything else auth-related — only the one public
+  // display field, preserving this type's existing public-safe boundary.
+  supplier_display_name: string | null
 }
 
 // Cover image reference for a publicly discoverable listing. Only

@@ -29,7 +29,7 @@ export async function getPublishedListings(
   let query = supabase
     .from('listings')
     .select(
-      'id, title, description, brand, category, pieces_per_bale, price, available_quantity, declared_grade, status, created_at'
+      'id, title, description, brand, category, pieces_per_bale, price, available_quantity, declared_grade, status, created_at, users!supplier_id(display_name)'
     )
     .in('status', ['Published', 'OutOfStock'])
     .order('created_at', { ascending: false })
@@ -44,5 +44,17 @@ export async function getPublishedListings(
     return []
   }
 
-  return data as PublicListing[]
+  // users!supplier_id is a public.users read (users_select_public RLS —
+  // no auth/verification fields selected, just display_name), embedded
+  // via PostgREST's to-one hint on the supplier_id FK. Flattened here so
+  // callers get a plain supplier_display_name field rather than a nested
+  // relation shape.
+  return (
+    data as unknown as (Omit<PublicListing, 'supplier_display_name'> & {
+      users: { display_name: string | null } | null
+    })[]
+  ).map(({ users, ...listing }) => ({
+    ...listing,
+    supplier_display_name: users?.display_name ?? null,
+  }))
 }

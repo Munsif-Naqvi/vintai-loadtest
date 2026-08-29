@@ -24,7 +24,7 @@ export async function getPublishedListingById(
   const { data, error } = await supabase
     .from('listings')
     .select(
-      'id, title, description, brand, category, pieces_per_bale, price, available_quantity, declared_grade, status, created_at'
+      'id, title, description, brand, category, pieces_per_bale, price, available_quantity, declared_grade, status, created_at, users!supplier_id(display_name)'
     )
     .eq('id', id)
     .in('status', ['Published', 'OutOfStock'])
@@ -34,5 +34,10 @@ export async function getPublishedListingById(
     return null
   }
 
-  return data as PublicListing
+  // Same flattening as getPublishedListings() — see that file's comment.
+  const { users, ...listing } = data as unknown as Omit<PublicListing, 'supplier_display_name'> & {
+    users: { display_name: string | null } | null
+  }
+
+  return { ...listing, supplier_display_name: users?.display_name ?? null }
 }

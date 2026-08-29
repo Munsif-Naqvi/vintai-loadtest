@@ -26,11 +26,9 @@ export default async function ListingsPage() {
   ])
 
   // listing_id -> public cover URL. Built once here; the card below
-  // just does a lookup, no per-card query. Note: getPublishedListingCovers
-  // only returns covers for listings.status = 'Published' — an
-  // OutOfStock listing will have no entry here even if it genuinely has
-  // a cover photo, which is a pre-existing data-layer inconsistency, not
-  // something introduced or fixed by this move.
+  // just does a lookup, no per-card query. getPublishedListingCovers
+  // returns covers for both Published and OutOfStock listings, so a
+  // sold-out listing's cover still renders here.
   const coverUrlByListingId = new Map(
     covers.map((cover) => [
       cover.listing_id,
