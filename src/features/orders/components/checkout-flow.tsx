@@ -173,7 +173,7 @@ export function CheckoutFlow({
             the buyer away. */}
         {paymentOutcome === 'Paid' ? (
           <Link
-            href="/"
+            href="/listings"
             className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
           >
             ← Back to listings

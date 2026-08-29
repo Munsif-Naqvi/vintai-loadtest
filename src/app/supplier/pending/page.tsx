@@ -53,7 +53,7 @@ export default async function SupplierPendingPage() {
           questions about your application, please contact support.
         </p>
         <Link
-          href="/"
+          href="/listings"
           className={buttonVariants({ variant: "secondary", size: "sm", className: "w-fit" })}
         >
           Browse the marketplace

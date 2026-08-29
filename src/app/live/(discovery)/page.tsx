@@ -3,13 +3,11 @@ import {
   getPublicLiveSessions,
   getPublicUpcomingLiveSessions,
 } from '@/features/live-sessions/queries/get-public-live-sessions'
-import { getActivePresentation } from '@/features/presentations/queries/get-presenting-context'
-import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
+import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
 import { getPublishedListings } from '@/features/listings/queries/get-published-listings'
 import { getPublishedListingCovers } from '@/features/listings/queries/get-published-listing-covers'
 import { ListingGrid } from '@/features/listings/components/listing-grid'
 import { LiveDiscoverySections } from '@/features/live-sessions/components/live-discovery-sections'
-import type { LiveSessionWithPresenting } from '@/features/live-sessions/components/live-discovery-sections'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -33,27 +31,14 @@ export default async function LiveSessionsDiscoveryPage() {
     getPublishedListingCovers(supabase),
   ])
 
-  // "Now presenting" per live session: the exact same composition the
-  // reseller watch page already performs server-side (getActivePresentation
-  // + getPublishedListingById) — reused here per session, not
-  // reimplemented. A session with no active presentation, or whose
-  // presented listing can't be resolved, honestly shows "Nothing
-  // presenting yet" rather than fabricating an item.
-  const liveSessionsWithPresenting: LiveSessionWithPresenting[] = await Promise.all(
-    liveSessions.map(async (session) => {
-      const activePresentation = await getActivePresentation(supabase, session.id)
-      if (!activePresentation) {
-        return { id: session.id, title: session.title, presenting: null }
-      }
-
-      const listing = await getPublishedListingById(supabase, activePresentation.listing_id)
-      return {
-        id: session.id,
-        title: session.title,
-        presenting: listing ? { title: listing.title, price: listing.price } : null,
-      }
-    })
-  )
+  // "Now presenting" per live session — Refinement 9 (2026-08-28):
+  // extracted into getLiveSessionsWithPresenting so the homepage's own
+  // smaller preview can reuse the exact same composition instead of a
+  // second copy of it. Behavior/output here is unchanged: still the same
+  // getActivePresentation + getPublishedListingById reads, run for every
+  // currently live session on this page (the homepage only ever runs
+  // this for its own small sliced subset, not all of them).
+  const liveSessionsWithPresenting = await getLiveSessionsWithPresenting(supabase, liveSessions)
 
   const coverUrlByListingId = new Map(
     covers.map((cover) => [

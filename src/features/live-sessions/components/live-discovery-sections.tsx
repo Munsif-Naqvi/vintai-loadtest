@@ -2,17 +2,9 @@ import { Card } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LiveSessionCard } from "./live-session-card"
 import { UpcomingLiveSessionCard } from "./upcoming-live-session-card"
+import type { LiveSessionWithPresenting } from "../queries/get-live-sessions-with-presenting"
 
-interface PresentingInfo {
-  title: string
-  price: number
-}
-
-export interface LiveSessionWithPresenting {
-  id: string
-  title: string
-  presenting: PresentingInfo | null
-}
+export type { LiveSessionWithPresenting }
 
 export interface UpcomingLiveSessionSummary {
   id: string

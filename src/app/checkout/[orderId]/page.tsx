@@ -51,7 +51,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
         <OrderResultDisplay status={order.status} />
         <Link
-          href="/"
+          href="/listings"
           className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
         >
           ← Back to marketplace
@@ -70,7 +70,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
         <OrderResultDisplay status="Paid" />
         <Link
-          href="/"
+          href="/listings"
           className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
         >
           ← Back to marketplace
