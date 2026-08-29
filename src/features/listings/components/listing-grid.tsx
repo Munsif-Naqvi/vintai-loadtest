@@ -10,9 +10,15 @@ interface ListingGridProps {
   // catalogue) keeps its current fixed 2/3/4-column grid unless it
   // explicitly asks otherwise. The landing page's preview strip is the
   // only caller that passes this: it wants the approved wireframe's own
-  // sizing (`repeat(auto-fill, minmax(190px, 1fr))`), which packs more,
-  // smaller cards per row than the fixed-column grid does at wide
-  // viewports.
+  // denser sizing at wider viewports (`repeat(auto-fill,
+  // minmax(190px, 1fr))`), packing more, smaller cards per row than the
+  // fixed-column grid does at wide viewports. Below `sm`, though,
+  // `minmax(190px, ...)` only fits ONE column on a typical ~375px phone
+  // (2x190=380 > 375) — one giant card, confirmed via a real-device
+  // screenshot. `/listings`' own fixed grid already gets the desired
+  // 2-up mobile density right, so `compact` matches it there and only
+  // switches to the auto-fill pattern at `sm` and up, where there's
+  // enough width for it to actually pack more than 2 per row.
   compact?: boolean
 }
 
@@ -44,7 +50,7 @@ export function ListingGrid({ listings, coverUrlByListingId, compact }: ListingG
       className={cn(
         "grid gap-4",
         compact
-          ? "grid-cols-[repeat(auto-fill,minmax(190px,1fr))]"
+          ? "grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]"
           : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
       )}
     >
