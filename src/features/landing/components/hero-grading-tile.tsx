@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Shirt } from "lucide-react"
 
 type Phase = "idle" | "scanning" | "done"
 
@@ -74,7 +73,12 @@ export function HeroGradingTile() {
       >
         <div className="absolute inset-0 flex items-center justify-center p-8">
           <div className="relative flex aspect-[3/4] h-full max-w-full items-center justify-center overflow-hidden rounded-xl bg-white/10 shadow-[0_26px_54px_rgba(0,0,0,0.58)]">
-            <Shirt className="size-12 text-white/70" strokeWidth={1.5} aria-hidden="true" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/hero-garment.jpg"
+              alt=""
+              className="h-full w-full object-cover"
+            />
             {pending && <div className="absolute inset-0 bg-black/40" />}
           </div>
         </div>

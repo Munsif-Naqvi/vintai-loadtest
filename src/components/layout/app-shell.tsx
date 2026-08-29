@@ -36,8 +36,34 @@ const RESELLER_NAV_ITEMS: NavItem[] = [
   { href: "/reseller/orders", label: "My Orders" },
 ]
 
+// Signed-out visitors — every route through AppShell (the landing page,
+// /listings, /live, checkout, etc.) now gets this instead of an empty
+// nav row. "How it works" is the one in-page anchor (the section only
+// exists on the landing page itself, at #how) — from elsewhere it
+// navigates home and jumps to it, same as any other /#hash link. "Apply
+// as Supplier" deliberately reuses the existing /sign-up route (the same
+// destination as the landing page's own supplier-band CTA) rather than
+// inventing a dedicated application flow — sign-up is where role is
+// actually chosen; this is an acquisition label on that same entry
+// point, not a second identity or a "sign in as supplier" mechanism.
+const PUBLIC_NAV_ITEMS: NavItem[] = [
+  { href: "/live", label: "Live" },
+  { href: "/listings", label: "Listings" },
+  { href: "/#how", label: "How it works" },
+  { href: "/sign-up", label: "Apply as Supplier" },
+]
+
 interface AppShellProps {
   children: React.ReactNode
+  // Opt-in, off by default — every existing AppShell consumer keeps
+  // exactly its current constrained/padded `<main>` unless it explicitly
+  // asks otherwise. When true, `<main>` renders with no max-width or
+  // padding of its own, so a full-bleed section (the landing page's
+  // hero) can be a direct, unconstrained child of it. The caller is
+  // then responsible for re-applying the normal `mx-auto max-w-6xl
+  // px-4 ... content:px-6 ...` constraint around its own non-full-bleed
+  // content — see (marketplace)/page.tsx, the only current user of this.
+  fullBleedMain?: boolean
 }
 
 // Resolves the authenticated profile itself, via the same canonical
@@ -52,15 +78,26 @@ interface AppShellProps {
 // which route tree is actually rendering, by construction. This
 // component adds no new authorization decision of its own; navigation
 // visibility here is presentation only, never a security boundary.
-export async function AppShell({ children }: AppShellProps) {
+export async function AppShell({ children, fullBleedMain = false }: AppShellProps) {
   const profile = await getCurrentUserProfile()
 
-  const navItems = profile?.role === "supplier" ? SUPPLIER_NAV_ITEMS : RESELLER_NAV_ITEMS
+  const navItems = !profile
+    ? PUBLIC_NAV_ITEMS
+    : profile.role === "supplier"
+      ? SUPPLIER_NAV_ITEMS
+      : RESELLER_NAV_ITEMS
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="bg-sidebar sticky top-0 z-40">
-        <div className="mx-auto flex max-w-6xl flex-nowrap items-center gap-x-3 px-4 py-2 content:h-13 content:gap-x-5 content:px-6 content:py-0">
+        {/* h-12/content:h-13 (48px/52px) is a fixed height at every
+            breakpoint, not padding-derived — the landing page's hero
+            needs a reliable, hardcodable header height to size its own
+            `min-height` against (`min-h-[calc(100svh-48px)]
+            content:min-h-[calc(100svh-52px)]`), and a padding-derived
+            height would drift with font metrics/line-height instead of
+            being a number anything else can depend on. */}
+        <div className="mx-auto flex h-12 max-w-6xl flex-nowrap items-center gap-x-3 px-4 content:h-13 content:gap-x-5 content:px-6">
           <Link
             href={profile?.role === "supplier" ? "/supplier" : "/"}
             className="text-sidebar-foreground shrink-0 text-lg font-extrabold tracking-tight"
@@ -68,12 +105,12 @@ export async function AppShell({ children }: AppShellProps) {
             Vint<span className="text-brand-amber">AI</span>
           </Link>
 
-          {profile && (
-            <>
-              <div className="bg-sidebar-border hidden h-4.5 w-px shrink-0 content:block" />
-              <NavLinks items={navItems} />
-            </>
-          )}
+          {/* Previously gated on `profile` — signed-out visitors saw no
+              nav links at all. Now always shown: PUBLIC_NAV_ITEMS gives
+              signed-out visitors the same row, just with public
+              destinations instead of role-specific ones. */}
+          <div className="bg-sidebar-border hidden h-4.5 w-px shrink-0 content:block" />
+          <NavLinks items={navItems} />
 
           <div className="flex-1" />
 
@@ -117,7 +154,13 @@ export async function AppShell({ children }: AppShellProps) {
           — deliberately NOT the --breakpoint-content token, which is a
           responsive breakpoint, not a container width; conflating the
           two would have been a real bug, not a stylistic choice. */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 content:px-6 content:py-7">
+      <main
+        className={
+          fullBleedMain
+            ? "flex-1"
+            : "mx-auto w-full max-w-6xl flex-1 px-4 py-6 content:px-6 content:py-7"
+        }
+      >
         {children}
       </main>
     </div>

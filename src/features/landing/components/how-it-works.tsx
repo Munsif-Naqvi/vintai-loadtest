@@ -22,7 +22,10 @@ const STEPS = [
 // Failed) — there is no Cancelled state, so the copy never implies one.
 export function HowItWorks() {
   return (
-    <section className="flex flex-col gap-4">
+    // id="how" + scroll-mt-* — the nav's new "How it works" item links
+    // to /#how; scroll-mt keeps the section clear of the sticky header
+    // (content:h-13 = 52px) when the browser jumps to the anchor.
+    <section id="how" className="flex flex-col gap-4 scroll-mt-20">
       <div>
         <h2 className="text-xl font-bold">Three steps, no faff</h2>
         <p className="text-muted-foreground text-sm">

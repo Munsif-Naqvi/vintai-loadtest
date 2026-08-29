@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { cn } from '@/utils/utils'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { getPublishedListings } from '@/features/listings/queries/get-published-listings'
@@ -74,58 +75,77 @@ export default async function HomePage() {
   const hasLiveOrUpcoming = liveSessionsPreview.length > 0 || upcomingSessionsPreview.length > 0
 
   return (
-    <div className="flex flex-col gap-10">
+    // AppShell renders <main> unconstrained on this page whenever
+    // there's no profile (see (marketplace)/layout.tsx's
+    // `fullBleedMain={!profile}`), specifically so HeroSection can be a
+    // genuinely unconstrained child of it and render truly full-bleed —
+    // no CSS/JS trick fighting a fixed-width ancestor from the outside
+    // (see that component's own comment on why those didn't hold up).
+    // Every other section on this page still needs the normal reading
+    // width, so when isSignedOut this wrapper re-applies the exact
+    // constraint <main> would otherwise have provided
+    // (mx-auto max-w-6xl px-4 py-6 content:px-6 content:py-7); when
+    // signed in, <main> already applies it, so the wrapper adds nothing
+    // extra (avoiding doubled padding).
+    <>
       {isSignedOut && <HeroSection liveSessionCount={liveSessions.length} />}
 
-      <section id="live" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold">Live & Upcoming</h2>
-            <p className="text-muted-foreground text-sm">
-              What's streaming right now, and what's coming up — free to watch, no
-              account needed.
-            </p>
-          </div>
-          <Link href="/live" className={buttonVariants({ variant: 'outline' })}>
-            See all live sessions
-          </Link>
-        </div>
-
-        {/* No empty state here on purpose (unlike /live's own "No one is
-            live right now" card): the CTA above already gets a reseller
-            to the dedicated page, which handles that empty state
-            properly — a landing page skipping this section entirely when
-            there's nothing to preview reads as cleaner than an empty
-            card whose own copy ("browse everything below") wouldn't even
-            match what's actually below on this page. */}
-        {hasLiveOrUpcoming && (
-          <LiveDiscoverySections
-            liveSessions={liveSessionsWithPresenting}
-            upcomingSessions={upcomingSessionsPreview}
-          />
+      <div
+        className={cn(
+          'flex flex-col gap-10',
+          isSignedOut && 'mx-auto w-full max-w-6xl px-4 py-6 content:px-6 content:py-7'
         )}
-      </section>
-
-      <section id="listings" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold">Fresh Listings</h2>
-            <p className="text-muted-foreground text-sm">
-              A preview of what's available across VintAI's suppliers.
-            </p>
+      >
+        <section id="live" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold">Live & Upcoming</h2>
+              <p className="text-muted-foreground text-sm">
+                What&apos;s streaming right now, and what&apos;s coming up — free to watch, no
+                account needed.
+              </p>
+            </div>
+            <Link href="/live" className={buttonVariants({ variant: 'outline' })}>
+              See all live sessions
+            </Link>
           </div>
-          <Link href="/listings" className={buttonVariants()}>
-            Browse Listings
-          </Link>
-        </div>
 
-        <ListingGrid listings={listings} coverUrlByListingId={coverUrlByListingId} />
-      </section>
+          {/* No empty state here on purpose (unlike /live's own "No one is
+              live right now" card): the CTA above already gets a reseller
+              to the dedicated page, which handles that empty state
+              properly — a landing page skipping this section entirely when
+              there's nothing to preview reads as cleaner than an empty
+              card whose own copy ("browse everything below") wouldn't even
+              match what's actually below on this page. */}
+          {hasLiveOrUpcoming && (
+            <LiveDiscoverySections
+              liveSessions={liveSessionsWithPresenting}
+              upcomingSessions={upcomingSessionsPreview}
+            />
+          )}
+        </section>
 
-      {isSignedOut && <HowItWorks />}
-      {isSignedOut && <ResellerPitch />}
+        <section id="listings" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold">Fresh Listings</h2>
+              <p className="text-muted-foreground text-sm">
+                A preview of what&apos;s available across VintAI&apos;s suppliers.
+              </p>
+            </div>
+            <Link href="/listings" className={buttonVariants()}>
+              Browse Listings
+            </Link>
+          </div>
 
-      <SupplierBand />
-    </div>
+          <ListingGrid listings={listings} coverUrlByListingId={coverUrlByListingId} />
+        </section>
+
+        {isSignedOut && <HowItWorks />}
+        {isSignedOut && <ResellerPitch />}
+
+        <SupplierBand />
+      </div>
+    </>
   )
 }

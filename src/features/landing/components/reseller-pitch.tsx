@@ -15,7 +15,14 @@ export function ResellerPitch() {
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card">
       <div className="grid gap-0 lg:grid-cols-2">
-        <div className="min-h-[220px] bg-muted lg:min-h-full" />
+        <div className="relative min-h-[220px] overflow-hidden bg-muted lg:min-h-full">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/reseller-marketing.png"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        </div>
 
         <div className="flex flex-col justify-center gap-3 p-6 sm:p-10">
           <p className="text-[11px] font-bold tracking-wide text-muted-foreground">
