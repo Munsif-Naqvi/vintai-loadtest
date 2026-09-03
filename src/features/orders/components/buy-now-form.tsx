@@ -66,8 +66,17 @@ export function BuyNowForm({ listingId, availableQuantity, unitPrice, viewerRole
 
   if (viewerRole === 'supplier') {
     return (
-      <div className="bg-muted rounded-lg p-4">
-        <p className="text-muted-foreground text-sm">Only resellers can purchase items.</p>
+      <div className="bg-warning-muted flex flex-col gap-3 rounded-lg p-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium">Only resellers can make purchases.</p>
+          <p className="text-muted-foreground text-sm">
+            Supplier and reseller accounts are separate. To purchase on VintAI, create a
+            reseller account using a different email address.
+          </p>
+        </div>
+        <Link href="/sign-up" className={buttonVariants({ variant: 'amber', className: 'w-full' })}>
+          Sign up as a reseller
+        </Link>
       </div>
     )
   }
