@@ -2,6 +2,7 @@ import Link from "next/link"
 import { getCurrentUserProfile } from "@/features/auth/server/get-current-user-profile"
 import { NavLinks, type NavItem } from "./nav-links"
 import { UserMenu } from "./user-menu"
+import { Footer } from "./footer"
 
 // Shared application shell — presentation infrastructure only. It may
 // know the authenticated user's role and display name (consumed via
@@ -21,6 +22,7 @@ const SUPPLIER_NAV_ITEMS: NavItem[] = [
   { href: "/supplier/listings", label: "Listings" },
   { href: "/supplier/live-sessions", label: "Live Sessions" },
   { href: "/supplier/orders", label: "Orders" },
+  { href: "/policies", label: "Policies" },
 ]
 
 // Refinement 9 (2026-08-28): "Listings" now points at /listings (the
@@ -43,6 +45,7 @@ const RESELLER_NAV_ITEMS: NavItem[] = [
   { href: "/live", label: "Live" },
   { href: "/listings", label: "Listings" },
   { href: "/reseller/orders", label: "My Orders" },
+  { href: "/policies", label: "Policies" },
 ]
 
 // Signed-out visitors — every route through AppShell (the landing page,
@@ -60,6 +63,7 @@ const PUBLIC_NAV_ITEMS: NavItem[] = [
   { href: "/listings", label: "Listings" },
   { href: "/#how", label: "How it works" },
   { href: "/sign-up", label: "Apply as Supplier" },
+  { href: "/policies", label: "Policies" },
 ]
 
 interface AppShellProps {
@@ -181,6 +185,8 @@ export async function AppShell({ children, fullBleedMain = false }: AppShellProp
       >
         {children}
       </main>
+
+      <Footer />
     </div>
   )
 }

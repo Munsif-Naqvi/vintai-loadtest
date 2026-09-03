@@ -64,6 +64,12 @@ export default async function CheckoutEntryPage({
           <Link href="/sign-up" className={buttonVariants({ variant: 'amber', className: 'w-full' })}>
             Sign up as a reseller
           </Link>
+          <Link
+            href="/policies"
+            className="text-muted-foreground hover:text-foreground text-center text-xs underline-offset-4 hover:underline"
+          >
+            Why only resellers can purchase
+          </Link>
         </div>
         <Link
           href={`/listings/${listingId}`}
