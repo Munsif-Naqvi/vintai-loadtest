@@ -50,7 +50,7 @@ export function CompleteOrderButton({ orderId, orderNumber }: CompleteOrderButto
       <AlertDialog>
         <AlertDialogTrigger
             render={<Button type="button" variant="outline" size="sm" disabled={isPending} />}>
-            {isPending ? 'Confirming...' : 'Mark as Received'}
+            {isPending ? 'Confirming...' : 'Mark as Completed'}
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -16,6 +16,18 @@ const STATUS_TONE: Record<OrderStatus, "neutral" | "info" | "warning" | "success
   "Payment Failed": "destructive",
 }
 
+// User-facing label — "Pending" (the stored OrderStatus value) reads as
+// "Pending Payment" per this refinement's terminology requirement. Only
+// the displayed text changes; the underlying OrderStatus value driving
+// STATUS_TONE and every transition/authorization check is untouched.
+const STATUS_LABEL: Record<OrderStatus, string> = {
+  Pending: "Pending Payment",
+  Paid: "Paid",
+  Shipped: "Shipped",
+  Completed: "Completed",
+  "Payment Failed": "Payment Failed",
+}
+
 interface OrderStatusPillProps {
   status: OrderStatus
   label?: string
@@ -25,7 +37,7 @@ interface OrderStatusPillProps {
 export function OrderStatusPill({ status, label, className }: OrderStatusPillProps) {
   return (
     <StatusPill tone={STATUS_TONE[status]} className={className}>
-      {label ?? status}
+      {label ?? STATUS_LABEL[status]}
     </StatusPill>
   )
 }

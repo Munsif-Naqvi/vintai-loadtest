@@ -67,7 +67,7 @@ export function ShipOrderButton({
         <AlertDialogTrigger
           render={<Button type="button" variant={variant} size={size} className={className} disabled={isPending} />}
         >
-          {isPending ? 'Marking…' : 'Mark Shipped'}
+          {isPending ? 'Marking…' : 'Mark as Shipped'}
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>

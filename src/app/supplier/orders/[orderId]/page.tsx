@@ -9,6 +9,7 @@ import { getCountryName } from '@/data/countries'
 import { getSupplierOrderStatusDescription } from '@/features/orders/hooks/supplier-status-description'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { OrderStatusPill } from '@/features/orders/components/order-status-pill'
+import { OrderStatusTimeline } from '@/features/orders/components/order-status-timeline'
 import { ShipOrderButton } from '@/features/orders/components/ship-order-button'
 
 interface SupplierOrderDetailPageProps {
@@ -116,6 +117,15 @@ export default async function SupplierOrderDetailPage({
             label="Total"
             value={<span className="text-base">{formatPrice(order.total_price)}</span>}
           />
+        </CardContent>
+      </Card>
+
+      <Card className="gap-2 py-5">
+        <CardHeader className="pb-0">
+          <p className="text-sm font-semibold">Order status</p>
+        </CardHeader>
+        <CardContent>
+          <OrderStatusTimeline status={order.status} role="supplier" />
         </CardContent>
       </Card>
 

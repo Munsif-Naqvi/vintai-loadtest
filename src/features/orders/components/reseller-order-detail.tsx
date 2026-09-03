@@ -4,6 +4,7 @@ import { formatPrice } from "@/lib/currency"
 import { getCountryName } from "@/data/countries"
 import { getOrderStatusDescription } from "../hooks/status-description"
 import { OrderStatusPill } from "./order-status-pill"
+import { OrderStatusTimeline } from "./order-status-timeline"
 import { CompleteOrderButton } from "./complete-order-button"
 import type { Order } from "../types"
 
@@ -60,6 +61,15 @@ export function ResellerOrderDetail({ order }: ResellerOrderDetailProps) {
             label="Total"
             value={<span className="text-base">{formatPrice(order.total_price)}</span>}
           />
+        </CardContent>
+      </Card>
+
+      <Card className="gap-2 py-5">
+        <CardHeader className="pb-0">
+          <p className="text-sm font-semibold">Order status</p>
+        </CardHeader>
+        <CardContent>
+          <OrderStatusTimeline status={order.status} role="reseller" />
         </CardContent>
       </Card>
 
