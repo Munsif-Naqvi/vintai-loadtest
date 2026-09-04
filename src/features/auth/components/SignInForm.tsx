@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,6 +48,13 @@ export function SignInForm() {
               required
             />
           </Field>
+
+          <Link
+            href="/forgot-password"
+            className="text-muted-foreground hover:text-foreground -mt-2 self-end text-xs font-semibold underline-offset-4 hover:underline"
+          >
+            Forgot password?
+          </Link>
 
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? 'Signing in…' : 'Sign in'}
