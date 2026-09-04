@@ -96,6 +96,25 @@ export function OrderStatusTimeline({ status, role, className }: OrderStatusTime
             // Refinement 15A diagnosis.
             <div key={step.status} className="flex items-start gap-3 sm:flex-1 sm:flex-col sm:items-center sm:gap-2 sm:text-center">
               <div className="flex shrink-0 flex-col items-center sm:w-full sm:flex-row">
+                {/* Desktop-only: a leading half-connector, the mirror
+                    of the trailing one below. Colored when it's a real
+                    segment (the transition INTO this circle); an
+                    invisible flex-1 spacer of the same width for the
+                    very first step, which has no such segment. Its
+                    only job is to balance the trailing half so the
+                    circle sits at the true horizontal center of its
+                    column — the same center the label already uses via
+                    the row's sm:items-center — instead of flush to the
+                    column's left edge. Hidden on mobile, where the
+                    connector/marker geometry from Refinement 15B is
+                    left untouched. */}
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "hidden sm:block sm:h-px sm:w-auto sm:flex-1",
+                    index > 0 && (index - 1 < currentIndex ? "bg-success" : "bg-border")
+                  )}
+                />
                 <span
                   className={cn(
                     "flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold",
@@ -107,18 +126,23 @@ export function OrderStatusTimeline({ status, role, className }: OrderStatusTime
                   {state === "completed" ? <CheckIcon /> : index + 1}
                 </span>
 
-                {/* Fixed-length on mobile (bridges into the row gap
-                    toward the next circle) vs. flex-1 on desktop
-                    (stretches to fill the rest of this step's own
-                    width, so it meets the next circle edge-to-edge). */}
-                {index < MAIN_STEPS.length - 1 && (
-                  <div
-                    className={cn(
-                      "h-4 w-px shrink-0 sm:h-px sm:w-auto sm:flex-1",
-                      index < currentIndex ? "bg-success" : "bg-border"
-                    )}
-                  />
-                )}
+                {/* Trailing connector — same geometry as Refinement 15B
+                    (fixed-length on mobile, flex-1 on desktop), except
+                    the mobile height (`h-4`) and color are now only
+                    applied when a real next step exists; for the last
+                    step the div still renders (so its `sm:flex-1`
+                    keeps balancing the leading half above on desktop)
+                    but collapses to zero height with no color on
+                    mobile, so nothing appears below the final circle —
+                    identical mobile result to before. */}
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "w-px shrink-0 sm:h-px sm:w-auto sm:flex-1",
+                    index < MAIN_STEPS.length - 1 && "h-4",
+                    index < MAIN_STEPS.length - 1 && (index < currentIndex ? "bg-success" : "bg-border")
+                  )}
+                />
               </div>
 
               <span
