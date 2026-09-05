@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('../../../lib/supabase/server', () => ({ createClient: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '../../../lib/supabase/server'
 import { signUp } from '../actions/sign-up'
 
 function makeFormData(overrides: Record<string, string> = {}) {
