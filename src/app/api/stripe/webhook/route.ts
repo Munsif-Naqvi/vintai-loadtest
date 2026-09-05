@@ -112,6 +112,19 @@ export async function POST(request: NextRequest) {
           cancelError
         )
       }
+    } else {
+      // 'not_found', 'already_paid', 'not_pending', or an unrecognized
+      // value — none of these are ever expected on a fresh
+      // amount_capturable_updated delivery for a real order, and none of
+      // them were previously logged: the handler fell straight through
+      // to the 200 response below, so a PaymentIntent could sit
+      // authorized forever with literally nothing in the logs to explain
+      // why. 'not_found' in particular means Stripe is telling us about
+      // a PaymentIntent that has no matching orders row at all — the
+      // money is authorized but there is no order to fulfil it against.
+      console.error(
+        `claim_inventory_for_payment_intent returned unhandled outcome "${outcome}" for PaymentIntent ${paymentIntent.id} — no capture or cancel was attempted.`
+      )
     }
 
     return NextResponse.json({ received: true })
