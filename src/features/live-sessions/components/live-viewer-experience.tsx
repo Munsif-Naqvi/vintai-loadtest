@@ -270,12 +270,12 @@ export function LiveViewerExperience({
 
       <div className="flex flex-col gap-2.5">
         {activePresentation && listingDetails ? (
-          <PresentedListingPanel listing={listingDetails} viewerRole={viewerRole} />
+          <PresentedListingPanel listing={listingDetails} viewerRole={viewerRole} sessionId={sessionId} />
         ) : (
           <Card className="items-center gap-1 py-8 text-center">
             <p className="text-sm font-semibold">Waiting for the next item</p>
             <p className="text-muted-foreground max-w-[220px] text-xs">
-              The supplier is live but isn&apos;t presenting anything yet. This updates automatically.
+              The supplier is live but isn't presenting anything yet. This updates automatically.
             </p>
           </Card>
         )}

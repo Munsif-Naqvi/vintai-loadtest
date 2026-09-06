@@ -48,7 +48,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   // already finished processing).
   if (order.status === 'Paid' || order.status === 'Payment Failed') {
     return (
-      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
+      <div className="mx-auto flex max-w-lg flex-col gap-4">
         <OrderResultDisplay status={order.status} />
         <Link
           href="/listings"
@@ -56,7 +56,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
         >
           ← Back to marketplace
         </Link>
-      </main>
+      </div>
     )
   }
 
@@ -67,7 +67,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   // gap.
   if (order.status === 'Shipped' || order.status === 'Completed') {
     return (
-      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
+      <div className="mx-auto flex max-w-lg flex-col gap-4">
         <OrderResultDisplay status="Paid" />
         <Link
           href="/listings"
@@ -75,7 +75,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
         >
           ← Back to marketplace
         </Link>
-      </main>
+      </div>
     )
   }
 
@@ -88,16 +88,16 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     // been captured/cancelled yet — surfaced explicitly rather than
     // silently rendering a broken payment form.
     return (
-      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-4">
+      <div className="mx-auto flex max-w-lg flex-col gap-4">
         <p className="text-destructive text-sm">
           This order could not be loaded for payment. Please contact support.
         </p>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-4 py-10">
+    <div className="mx-auto flex max-w-lg flex-col gap-6">
       <Card className="gap-2 py-4">
         <CardContent>
           <h1 className="text-lg font-semibold">{order.listing_title}</h1>
@@ -110,6 +110,6 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
       </Card>
 
       <CheckoutForm orderId={order.id} clientSecret={paymentIntent.client_secret} />
-    </main>
+    </div>
   )
 }

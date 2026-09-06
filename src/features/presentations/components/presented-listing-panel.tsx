@@ -6,6 +6,11 @@ import type { PublicListing } from "@/features/listings/types"
 interface PresentedListingPanelProps {
   listing: PublicListing
   viewerRole: "supplier" | "reseller" | null
+  // Checkout Navigation & App Shell refinement: threaded straight
+  // through to BuyNowForm so a purchase started here carries "came from
+  // this live session" context into checkout, letting its Back link
+  // return here instead of assuming Listing Detail.
+  sessionId: string
 }
 
 // Maps the wireframe's item-card-top/pricing-section/buy-section onto
@@ -15,7 +20,7 @@ interface PresentedListingPanelProps {
 // quantity < 1), sign-in prompts, and the supplier-viewing-as-reseller
 // case entirely on its own; this panel doesn't duplicate any of that
 // branching.
-export function PresentedListingPanel({ listing, viewerRole }: PresentedListingPanelProps) {
+export function PresentedListingPanel({ listing, viewerRole, sessionId }: PresentedListingPanelProps) {
   const isOutOfStock = listing.available_quantity < 1
 
   return (
@@ -49,6 +54,8 @@ export function PresentedListingPanel({ listing, viewerRole }: PresentedListingP
           availableQuantity={listing.available_quantity}
           unitPrice={listing.price}
           viewerRole={viewerRole}
+          source="live"
+          sessionId={sessionId}
         />
         <p className="text-muted-foreground text-center text-[11px]">
           Buying refers to the item currently on screen. If the supplier switches items, this

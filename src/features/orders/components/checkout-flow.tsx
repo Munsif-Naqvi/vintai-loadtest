@@ -21,6 +21,15 @@ interface CheckoutFlowProps {
   listingTitle: string
   unitPrice: number
   declaredGrade: 'A' | 'B'
+  // Checkout Navigation & App Shell refinement: where this checkout was
+  // entered from, so the shipping-step Back link below can return the
+  // reseller to the right place instead of always assuming Listing
+  // Detail. Defaults to 'listing' (this component's own prior, only
+  // behavior) — every existing call site that doesn't pass this at all
+  // would still work exactly as before if one ever appeared.
+  source?: 'listing' | 'live'
+  // Only meaningful (and only ever provided) when source === 'live'.
+  sessionId?: string
 }
 
 const EMPTY_SHIPPING: ShippingInput = {
@@ -66,7 +75,21 @@ export function CheckoutFlow({
   listingTitle,
   unitPrice,
   declaredGrade,
+  source = 'listing',
+  sessionId,
 }: CheckoutFlowProps) {
+  // Reconstructed here from listingId/sessionId, not a stored URL passed
+  // through — source and sessionId are the only context carried in, per
+  // this refinement's explicit "prefer an explicit source/context value
+  // over storing an arbitrary URL" instruction. Falls back to the
+  // listing destination (this component's original, only behavior)
+  // whenever source is 'live' but sessionId is somehow missing, so a
+  // malformed/partial query string can't produce a broken link.
+  const backToEntry =
+    source === 'live' && sessionId
+      ? { href: `/live/${sessionId}/watch`, label: 'Back to Live' }
+      : { href: `/listings/${listingId}`, label: 'Back to Listing' }
+
   const [step, setStep] = useState<FlowStep>('shipping')
   const [shipping, setShipping] = useState<ShippingInput>(EMPTY_SHIPPING)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -218,10 +241,10 @@ export function CheckoutFlow({
   return (
     <div className="flex flex-col gap-4">
       <Link
-        href={`/listings/${listingId}`}
+        href={backToEntry.href}
         className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
       >
-        ← Back to listing
+        ← {backToEntry.label}
       </Link>
 
       <Card className="gap-2 py-4">

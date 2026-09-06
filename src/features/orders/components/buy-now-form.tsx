@@ -16,6 +16,17 @@ interface BuyNowFormProps {
   // Resolved server-side by the caller (getCurrentUserProfile), same as
   // before — null means not signed in.
   viewerRole: 'supplier' | 'reseller' | null
+  // Checkout Navigation & App Shell refinement: which surface Buy Now
+  // was clicked from — required (not defaulted) so every call site
+  // states its context explicitly rather than one silently inheriting
+  // the other's assumption. Encoded into the checkout URL as `from` (an
+  // explicit small value, not a raw stored URL — see CheckoutFlow's own
+  // comment), which is all CheckoutFlow needs to reconstruct the right
+  // Back destination.
+  source: 'listing' | 'live'
+  // Required when source === 'live' (the live watch page always has its
+  // own sessionId in scope); irrelevant otherwise.
+  sessionId?: string
 }
 
 // UX simplification (2026-08-22, post-launch feedback): previously,
@@ -36,7 +47,14 @@ interface BuyNowFormProps {
 // the approved wireframe's amber CTA treatment — every branch
 // condition and the availableQuantity check below are unchanged from
 // before that stage.
-export function BuyNowForm({ listingId, availableQuantity, unitPrice, viewerRole }: BuyNowFormProps) {
+export function BuyNowForm({
+  listingId,
+  availableQuantity,
+  unitPrice,
+  viewerRole,
+  source,
+  sessionId,
+}: BuyNowFormProps) {
   const router = useRouter()
   const [quantity, setQuantity] = useState(1)
 
@@ -91,6 +109,15 @@ export function BuyNowForm({ listingId, availableQuantity, unitPrice, viewerRole
   // only shrink between renders (stock selling out), never something
   // the stepper itself should be able to push out of range.
   const clampedQuantity = Math.min(Math.max(quantity, 1), availableQuantity)
+
+  // Only 'live' needs sessionId carried along — 'listing' already has
+  // everything CheckoutFlow needs to return to it via listingId, which
+  // is already part of the checkout URL's own path.
+  const checkoutParams = new URLSearchParams({ quantity: String(clampedQuantity) })
+  if (source === 'live' && sessionId) {
+    checkoutParams.set('from', 'live')
+    checkoutParams.set('sessionId', sessionId)
+  }
 
   function decrement() {
     setQuantity((current) => Math.max(1, current - 1))
@@ -164,7 +191,7 @@ export function BuyNowForm({ listingId, availableQuantity, unitPrice, viewerRole
         type="button"
         variant="amber"
         className="w-full"
-        onClick={() => router.push(`/checkout/listing/${listingId}?quantity=${clampedQuantity}`)}
+        onClick={() => router.push(`/checkout/listing/${listingId}?${checkoutParams.toString()}`)}
       >
         Buy Now
       </Button>

@@ -117,6 +117,7 @@ export function ListingDetail({ listing, cover, secondaryImages, viewerRole }: L
           availableQuantity={listing.available_quantity}
           unitPrice={listing.price}
           viewerRole={viewerRole}
+          source="listing"
         />
       </div>
     </div>
