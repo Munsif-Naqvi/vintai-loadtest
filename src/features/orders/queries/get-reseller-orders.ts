@@ -11,7 +11,7 @@ export async function getResellerOrders(supabase: SupabaseClient): Promise<Order
   const { data, error } = await supabase
     .from('orders')
     .select('*')
-    .in('status', ['Paid', 'Shipped', 'Completed', 'Payment Failed']) // only show orders that are actually in progress or completed
+    .in('status', ['Paid', 'Shipped', 'Completed']) // only show orders that are actually in progress or completed
     .order('created_at', { ascending: false })
 
   if (error) {
