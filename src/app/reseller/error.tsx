@@ -22,7 +22,7 @@ export default function Error({ reset }: { error: Error & { digest?: string }; r
     <EmptyState
       icon={<AlertIcon />}
       title="Something went wrong loading your dashboard"
-      description="This is on our end, not yours — please try again."
+      description="This is on our end, not yours. Please try again."
       action={
         <button
           type="button"

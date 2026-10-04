@@ -101,8 +101,8 @@ export default async function HomePage() {
             <div>
               <h2 className="text-xl font-bold">Live & Upcoming</h2>
               <p className="text-muted-foreground text-sm">
-                What&apos;s streaming right now, and what&apos;s coming up — free to watch, no
-                account needed.
+                What&apos;s streaming right now, and what&apos;s coming up (free to watch, no
+                account needed).
               </p>
             </div>
             <Link href="/live" className={buttonVariants({ variant: 'outline' })}>

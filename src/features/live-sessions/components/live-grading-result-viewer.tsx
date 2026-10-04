@@ -215,7 +215,7 @@ export function LiveGradingResultViewer({
             <ul className="mt-1.5 list-disc pl-4 text-[10.5px] text-white/45">
               {result.defects_found.map((defect, index) => (
                 <li key={index}>
-                  {defect.type} — {defect.location}: {defect.description}
+                  {defect.type}, {defect.location}: {defect.description}
                 </li>
               ))}
             </ul>
@@ -229,7 +229,7 @@ export function LiveGradingResultViewer({
             {verificationTone.label}
           </div>
           <p className="mt-1 text-[10px] text-white/35">
-            {result.failure_reason ?? "This doesn't mean the item failed grading — just that VintAI couldn't confirm it."}
+            {result.failure_reason ?? "This doesn't mean the item failed grading, just that VintAI couldn't confirm it."}
           </p>
         </>
       )}

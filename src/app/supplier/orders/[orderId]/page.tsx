@@ -197,7 +197,7 @@ export default async function SupplierOrderDetailPage({
         <Card className="gap-2 py-5">
           <CardContent>
             <p className="text-muted-foreground text-xs">
-              No further action needed — the shipping action is no longer shown for this order.
+              No further action needed. The shipping action is no longer shown for this order.
             </p>
           </CardContent>
         </Card>

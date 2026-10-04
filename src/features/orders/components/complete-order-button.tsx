@@ -63,7 +63,7 @@ export function CompleteOrderButton({ orderId, orderNumber }: CompleteOrderButto
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <form action={formAction}>
               <AlertDialogAction type="submit" disabled={isPending}>
-                {isPending ? 'Confirming…' : 'Confirm — mark as received'}
+                {isPending ? 'Confirming…' : 'Confirm, mark as received'}
               </AlertDialogAction>
             </form>
           </AlertDialogFooter>

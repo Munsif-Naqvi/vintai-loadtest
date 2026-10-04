@@ -223,7 +223,7 @@ export function CheckoutFlow({
             {addressRecognized === false && (
               <p className="text-muted-foreground mt-2 text-sm">
                 We couldn't automatically verify this address, but your order will still
-                proceed — please double-check it's correct.
+                proceed. Please double-check it's correct.
               </p>
             )}
           </CardContent>

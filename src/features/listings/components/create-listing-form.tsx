@@ -101,8 +101,8 @@ export function CreateListingForm() {
             <div className="flex flex-col gap-1">
               <h2 className="text-sm font-semibold">Photos</h2>
               <p className="text-muted-foreground text-xs">
-                Add up to 3 images. The first one becomes the cover shown on the marketplace —
-                use &quot;Set as cover&quot; on any image to change it.
+                Add up to 3 images. The first one becomes the cover shown on the marketplace.
+                Use &quot;Set as cover&quot; on any image to change it.
               </p>
             </div>
             <ListingMediaManager listingId={createdListingId} media={media} onMutated={refreshMedia} />
@@ -115,7 +115,7 @@ export function CreateListingForm() {
           disabled={isRefreshingMedia}
           className="w-fit"
         >
-          Done — go to Listings
+          Done, go to Listings
         </Button>
       </div>
     )

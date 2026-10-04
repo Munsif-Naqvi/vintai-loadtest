@@ -25,7 +25,7 @@ export function SupplierLiveWorkspaceErrorState({ onRetry }: SupplierLiveWorkspa
     <EmptyState
       icon={<AlertIcon />}
       title="Couldn't load the live workspace"
-      description="Something went wrong reaching VintAI. Your connection and account are fine — this is a temporary loading problem."
+      description="Something went wrong reaching VintAI. Your connection and account are fine. This is a temporary loading problem."
       action={
         <button
           type="button"

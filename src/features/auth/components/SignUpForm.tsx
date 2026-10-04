@@ -157,8 +157,8 @@ export function SignUpForm() {
             ) : (
               <p>
                 Once confirmed, sign in to access your supplier account. Creating listings and
-                going live stay locked until your supplier application is separately verified —
-                confirming your email does not verify your supplier application.
+                going live stay locked until your supplier application is separately verified.
+                Confirming your email does not verify your supplier application.
               </p>
             )}
           </div>

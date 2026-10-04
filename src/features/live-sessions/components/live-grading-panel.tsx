@@ -174,7 +174,7 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
       <div className="flex flex-col items-start gap-1.5">
         <p className="text-muted-foreground text-xs">
           Run AI grading to verify this item against its declared grade. VintAI captures 3
-          photos from your live feed — no second camera needed.
+          photos from your live feed, no second camera needed.
         </p>
         <Button type="button" className="w-full" onClick={handleStartGrading} disabled={isStarting}>
           {isStarting ? 'Starting…' : 'Start AI grading'}
@@ -196,7 +196,7 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
         <>
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold">
-              Shot {capturedCount + 1} of {TOTAL_IMAGES} — {SHOTS[capturedCount].label}
+              Shot {capturedCount + 1} of {TOTAL_IMAGES} ({SHOTS[capturedCount].label})
             </p>
             <Button type="button" variant="ghost" size="sm" onClick={handleClose}>
               Cancel
@@ -264,7 +264,7 @@ function GradingResultSummary({ result }: { result: GradingJobResult }) {
     return (
       <Card className="bg-destructive-muted border-none p-3.5">
         <p className="text-destructive text-sm">
-          {result.failure_reason ?? "Grading couldn't complete — this doesn't mean the item failed grading."}
+          {result.failure_reason ?? "Grading couldn't complete. This doesn't mean the item failed grading."}
         </p>
       </Card>
     )
@@ -304,7 +304,7 @@ function GradingResultSummary({ result }: { result: GradingJobResult }) {
         {result.confidence !== null && <p>Confidence {Math.round(result.confidence * 100)}%.</p>}
         {isMatch && 'This result is now visible live to your viewers, tied to this presentation.'}
         {isMismatch &&
-          'Viewers will see this mismatch alongside your declared grade — consider re-declaring or presenting a different item.'}
+          'Viewers will see this mismatch alongside your declared grade. Consider re-declaring or presenting a different item.'}
         {!isMatch &&
           !isMismatch &&
           (result.uncertainty_reason ??
@@ -317,7 +317,7 @@ function GradingResultSummary({ result }: { result: GradingJobResult }) {
         <ul className="text-muted-foreground list-disc pl-4 text-xs">
           {result.defects_found.map((defect, index) => (
             <li key={index}>
-              {defect.type} — {defect.location}: {defect.description}
+              {defect.type}, {defect.location}: {defect.description}
             </li>
           ))}
         </ul>

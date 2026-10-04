@@ -40,8 +40,8 @@ export default async function SupplierPendingPage() {
       <Card className="flex flex-col gap-3 p-5">
         <p className="text-sm font-semibold">Your supplier application is under review</p>
         <p className="text-muted-foreground text-sm">
-          VintAI is reviewing your supplier account. Supplier functionality — creating
-          listings and going live in a live session — is not available until your
+          VintAI is reviewing your supplier account. Supplier functionality (creating
+          listings and going live in a live session) is not available until your
           application is approved.
         </p>
         <p className="text-muted-foreground text-sm">

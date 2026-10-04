@@ -27,7 +27,7 @@ export function HomeErrorState({ onRetry }: HomeErrorStateProps) {
     <EmptyState
       icon={<AlertIcon />}
       title="Something went wrong loading the homepage"
-      description="This is on our end, not yours — please try again."
+      description="This is on our end, not yours. Please try again."
       action={
         <button
           type="button"

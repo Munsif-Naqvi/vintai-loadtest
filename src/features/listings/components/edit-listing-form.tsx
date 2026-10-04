@@ -152,7 +152,7 @@ export function EditListingForm({ listing }: EditListingFormProps) {
 
             {listing.status === 'OutOfStock' && (
               <p className="bg-warning-muted text-warning rounded-lg px-3 py-2 text-xs leading-relaxed">
-                Quantity is 0 — this listing is currently shown as Out of Stock on the
+                Quantity is 0. This listing is currently shown as Out of Stock on the
                 marketplace. Raising it above 0 and saving automatically republishes it.
               </p>
             )}

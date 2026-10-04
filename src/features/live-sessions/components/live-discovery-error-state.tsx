@@ -31,7 +31,7 @@ export function LiveDiscoveryErrorState({ onRetry }: LiveDiscoveryErrorStateProp
     <EmptyState
       icon={<AlertIcon />}
       title="Couldn't load live sessions"
-      description="Something went wrong reaching VintAI. Your connection and account are fine — this is a temporary loading problem."
+      description="Something went wrong reaching VintAI. Your connection and account are fine. This is a temporary loading problem."
       action={
         <button
           type="button"
