@@ -32,7 +32,7 @@ export function SignUpErrorState({ onRetry }: SignUpErrorStateProps) {
     <EmptyState
       icon={<AlertIcon />}
       title="Couldn't load the sign-up page"
-      description="This is on our end, not yours — please try again."
+      description="This is on our end, not yours. Please try again."
       action={
         <button
           type="button"

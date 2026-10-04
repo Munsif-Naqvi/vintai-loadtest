@@ -4,7 +4,7 @@ import { buttonVariants } from "@/components/ui/button"
 
 const TICKS = [
   "Graded before you pay, not after it arrives",
-  "Fixed GBP pricing — no bidding wars",
+  "Fixed GBP pricing, no bidding wars",
   "Verified suppliers only",
 ] as const
 

@@ -183,7 +183,7 @@ export function GradingCaptureCamera({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Shot {capturedCount + 1} of {TOTAL_IMAGES} — {SHOT_LABELS[capturedCount]}
+        Shot {capturedCount + 1} of {TOTAL_IMAGES} ({SHOT_LABELS[capturedCount]})
       </p>
 
       <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-muted">
@@ -264,7 +264,7 @@ function GradingResultCard({ result }: { result: GradingJobResult }) {
     return (
       <Card className="bg-destructive-muted w-full border-none p-3.5">
         <p className="text-destructive text-sm">
-          {result.failure_reason ?? "Grading couldn't complete — this doesn't mean the item failed grading."}
+          {result.failure_reason ?? "Grading couldn't complete. This doesn't mean the item failed grading."}
         </p>
       </Card>
     )
@@ -315,7 +315,7 @@ function GradingResultCard({ result }: { result: GradingJobResult }) {
         {result.confidence !== null && <p>Confidence {Math.round(result.confidence * 100)}%.</p>}
         {isMatch && 'This result is now visible live to your viewers, tied to this presentation.'}
         {isMismatch &&
-          'Viewers will see this mismatch alongside your declared grade — consider re-declaring or presenting a different item.'}
+          'Viewers will see this mismatch alongside your declared grade. Consider re-declaring or presenting a different item.'}
         {!isMatch &&
           !isMismatch &&
           (result.uncertainty_reason ??
@@ -332,7 +332,7 @@ function GradingResultCard({ result }: { result: GradingJobResult }) {
         <ul className="text-muted-foreground list-disc pl-4 text-xs">
           {result.defects_found.map((defect, index) => (
             <li key={index}>
-              {defect.type} — {defect.location}: {defect.description}
+              {defect.type}, {defect.location}: {defect.description}
             </li>
           ))}
         </ul>

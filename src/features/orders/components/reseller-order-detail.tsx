@@ -122,7 +122,7 @@ export function ResellerOrderDetail({ order }: ResellerOrderDetailProps) {
           <CardContent className="flex flex-col gap-2">
             <p className="text-sm font-semibold">Completion</p>
             <p className="text-muted-foreground text-xs">
-              VintAI doesn&apos;t track delivery directly — confirming lets the supplier and
+              VintAI doesn&apos;t track delivery directly. Confirming lets the supplier and
               VintAI know the order is complete.
             </p>
             <CompleteOrderButton orderId={order.id} orderNumber={order.order_number} />

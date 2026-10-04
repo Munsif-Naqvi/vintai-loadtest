@@ -110,7 +110,7 @@ export function HeroGradingTile() {
               DENIMKING WHOLESALE
             </div>
             <div className="truncate text-[10px] text-white/80 drop-shadow">
-              BALE OPENING — PREMIUM 90S DENIM
+              BALE OPENING, PREMIUM 90S DENIM
             </div>
           </div>
         </div>

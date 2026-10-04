@@ -24,7 +24,7 @@ export function OrdersErrorState({ onRetry }: OrdersErrorStateProps) {
     <EmptyState
       icon={<AlertIcon />}
       title="Something went wrong loading your orders"
-      description="This is on our end, not yours — please try again."
+      description="This is on our end, not yours. Please try again."
       action={
         <button
           type="button"

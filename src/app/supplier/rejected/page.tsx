@@ -39,7 +39,7 @@ export default async function SupplierRejectedPage() {
       <Card className="flex flex-col gap-3 p-5">
         <p className="text-sm font-semibold">Your supplier application was not approved</p>
         <p className="text-muted-foreground text-sm">
-          Supplier functionality — creating listings and going live in a live session —
+          Supplier functionality (creating listings and going live in a live session)
           is not available while your account is in this status.
         </p>
         <p className="text-muted-foreground text-sm">

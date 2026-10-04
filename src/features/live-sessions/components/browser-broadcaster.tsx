@@ -647,7 +647,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
               }`}
             >
               {state === 'connecting' && 'Connecting…'}
-              {state === 'live' && 'Live — broadcasting'}
+              {state === 'live' && 'Live, broadcasting'}
               {state === 'connection_lost' && 'Broadcast connection lost. Tap Reconnect to resume.'}
               {errorMessage && state === 'ready' && errorMessage}
             </p>

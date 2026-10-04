@@ -61,7 +61,7 @@ export function ListingMediaManager({ listingId, media, onMutated }: ListingMedi
         <EmptyState
           icon={<ImageIcon />}
           title="No images yet"
-          description="Add an image above — the first one becomes the cover shown on the marketplace."
+          description="Add an image above. The first one becomes the cover shown on the marketplace."
         />
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">

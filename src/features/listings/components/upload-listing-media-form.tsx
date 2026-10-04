@@ -111,7 +111,7 @@ export function UploadListingMediaForm({
               </span>
               <span className="text-muted-foreground text-xs">
                 Click to choose a JPEG, PNG, or WEBP file
-                {currentCount === 0 && ' — the first image becomes the cover'}
+                {currentCount === 0 && ' (the first image becomes the cover)'}
               </span>
               <input
                 id={inputId}

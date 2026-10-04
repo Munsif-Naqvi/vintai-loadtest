@@ -257,7 +257,7 @@ export async function processGradingJob(
     return markFailed(
       'Processing',
       `Model response failed contract validation${
-        firstIssue ? `: ${firstIssue.path.join('.')} — ${firstIssue.message}` : '.'
+        firstIssue ? `: ${firstIssue.path.join('.')}, ${firstIssue.message}` : '.'
       }`
     )
   }
