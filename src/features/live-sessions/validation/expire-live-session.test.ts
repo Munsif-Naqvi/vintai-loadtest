@@ -3,9 +3,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/lib/cloudflare/stream', () => ({ deleteLiveInput: vi.fn() }))
 vi.mock('../realtime/broadcast-session-ended', () => ({ broadcastSessionEnded: vi.fn() }))
+// Pre-existing gap fixed in passing (Sync Broadcast End with Live
+// Session refinement): without this, every "expired: true" case below
+// — the ones that actually reach revalidatePath() — failed with
+// "Invariant: static generation store missing", not because of any
+// logic bug, purely because this mock was missing here (end-live-session.test.ts,
+// right next to this file, already has the identical mock for the exact
+// same reason). This directly blocked genuine automated coverage of the
+// one-hour auto-expiry path this refinement's own Test 2 requires.
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
-import { deleteLiveInput } from '@/lib/cloudflare/stream'
+import { createClient } from '../../../lib/supabase/server'
+import { deleteLiveInput } from '../../../lib/cloudflare/stream'
 import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 import { expireLiveSessionIfDue } from '../actions/expire-live-session'
 

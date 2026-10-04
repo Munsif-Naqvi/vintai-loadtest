@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { getPublicLiveSessions } from '../queries/get-public-live-sessions'
-import { gradingStartedBroadcastPayloadSchema } from '@/features/grading-jobs/validation/grading-started-broadcast'
+import { gradingStartedBroadcastPayloadSchema } from '../../../features/grading-jobs/validation/grading-started-broadcast'
 
 describe('getPublicLiveSessions', () => {
   it('queries status = Live only (narrower than what RLS permits, an application-level choice not a security one)', async () => {

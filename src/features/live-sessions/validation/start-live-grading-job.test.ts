@@ -4,9 +4,9 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('../queries/get-presenting-context', () => ({ getActivePresentation: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
-import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import { getActivePresentation } from '@/features/presentations/queries/get-presenting-context'
+import { createClient } from '../../../lib/supabase/server'
+import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
+import { getActivePresentation } from '../../../features/presentations/queries/get-presenting-context'
 import { publishToLiveSessionChannel } from '../realtime/publish-to-live-session-channel'
 import { startLiveGradingJob } from '../actions/start-live-grading-job'
 

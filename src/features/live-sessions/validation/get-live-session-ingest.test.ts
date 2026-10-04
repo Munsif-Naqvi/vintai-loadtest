@@ -4,10 +4,9 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('@/lib/cloudflare/stream', () => ({ getLiveInput: vi.fn() }))
 
-import { getLiveInput as getLiveInputReal } from '@/lib/cloudflare/stream'
-import { createClient } from '@/lib/supabase/server'
-import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import { getLiveInput } from '@/lib/cloudflare/stream'
+import { createClient } from '../../../lib/supabase/server'
+import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
+import { getLiveInput } from '../../../lib/cloudflare/stream'
 import { getLiveSessionIngest } from '../queries/get-live-session-ingest'
 
 const VERIFIED_SUPPLIER = { id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }

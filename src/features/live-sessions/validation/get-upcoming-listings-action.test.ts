@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('../queries/get-upcoming-listings', () => ({ getUpcomingListingsForLiveSession: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '../../../lib/supabase/server'
 import { getUpcomingListingsForLiveSession } from '../queries/get-upcoming-listings-for-live-session'
 import { getUpcomingListingsForLiveSessionAction } from '../actions/get-upcoming-listings-action'
 

@@ -5,10 +5,10 @@ vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi
 vi.mock('@/lib/cloudflare/stream', () => ({ createLiveInput: vi.fn(), deleteLiveInput: vi.fn() }))
 vi.mock('@/features/listings/queries/has-published-listing', () => ({ hasPublishedListing: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
-import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import { createLiveInput } from '@/lib/cloudflare/stream'
-import { hasPublishedListing } from '@/features/listings/queries/has-published-listing'
+import { createClient } from '../../../lib/supabase/server'
+import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
+import { createLiveInput } from '../../../lib/cloudflare/stream'
+import { hasPublishedListing } from '../../../features/listings/queries/has-published-listing'
 import { goLiveNow } from '../actions/go-live-now'
 
 const VERIFIED_SUPPLIER = {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '../../../lib/supabase/server'
 import { selectListingForLiveSession, deselectListingForLiveSession } from '../actions/select-listing-for-live-session'
 
 function makeSupabase(options: { userId?: string | null; insertError?: unknown; deleteError?: unknown } = {}) {
