@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('../../../lib/supabase/server', () => ({ createClient: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '../../../lib/supabase/server'
 import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 
 function makeSupabaseWithChannel(subscribeStatus: string = 'SUBSCRIBED') {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/cloudflare/stream', () => ({ getLiveInput: vi.fn() }))
 
-import { getLiveInput } from '@/lib/cloudflare/stream'
+import { getLiveInput } from '../../../lib/cloudflare/stream'
 import { getPublicLivePlaybackInfo } from '../queries/get-public-live-playback-info'
 
 function makeSupabase(row: unknown, error: unknown = null) {

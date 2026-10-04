@@ -8,9 +8,9 @@ vi.mock('@/lib/cloudflare/stream', () => ({
   deleteLiveInput: vi.fn(),
 }))
 
-import { createClient } from '@/lib/supabase/server'
-import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import { createLiveInput, deleteLiveInput } from '@/lib/cloudflare/stream'
+import { createClient } from '../../../lib/supabase/server'
+import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
+import { createLiveInput, deleteLiveInput } from '../../../lib/cloudflare/stream'
 import { startLiveSession } from '../actions/start-live-session'
 import { endLiveSession } from '../actions/end-live-session'
 import { goLiveNow } from '../actions/go-live-now'

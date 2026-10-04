@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { getBroadcastConnectionInfo } from '../queries/get-broadcast-connection-info'
+import { endLiveSessionForExplicitBroadcastStop } from '../actions/end-broadcast-on-stop'
 
 interface BrowserBroadcasterProps {
   sessionId: string
@@ -525,6 +526,17 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     pcRef.current?.close()
     pcRef.current = null
     whipResourceUrlRef.current = null
+
+    // Sync Broadcast End with Live Session: this function is the one
+    // place an explicit, definitive broadcast end is decided (as opposed
+    // to connection_lost above, a temporary disconnect that must never
+    // reach here — see onconnectionstatechange, which only sets local UI
+    // state and never calls stopBroadcast). Connecting the Live Session
+    // transition here, at this single authoritative point, avoids
+    // duplicating end_live_session's own RPC/Cloudflare/broadcast
+    // cascade — see end-broadcast-on-stop.ts's own comment.
+    await endLiveSessionForExplicitBroadcastStop(sessionId)
+
     setState('ended')
   }
 
