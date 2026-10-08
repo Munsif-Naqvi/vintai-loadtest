@@ -1,4 +1,5 @@
 import { GRADING_PROMPT_V1 } from '../prompts/v1'
+import { GRADING_PROMPT_V2 } from '../prompts/v2'
 
 // Minimal versioning mechanism, introduced here since none existed
 // elsewhere in the project: a plain lookup from version string to prompt
@@ -9,13 +10,15 @@ import { GRADING_PROMPT_V1 } from '../prompts/v1'
 // grading_jobs rows keep pointing at whichever version actually produced
 // them.
 
-export const GRADING_PROMPT_VERSIONS = ['v1'] as const
+export const GRADING_PROMPT_VERSIONS = ['v1', 'v2'] as const
 export type GradingPromptVersion = (typeof GRADING_PROMPT_VERSIONS)[number]
 
-export const CURRENT_GRADING_PROMPT_VERSION: GradingPromptVersion = 'v1'
+// v2 (2026-10-08): A/B/C grading contract.
+export const CURRENT_GRADING_PROMPT_VERSION: GradingPromptVersion = 'v2'
 
 const GRADING_PROMPTS_BY_VERSION: Record<GradingPromptVersion, string> = {
   v1: GRADING_PROMPT_V1,
+  v2: GRADING_PROMPT_V2,
 }
 
 export function getGradingPrompt(

@@ -13,7 +13,7 @@ import type { PublicListing } from '../types'
 import { gradingResponseSchema } from '@/features/grading-jobs/validation/grading-response'
 
 // Grade C domain support (2026-10-08): declared_grade widened from A/B
-// to A/B/C. AI grading is intentionally unchanged and still A/B only.
+// to A/B/C. AI grading moved to A/B/C in prompt v2.
 
 const validInput = {
   title: 'Denim Bale',
@@ -155,7 +155,7 @@ describe('ListingCard — declared grade badge', () => {
   })
 })
 
-describe('AI grading contract — unchanged by Grade C domain support', () => {
+describe('AI grading contract — accepts the same A/B/C grades as declared_grade', () => {
   const base = {
     assessment_status: 'assessable',
     confidence: 0.9,
@@ -164,11 +164,7 @@ describe('AI grading contract — unchanged by Grade C domain support', () => {
     uncertainty_reason: null,
   }
 
-  it.each(['A', 'B'])('still accepts AI observed_grade %s', (grade) => {
+  it.each(['A', 'B', 'C'])('accepts AI observed_grade %s', (grade) => {
     expect(gradingResponseSchema.safeParse({ ...base, observed_grade: grade }).success).toBe(true)
-  })
-
-  it('still rejects AI observed_grade C (prompt/contract not yet updated)', () => {
-    expect(gradingResponseSchema.safeParse({ ...base, observed_grade: 'C' }).success).toBe(false)
   })
 })

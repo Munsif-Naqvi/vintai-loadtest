@@ -44,12 +44,17 @@ function buildMockSupabase(
   }
 
   let signedUrlCallIndex = 0
+  const updates: Array<{ table: string; payload: Record<string, unknown> }> = []
 
   return {
+    updates,
     from(table: string) {
       return {
         select: () => chain(table, 'select'),
-        update: () => chain(table, 'update'),
+        update: (payload: Record<string, unknown>) => {
+          updates.push({ table, payload })
+          return chain(table, 'update')
+        },
       }
     },
     storage: {
@@ -143,7 +148,7 @@ describe('processGradingJob — core paths', () => {
       assessment_status: 'assessable',
       confidence: 0.9,
       assessment: 'Visible stain near hem.',
-      defects_found: [{ type: 'stain', location: 'lower front', description: 'Small stain.' }],
+      defects_found: [{ type: 'stain', location: 'lower front', description: 'Small stain.', severity: 'minor' }],
       uncertainty_reason: null,
     })
 
@@ -249,7 +254,7 @@ describe('processGradingJob — contract validation', () => {
       assessment_status: 'assessable',
       confidence: 0.9,
       assessment: 'Rip visible.',
-      defects_found: [{ type: 'rip', location: 'sleeve', description: 'A rip.' }],
+      defects_found: [{ type: 'rip', location: 'sleeve', description: 'A rip.', severity: 'minor' }],
       uncertainty_reason: null,
     })
 
@@ -485,6 +490,178 @@ describe('processGradingJob — probing suspected gaps', () => {
     // Current expectation being probed: should this fail cleanly, or
     // does it silently derive a verification_result against a null
     // claimed grade?
+    expect(result.success).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------
+// A/B/C grading contract (prompt v2, 2026-10-08). The model is mocked, so
+// these fixtures do NOT evaluate the model's judgement — each one is the
+// response the v2 prompt's rules require for that scenario, and the test
+// checks the pipeline validates, persists and verifies it correctly.
+// ---------------------------------------------------------------------
+
+type Defect = { type: string; location: string; description: string; severity: 'minor' | 'significant' }
+
+function assessable(grade: 'A' | 'B' | 'C', defects: Defect[], assessment: string) {
+  return {
+    observed_grade: grade,
+    assessment_status: 'assessable',
+    confidence: 0.9,
+    assessment,
+    defects_found: defects,
+    uncertainty_reason: null,
+  }
+}
+
+const minor = (type: string, description: string, location = 'front'): Defect => ({
+  type,
+  location,
+  description,
+  severity: 'minor',
+})
+const significant = (type: string, description: string, location = 'front'): Defect => ({
+  type,
+  location,
+  description,
+  severity: 'significant',
+})
+
+const ABC_SCENARIOS: Array<[string, ReturnType<typeof assessable>]> = [
+  // Grade A
+  ['clean, immediately wearable garment', assessable('A', [], 'No visible defects across all three views.')],
+  ['normal wrinkles and fabric texture only', assessable('A', [], 'Normal storage wrinkles and fabric texture; no qualifying defect.')],
+  // Grade B
+  ['washable/minor stain', assessable('B', [minor('stain', 'Small washable mark.')], 'Minor stain on front; removable by cleaning.')],
+  ['minor scratch', assessable('B', [minor('scratch', 'Light surface scratch.')], 'Minor scratch; cosmetic only.')],
+  ['minor scuff', assessable('B', [minor('scuff', 'Small scuff.', 'elbow')], 'Minor scuff on elbow.')],
+  ['minor repairable hole', assessable('B', [minor('hole', 'Pin-sized hole.', 'hem')], 'Very small hole at hem; reasonably repairable.')],
+  ['other minor repairable defect', assessable('B', [minor('other', 'Loose button thread.', 'placket')], 'Loose thread on placket; repairable.')],
+  // Grade C
+  ['any visible fading', assessable('C', [significant('fading', 'Localized faded patch.', 'shoulder')], 'Localized fading on shoulder; permanent.')],
+  ['any visible discolouration', assessable('C', [significant('fading', 'Yellowed discolouration.', 'collar')], 'Discolouration at collar; not removable by cleaning.')],
+  ['major/non-removable stain', assessable('C', [significant('stain', 'Large set-in stain.')], 'Large set-in stain; not reasonably removable.')],
+  ['major scratch/scuff', assessable('C', [significant('scuff', 'Deep scuff through surface.', 'sleeve')], 'Major scuff materially damaging the sleeve.')],
+  ['major hole', assessable('C', [significant('hole', 'Large hole.', 'back')], 'Major hole in back panel.')],
+  ['major tear', assessable('C', [significant('tear', 'Long tear along seam.', 'side seam')], 'Major tear along side seam.')],
+  ['significant structural damage', assessable('C', [significant('structural_damage', 'Collar detached.', 'collar')], 'Collar partially detached.')],
+  ['significant fraying', assessable('C', [significant('fraying', 'Heavy fraying.', 'cuffs')], 'Significant fraying at both cuffs.')],
+  // Grade precedence — highest applicable grade wins
+  ['minor stain + major hole', assessable('C', [minor('stain', 'Small washable mark.'), significant('hole', 'Large hole.', 'back')], 'Major hole outweighs the minor stain.')],
+  ['minor scratch + fading', assessable('C', [minor('scratch', 'Light scratch.'), significant('fading', 'Faded patch.', 'back')], 'Fading makes this C regardless of the minor scratch.')],
+  ['minor hole + discolouration', assessable('C', [minor('hole', 'Pin-sized hole.', 'hem'), significant('fading', 'Discoloured patch.', 'underarm')], 'Discolouration makes this C regardless of the minor hole.')],
+  ['multiple minor repairable defects', assessable('B', [minor('stain', 'Small washable mark.'), minor('scratch', 'Light scratch.', 'sleeve')], 'Minor stain and minor scratch; both repairable.')],
+]
+
+describe('processGradingJob — A/B/C contract scenarios (prompt v2)', () => {
+  it.each(ABC_SCENARIOS)('%s → persists the observed grade and Match against the same declared grade', async (_name, response) => {
+    const supabase = buildMockSupabase(baseScript({}, response.observed_grade))
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+    mockCompletion(response)
+
+    const result = await processGradingJob('job-1')
+
+    expect(result).toMatchObject({ success: true, verificationResult: 'Match' })
+    const completed = supabase.updates.find((u) => u.payload.status === 'Completed')!.payload
+    expect(completed.observed_grade).toBe(response.observed_grade)
+    expect(completed.defects_found).toEqual(response.defects_found)
+    expect(completed.prompt_version).toBe('v2')
+  })
+
+  it.each([
+    ['A', 'C'],
+    ['B', 'C'],
+    ['C', 'A'],
+    ['C', 'B'],
+  ] as const)('declared %s, observed %s → Mismatch', async (declared, observed) => {
+    vi.mocked(createServiceRoleClient).mockReturnValue(buildMockSupabase(baseScript({}, declared)) as any)
+    mockCompletion(assessable(observed, [], 'Fixture.'))
+
+    const result = await processGradingJob('job-1')
+
+    expect(result).toMatchObject({ success: true, verificationResult: 'Mismatch' })
+  })
+
+  it('sends the v2 (A/B/C) prompt as the system message', async () => {
+    vi.mocked(createServiceRoleClient).mockReturnValue(buildMockSupabase(baseScript({}, 'A')) as any)
+    mockCompletion(assessable('A', [], 'Fine.'))
+
+    await processGradingJob('job-1')
+
+    const system = mockCreate.mock.calls[0][0].messages.find((m: { role: string }) => m.role === 'system')
+    expect(system.content).toContain('Determine one of three possible grades')
+    expect(system.content).toContain('"observed_grade": "A" | "B" | "C" | null')
+  })
+})
+
+describe('processGradingJob — uncertainty contract preserved (prompt v2)', () => {
+  it.each([
+    ['important area obscured', 'The back panel is obscured by a hand.'],
+    ['relevant area too dark', 'The front close-up is too dark to inspect.'],
+    ['substantially blurred images', 'Shots 2 and 3 are substantially blurred.'],
+    ['important area outside the frame', 'The lower back is outside the frame.'],
+    ['visible stain whose severity cannot be determined', 'A stain is visible on the front but the close-up is too low-resolution to tell whether it is surface-level or set-in.'],
+  ])('%s → Uncertain, observed_grade null', async (_name, reason) => {
+    for (const declared of ['A', 'B', 'C']) {
+      const supabase = buildMockSupabase(baseScript({}, declared))
+      vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+      mockCompletion({
+        observed_grade: null,
+        assessment_status: 'uncertain',
+        confidence: 0.3,
+        assessment: null,
+        defects_found: [],
+        uncertainty_reason: reason,
+      })
+
+      const result = await processGradingJob('job-1')
+
+      expect(result).toMatchObject({ success: true, verificationResult: 'Uncertain' })
+      const completed = supabase.updates.find((u) => u.payload.status === 'Completed')!.payload
+      expect(completed.observed_grade).toBeNull()
+      expect(completed.uncertainty_reason).toBe(reason)
+    }
+  })
+
+  it('fails the job when the model returns an invalid grade value', async () => {
+    vi.mocked(createServiceRoleClient).mockReturnValue(buildMockSupabase(baseScript({}, 'A')) as any)
+    mockCompletion({ ...assessable('A', [], 'Fixture.'), observed_grade: 'D' })
+
+    const result = await processGradingJob('job-1')
+
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.reason).toMatch(/contract validation/i)
+    }
+  })
+})
+
+describe('processGradingJob — grade/defect consistency (prompt v2)', () => {
+  it.each([
+    ['A with a minor defect', assessable('A', [minor('stain', 'Small mark.')], 'Fixture.')],
+    ['B with fading', assessable('B', [minor('fading', 'Faded patch.')], 'Fixture.')],
+    ['B with a significant defect', assessable('B', [minor('stain', 'Small mark.'), significant('hole', 'Large hole.')], 'Fixture.')],
+  ])('%s → job fails contract validation; the grade is never corrected or persisted', async (_name, response) => {
+    const supabase = buildMockSupabase(baseScript({}, 'C'))
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+    mockCompletion(response)
+
+    const result = await processGradingJob('job-1')
+
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.reason).toMatch(/contract validation: observed_grade, .*inconsistent with defects_found/)
+    }
+    expect(supabase.updates.some((u) => u.payload.status === 'Completed')).toBe(false)
+    expect(supabase.updates.some((u) => 'observed_grade' in u.payload)).toBe(false)
+  })
+
+  it('fails the job when a defect has no severity', async () => {
+    vi.mocked(createServiceRoleClient).mockReturnValue(buildMockSupabase(baseScript({}, 'B')) as any)
+    mockCompletion(assessable('B', [{ type: 'stain', location: 'front', description: 'Mark.' } as Defect], 'Fixture.'))
+
+    const result = await processGradingJob('job-1')
+
     expect(result.success).toBe(false)
   })
 })
