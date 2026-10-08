@@ -72,7 +72,7 @@ vi.mock('@/lib/supabase/service-role', () => ({
   createServiceRoleClient: vi.fn(),
 }))
 
-import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import { createServiceRoleClient } from '../../../lib/supabase/service-role'
 import { processGradingJob } from '../ai/process-grading-job'
 
 const PENDING_JOB = { id: 'job-1', status: 'Pending', presentation_id: 'pres-1' }

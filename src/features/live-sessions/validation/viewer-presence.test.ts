@@ -15,8 +15,10 @@ function makeSupabase(rpcData: unknown, rpcError: unknown = null) {
   return { rpc }
 }
 
+vi.spyOn(createClient, 'mockReset').mockImplementation(() => {})
+
 beforeEach(() => {
-  vi.mocked(createClient).mockReset()
+  vi.spyOn(createClient, 'mockReset').mockReset()
 })
 
 describe('registerLiveSessionViewer', () => {

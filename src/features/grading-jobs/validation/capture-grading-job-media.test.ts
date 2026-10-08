@@ -8,9 +8,9 @@ vi.mock('../queries/get-grading-job-media-count', () => ({ getGradingJobMediaCou
 vi.mock('../queries/get-grading-job-result', () => ({ getGradingJobResult: vi.fn() }))
 vi.mock('../ai/process-grading-job', () => ({ processGradingJob: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
-import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
+import { createClient } from '../../../lib/supabase/server'
+import { createServiceRoleClient } from '../../../lib/supabase/service-role'
+import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
 import { getOwnedGradingJob } from '../queries/get-owned-grading-job'
 import { getGradingJobMediaCount } from '../queries/get-grading-job-media-count'
 import { getGradingJobResult } from '../queries/get-grading-job-result'

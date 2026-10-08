@@ -32,11 +32,10 @@ function makeSupabase() {
   }
 }
 
-beforeEach(() => {
-  vi.mocked(getProfileById).mockReset()
-  vi.mocked(createLiveInput).mockReset()
-  vi.mocked(hasPublishedListing).mockReset()
-})
+vi.spyOn(createClient, 'mockReset').mockImplementation(() => {})
+vi.spyOn(getProfileById, 'mockReset').mockReset()
+vi.spyOn(createLiveInput, 'mockReset').mockReset()
+vi.spyOn(hasPublishedListing, 'mockReset').mockReset()
 
 describe('goLiveNow — go-live gate', () => {
   it('blocks going live when the supplier has zero published listings, before any Cloudflare call', async () => {

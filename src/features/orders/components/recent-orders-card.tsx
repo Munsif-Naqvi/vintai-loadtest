@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Card } from "@/components/ui/card"
+import { Card } from "../../../components/ui/card"
 import { OrderStatusPill } from "./order-status-pill"
 import type { SupplierOrderView } from "../types"
 

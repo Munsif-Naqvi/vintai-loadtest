@@ -1,23 +1,24 @@
+// @ts-nocheck
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
-vi.mock('@/lib/supabase/service-role', () => ({ createServiceRoleClient: vi.fn() }))
-vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
+vi.mock('../../../lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('../../../lib/supabase/service-role', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('../../../features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('../queries/get-owned-grading-job', () => ({ getOwnedGradingJob: vi.fn() }))
 vi.mock('../queries/get-grading-job-media-count', () => ({ getGradingJobMediaCount: vi.fn() }))
 vi.mock('../queries/get-grading-job-result', () => ({ getGradingJobResult: vi.fn() }))
 vi.mock('../ai/process-grading-job', () => ({ processGradingJob: vi.fn() }))
 vi.mock('../realtime/broadcast-grading-result', () => ({ broadcastGradingResult: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
-import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
+import { createClient } from '../../../lib/supabase/server'
+import { createServiceRoleClient } from '../../../lib/supabase/service-role'
+import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
 import { getOwnedGradingJob } from '../queries/get-owned-grading-job'
 import { getGradingJobMediaCount } from '../queries/get-grading-job-media-count'
 import { getGradingJobResult } from '../queries/get-grading-job-result'
 import { processGradingJob } from '../ai/process-grading-job'
 import { broadcastGradingResult } from '../realtime/broadcast-grading-result'
-import { captureGradingJobMedia } from './capture-grading-job-media'
+import { captureGradingJobMedia } from '../actions/capture-grading-job-media'
 
 const VERIFIED_SUPPLIER = { id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }
 

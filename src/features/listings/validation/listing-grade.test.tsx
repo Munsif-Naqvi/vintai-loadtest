@@ -3,14 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '../../../lib/supabase/server'
 import { createListingSchema, LISTING_GRADES } from './create-listing'
 import { createListing } from '../actions/create-listing'
 import { updateListing } from '../actions/update-listing'
 import { getPublishedListings } from '../queries/get-published-listings'
 import { ListingCard } from '../components/listing-card'
 import type { PublicListing } from '../types'
-import { gradingResponseSchema } from '@/features/grading-jobs/validation/grading-response'
+import { gradingResponseSchema } from '../../../features/grading-jobs/validation/grading-response'
 
 // Grade C domain support (2026-10-08): declared_grade widened from A/B
 // to A/B/C. AI grading is intentionally unchanged and still A/B only.

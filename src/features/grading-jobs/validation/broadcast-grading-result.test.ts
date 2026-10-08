@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '../../../lib/supabase/server'
 import { broadcastGradingResult } from '../realtime/broadcast-grading-result'
 
 function makeSupabaseWithChannel(subscribeStatus: string = 'SUBSCRIBED') {

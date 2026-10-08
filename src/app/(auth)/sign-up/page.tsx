@@ -14,7 +14,7 @@ export default function SignUpPage() {
             Vint<span className="text-brand-amber">AI</span>
           </p>
           <p className="text-muted-foreground text-center text-xs">
-            Live wholesale vintage marketplace for UK & Europe
+            Live wholesale vintage marketplace, UK & Europe
           </p>
         </div>
 
