@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DEFECT_TYPES } from '@/features/grading-jobs/validation/grading-response'
+import { DEFECT_TYPES, DEFECT_SEVERITIES } from '@/features/grading-jobs/validation/grading-response'
 
 // Runtime validation for LiveGradingResultViewer's incoming Broadcast
 // payload (security review, 2026-08-16) — a plain `as` type assertion
@@ -13,7 +13,7 @@ import { DEFECT_TYPES } from '@/features/grading-jobs/validation/grading-respons
 // them here would be redundant, not additional safety.
 const gradingResultBroadcastResultSchema = z.object({
   status: z.enum(['Pending', 'Processing', 'Completed', 'Failed']),
-  observed_grade: z.enum(['A', 'B']).nullable(),
+  observed_grade: z.enum(['A', 'B', 'C']).nullable(),
   assessment_status: z.enum(['assessable', 'uncertain']).nullable(),
   confidence: z.number().nullable(),
   assessment: z.string().nullable(),
@@ -23,6 +23,8 @@ const gradingResultBroadcastResultSchema = z.object({
         type: z.enum(DEFECT_TYPES),
         location: z.string(),
         description: z.string(),
+        // Optional: absent on results graded before prompt v2.
+        severity: z.enum(DEFECT_SEVERITIES).optional(),
       })
     )
     .nullable(),
