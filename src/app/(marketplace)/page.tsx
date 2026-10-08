@@ -101,8 +101,7 @@ export default async function HomePage() {
             <div>
               <h2 className="text-xl font-bold">Live & Upcoming</h2>
               <p className="text-muted-foreground text-sm">
-                What&apos;s streaming right now, and what&apos;s coming up (free to watch, no
-                account needed).
+                What's streaming right now, and what's coming up.
               </p>
             </div>
             <Link href="/live" className={buttonVariants({ variant: 'outline' })}>
@@ -131,7 +130,7 @@ export default async function HomePage() {
             <div>
               <h2 className="text-xl font-bold">Fresh Listings</h2>
               <p className="text-muted-foreground text-sm">
-                A preview of what&apos;s available across VintAI&apos;s suppliers.
+                A preview of what's available across VintAI's suppliers.
               </p>
             </div>
             <Link href="/listings" className={buttonVariants()}>
@@ -144,8 +143,7 @@ export default async function HomePage() {
 
         {isSignedOut && <HowItWorks />}
         {isSignedOut && <ResellerPitch />}
-
-        <SupplierBand />
+        {isSignedOut && <SupplierBand />}
       </div>
     </>
   )
