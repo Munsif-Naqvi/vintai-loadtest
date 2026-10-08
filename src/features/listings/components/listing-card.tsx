@@ -3,6 +3,13 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { formatPrice } from "@/lib/currency"
 import type { PublicListing } from "../types"
+import type { ListingGrade } from "../validation/create-listing"
+
+const GRADE_TONE: Record<ListingGrade, "success" | "info" | "warning"> = {
+  A: "success",
+  B: "info",
+  C: "warning",
+}
 
 interface ListingCardProps {
   listing: PublicListing
@@ -60,10 +67,11 @@ export function ListingCard({ listing, coverUrl }: ListingCardProps) {
               {formatPrice(listing.price)}{" "}
               <span className="text-muted-foreground text-xs font-normal">/ bale</span>
             </p>
-            {/* Grade is A/B only — the badge shows exactly that letter,
+            {/* Grade is A/B/C — the badge shows exactly that letter,
                 never a "Declared grade:" prefix. Tone mirrors the
-                wireframe's mapping: A -> success, B -> info. */}
-            <Badge tone={listing.declared_grade === "A" ? "success" : "info"}>
+                wireframe's mapping: A -> success, B -> info; C uses the
+                existing warning tone. */}
+            <Badge tone={GRADE_TONE[listing.declared_grade]}>
               {listing.declared_grade}
             </Badge>
           </div>

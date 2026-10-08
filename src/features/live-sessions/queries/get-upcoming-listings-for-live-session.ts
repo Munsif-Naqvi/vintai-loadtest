@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ListingGrade } from '@/features/listings/validation/create-listing'
 import { getAlreadyPresentedThisSelection } from './get-already-presented-this-selection'
 
 export interface UpcomingListing {
@@ -7,7 +8,7 @@ export interface UpcomingListing {
   brand: string
   category: string
   price: number
-  declared_grade: 'A' | 'B'
+  declared_grade: ListingGrade
 }
 
 // Simplified design (2026-08-26, revised from the original Option A+B):
