@@ -14,13 +14,14 @@ import { isPhoneValidForCountry, getPhoneValidationErrorMessage } from '@/data/p
 import { getCountryCallingCode } from 'libphonenumber-js'
 import type { CountryCode } from 'libphonenumber-js'
 import type { ShippingInput } from '../types'
+import type { ListingGrade } from '@/features/listings/validation/create-listing'
 
 interface CheckoutFlowProps {
   listingId: string
   quantity: number
   listingTitle: string
   unitPrice: number
-  declaredGrade: 'A' | 'B'
+  declaredGrade: ListingGrade
   // Checkout Navigation & App Shell refinement: where this checkout was
   // entered from, so the shipping-step Back link below can return the
   // reseller to the right place instead of always assuming Listing

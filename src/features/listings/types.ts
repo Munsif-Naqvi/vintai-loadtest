@@ -1,3 +1,5 @@
+import type { ListingGrade } from './validation/create-listing'
+
 // Feature-level result type for listings workflows, mirroring the auth
 // feature's AuthResult convention. Shared by createListing/updateListing
 // and the listing_media actions (upload/delete/set-cover) — listingId
@@ -30,7 +32,7 @@ export interface Listing {
   // which available_quantity alone can't express (that's remaining
   // stock, not the original bale size).
   pieces_per_bale: number
-  declared_grade: 'A' | 'B'
+  declared_grade: ListingGrade
   status: 'Draft' | 'Published' | 'OutOfStock' | 'Archived'
   created_at: string
 }
@@ -46,7 +48,7 @@ export interface ListingDetail {
   pieces_per_bale: number
   price: number
   available_quantity: number
-  declared_grade: 'A' | 'B'
+  declared_grade: ListingGrade
   status: 'Draft' | 'Published' | 'OutOfStock' | 'Archived'
 }
 
@@ -74,7 +76,7 @@ export interface PublicListing {
   pieces_per_bale: number
   price: number
   available_quantity: number
-  declared_grade: 'A' | 'B'
+  declared_grade: ListingGrade
   status: 'Published' | 'OutOfStock'
   created_at: string
   // Supplier's public.users.display_name, joined at read time (users is

@@ -6,7 +6,7 @@ import { z } from 'zod'
 // - pieces_per_bale > 0            (listings_pieces_per_bale_positive)
 // - price >= 0                     (listings_price_non_negative)
 // - available_quantity >= 0        (listings_available_quantity_non_negative)
-// - declared_grade in ('A', 'B')   (public.listing_grade enum)
+// - declared_grade in ('A', 'B', 'C')   (public.listing_grade enum)
 // status and supplier_id are intentionally NOT part of this schema — the
 // client never supplies them; the Server Action sets both.
 // Fixed set of supplier-selectable categories. category remains a plain
@@ -22,6 +22,12 @@ export const LISTING_CATEGORIES = [
   'Shorts',
   'Others',
 ] as const
+
+// Supplier-declared grade values — mirrors the public.listing_grade enum
+// (C added 2026-10-08). Single source for the listings feature's grade
+// type and the declared_grade validation below.
+export const LISTING_GRADES = ['A', 'B', 'C'] as const
+export type ListingGrade = (typeof LISTING_GRADES)[number]
 
 export const createListingSchema = z.object({
   title: z.string().trim().min(1, 'Title is required.').max(200),
@@ -57,7 +63,7 @@ export const createListingSchema = z.object({
     .int('Available quantity must be a whole number.')
     .min(0, 'Available quantity cannot be negative.'),
 
-  declared_grade: z.enum(['A', 'B']),
+  declared_grade: z.enum(LISTING_GRADES),
 })
 
 export type CreateListingSchemaInput = z.infer<typeof createListingSchema>
