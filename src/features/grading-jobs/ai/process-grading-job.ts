@@ -128,7 +128,7 @@ export async function processGradingJob(
   // function does not trust that invariant blindly.
   const rawClaimedGrade = listing.declared_grade
 
-  if (rawClaimedGrade !== 'A' && rawClaimedGrade !== 'B') {
+  if (rawClaimedGrade !== 'A' && rawClaimedGrade !== 'B' && rawClaimedGrade !== 'C') {
     return markFailed('Pending', 'Associated listing has no valid declared grade.')
   }
 

@@ -2,7 +2,15 @@ import type {
   ObservedGrade,
   AssessmentStatus,
   DefectObservation,
+  DefectSeverity,
 } from './validation/grading-response'
+
+// A defect as persisted in grading_jobs.defects_found. severity was added
+// with prompt v2 (2026-10-08), so rows graded under prompt v1 don't have
+// it — optional here, required in the AI response contract itself.
+export type PersistedDefectObservation = Omit<DefectObservation, 'severity'> & {
+  severity?: DefectSeverity
+}
 
 // Unlike the plain success/error shapes reused elsewhere (AuthResult,
 // CreateListingResult, CreateLiveSessionResult), this genuinely needs to
@@ -57,7 +65,7 @@ export interface GradingJob {
   assessment_status: AssessmentStatus | null
   confidence: number | null
   assessment: string | null
-  defects_found: DefectObservation[] | null
+  defects_found: PersistedDefectObservation[] | null
   uncertainty_reason: string | null
 
   // Application-derived fields
@@ -85,7 +93,7 @@ export interface GradingJobResult {
   assessment_status: AssessmentStatus | null
   confidence: number | null
   assessment: string | null
-  defects_found: DefectObservation[] | null
+  defects_found: PersistedDefectObservation[] | null
   uncertainty_reason: string | null
   verification_result: VerificationResult | null
   verification_reason: string | null
