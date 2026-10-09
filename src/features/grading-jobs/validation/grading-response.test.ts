@@ -495,10 +495,11 @@ describe('processGradingJob — probing suspected gaps', () => {
 })
 
 // ---------------------------------------------------------------------
-// A/B/C grading contract (prompt v2, 2026-10-08). The model is mocked, so
-// these fixtures do NOT evaluate the model's judgement — each one is the
-// response the v2 prompt's rules require for that scenario, and the test
-// checks the pipeline validates, persists and verifies it correctly.
+// A/B/C grading contract (prompt v2): graded on overall condition and
+// wearability. The model is mocked, so these fixtures do NOT evaluate the
+// model's judgement — each one is the response the v2 prompt calls for in
+// that scenario, and the test checks the pipeline validates, persists and
+// verifies it correctly.
 // ---------------------------------------------------------------------
 
 type Defect = { type: string; location: string; description: string; severity: 'minor' | 'significant' }
@@ -528,29 +529,26 @@ const significant = (type: string, description: string, location = 'front'): Def
 })
 
 const ABC_SCENARIOS: Array<[string, ReturnType<typeof assessable>]> = [
-  // Grade A
-  ['clean, immediately wearable garment', assessable('A', [], 'No visible defects across all three views.')],
-  ['normal wrinkles and fabric texture only', assessable('A', [], 'Normal storage wrinkles and fabric texture; no qualifying defect.')],
-  // Grade B
-  ['washable/minor stain', assessable('B', [minor('stain', 'Small washable mark.')], 'Minor stain on front; removable by cleaning.')],
-  ['minor scratch', assessable('B', [minor('scratch', 'Light surface scratch.')], 'Minor scratch; cosmetic only.')],
-  ['minor scuff', assessable('B', [minor('scuff', 'Small scuff.', 'elbow')], 'Minor scuff on elbow.')],
-  ['minor repairable hole', assessable('B', [minor('hole', 'Pin-sized hole.', 'hem')], 'Very small hole at hem; reasonably repairable.')],
-  ['other minor repairable defect', assessable('B', [minor('other', 'Loose button thread.', 'placket')], 'Loose thread on placket; repairable.')],
-  // Grade C
-  ['any visible fading', assessable('C', [significant('fading', 'Localized faded patch.', 'shoulder')], 'Localized fading on shoulder; permanent.')],
-  ['any visible discolouration', assessable('C', [significant('fading', 'Yellowed discolouration.', 'collar')], 'Discolouration at collar; not removable by cleaning.')],
-  ['major/non-removable stain', assessable('C', [significant('stain', 'Large set-in stain.')], 'Large set-in stain; not reasonably removable.')],
-  ['major scratch/scuff', assessable('C', [significant('scuff', 'Deep scuff through surface.', 'sleeve')], 'Major scuff materially damaging the sleeve.')],
-  ['major hole', assessable('C', [significant('hole', 'Large hole.', 'back')], 'Major hole in back panel.')],
-  ['major tear', assessable('C', [significant('tear', 'Long tear along seam.', 'side seam')], 'Major tear along side seam.')],
-  ['significant structural damage', assessable('C', [significant('structural_damage', 'Collar detached.', 'collar')], 'Collar partially detached.')],
-  ['significant fraying', assessable('C', [significant('fraying', 'Heavy fraying.', 'cuffs')], 'Significant fraying at both cuffs.')],
-  // Grade precedence — highest applicable grade wins
-  ['minor stain + major hole', assessable('C', [minor('stain', 'Small washable mark.'), significant('hole', 'Large hole.', 'back')], 'Major hole outweighs the minor stain.')],
-  ['minor scratch + fading', assessable('C', [minor('scratch', 'Light scratch.'), significant('fading', 'Faded patch.', 'back')], 'Fading makes this C regardless of the minor scratch.')],
-  ['minor hole + discolouration', assessable('C', [minor('hole', 'Pin-sized hole.', 'hem'), significant('fading', 'Discoloured patch.', 'underarm')], 'Discolouration makes this C regardless of the minor hole.')],
-  ['multiple minor repairable defects', assessable('B', [minor('stain', 'Small washable mark.'), minor('scratch', 'Light scratch.', 'sleeve')], 'Minor stain and minor scratch; both repairable.')],
+  // Grade A — good condition
+  ['clean, intact, ready to wear', assessable('A', [], 'No qualifying defects are clearly visible in the assessable areas.')],
+  ['normal wrinkles and fabric texture only', assessable('A', [], 'Only normal storage wrinkles and fabric texture; no qualifying defects visible.')],
+  // Grade B — imperfect but wearable
+  ['minor/limited stain', assessable('B', [minor('stain', 'Small mark.')], 'Small stain on front; garment remains wearable.')],
+  ['minor localized fading', assessable('B', [minor('fading', 'Slight localized fading.', 'shoulder')], 'Minor fading on shoulder; remains wearable.')],
+  ['minor scratch / scuff', assessable('B', [minor('scuff', 'Light scuff.', 'elbow')], 'Light scuff on elbow; remains wearable.')],
+  ['limited fraying', assessable('B', [minor('fraying', 'Light fraying.', 'cuff')], 'Limited fraying at cuff; remains wearable.')],
+  ['small hole not affecting wearability', assessable('B', [minor('hole', 'Pin-sized hole.', 'hem')], 'Small hole at hem; remains wearable.')],
+  ['missing button', assessable('B', [minor('other', 'One button missing.', 'placket')], 'One missing button; remains wearable.')],
+  ['multiple minor defects, still wearable', assessable('B', [minor('stain', 'Small mark.'), minor('scratch', 'Light scratch.', 'sleeve')], 'Small stain and light scratch; combined effect still wearable.')],
+  ['significant-labelled defect, still wearable (severity never decides grade)', assessable('B', [significant('fading', 'Noticeable faded patch.', 'back')], 'Noticeable fading on back; garment remains wearable.')],
+  // Grade C — poor condition / substantial damage
+  ['substantial hole compromising wearability', assessable('C', [significant('hole', 'Large hole.', 'back')], 'Large hole in back panel; unsuitable for wear without repair.')],
+  ['substantial tear', assessable('C', [significant('tear', 'Long tear along seam.', 'side seam')], 'Long tear along side seam; unsuitable for wear without repair.')],
+  ['severe structural damage', assessable('C', [significant('structural_damage', 'Collar detached.', 'collar')], 'Collar detached; unsuitable for wear without repair.')],
+  ['extensive fraying', assessable('C', [significant('fraying', 'Extensive fraying.', 'hem and cuffs')], 'Extensive fraying compromises the garment.')],
+  ['substantial fading materially compromising appearance', assessable('C', [significant('fading', 'Widespread fading.', 'whole garment')], 'Widespread fading materially compromises overall appearance.')],
+  ['substantial staining', assessable('C', [significant('stain', 'Large heavy stains.', 'front and back')], 'Heavy staining materially compromises condition.')],
+  ['combined defects making it unwearable', assessable('C', [minor('stain', 'Small mark.'), significant('hole', 'Large hole.', 'back')], 'Large hole makes the garment unsuitable for wear without repair.')],
 ]
 
 describe('processGradingJob — A/B/C contract scenarios (prompt v2)', () => {
@@ -569,39 +567,38 @@ describe('processGradingJob — A/B/C contract scenarios (prompt v2)', () => {
   })
 
   it.each([
-    ['A', 'C'],
-    ['B', 'C'],
-    ['C', 'A'],
-    ['C', 'B'],
-  ] as const)('declared %s, observed %s → Mismatch', async (declared, observed) => {
+    ['A', assessable('C', [significant('hole', 'Large hole.')], 'Fixture.')],
+    ['B', assessable('C', [significant('tear', 'Long tear.')], 'Fixture.')],
+    ['C', assessable('A', [], 'Fixture.')],
+    ['C', assessable('B', [minor('stain', 'Small mark.')], 'Fixture.')],
+  ])('declared %s with a different observed grade → Mismatch', async (declared, response) => {
     vi.mocked(createServiceRoleClient).mockReturnValue(buildMockSupabase(baseScript({}, declared)) as any)
-    mockCompletion(assessable(observed, [], 'Fixture.'))
+    mockCompletion(response)
 
     const result = await processGradingJob('job-1')
 
     expect(result).toMatchObject({ success: true, verificationResult: 'Mismatch' })
   })
 
-  it('sends the v2 (A/B/C) prompt as the system message', async () => {
+  it('sends the v2 prompt as the system message', async () => {
     vi.mocked(createServiceRoleClient).mockReturnValue(buildMockSupabase(baseScript({}, 'A')) as any)
     mockCompletion(assessable('A', [], 'Fine.'))
 
     await processGradingJob('job-1')
 
     const system = mockCreate.mock.calls[0][0].messages.find((m: { role: string }) => m.role === 'system')
-    expect(system.content).toContain('Determine one of three possible grades')
+    expect(system.content).toContain('### Grade B — Imperfect but wearable')
     expect(system.content).toContain('"observed_grade": "A" | "B" | "C" | null')
   })
 })
 
 describe('processGradingJob — uncertainty contract preserved (prompt v2)', () => {
   it.each([
-    ['important area obscured', 'The back panel is obscured by a hand.'],
-    ['relevant area too dark', 'The front close-up is too dark to inspect.'],
-    ['substantially blurred images', 'Shots 2 and 3 are substantially blurred.'],
-    ['important area outside the frame', 'The lower back is outside the frame.'],
-    ['visible stain whose severity cannot be determined', 'A stain is visible on the front but the close-up is too low-resolution to tell whether it is surface-level or set-in.'],
-  ])('%s → Uncertain, observed_grade null', async (_name, reason) => {
+    ['important area obscured or outside the frame', 'The lower back is outside the frame.', []],
+    ['relevant areas too dark or substantially blurred', 'The front close-up is too dark and blurred to inspect.', []],
+    ['suspected defect indistinguishable from a shadow', 'A dark patch on the front cannot be distinguished from a shadow.', []],
+    ['C threshold not established, confirmed defect still reported', 'A tear is visible but the back is out of frame, so overall condition cannot be established.', [significant('tear', 'Tear near hem.', 'hem')]],
+  ])('%s → Uncertain, observed_grade null', async (_name, reason, defects) => {
     for (const declared of ['A', 'B', 'C']) {
       const supabase = buildMockSupabase(baseScript({}, declared))
       vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
@@ -610,7 +607,7 @@ describe('processGradingJob — uncertainty contract preserved (prompt v2)', () 
         assessment_status: 'uncertain',
         confidence: 0.3,
         assessment: null,
-        defects_found: [],
+        defects_found: defects,
         uncertainty_reason: reason,
       })
 
@@ -620,6 +617,7 @@ describe('processGradingJob — uncertainty contract preserved (prompt v2)', () 
       const completed = supabase.updates.find((u) => u.payload.status === 'Completed')!.payload
       expect(completed.observed_grade).toBeNull()
       expect(completed.uncertainty_reason).toBe(reason)
+      expect(completed.defects_found).toEqual(defects)
     }
   })
 
@@ -638,11 +636,11 @@ describe('processGradingJob — uncertainty contract preserved (prompt v2)', () 
 
 describe('processGradingJob — grade/defect consistency (prompt v2)', () => {
   it.each([
-    ['A with a minor defect', assessable('A', [minor('stain', 'Small mark.')], 'Fixture.')],
-    ['B with fading', assessable('B', [minor('fading', 'Faded patch.')], 'Fixture.')],
-    ['B with a significant defect', assessable('B', [minor('stain', 'Small mark.'), significant('hole', 'Large hole.')], 'Fixture.')],
+    ['A with a defect', assessable('A', [minor('stain', 'Small mark.')], 'Fixture.')],
+    ['B with no defects', assessable('B', [], 'Fixture.')],
+    ['C with no defects', assessable('C', [], 'Fixture.')],
   ])('%s → job fails contract validation; the grade is never corrected or persisted', async (_name, response) => {
-    const supabase = buildMockSupabase(baseScript({}, 'C'))
+    const supabase = buildMockSupabase(baseScript({}, 'B'))
     vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
     mockCompletion(response)
 

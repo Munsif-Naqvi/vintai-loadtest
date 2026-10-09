@@ -164,7 +164,16 @@ describe('AI grading contract — accepts the same A/B/C grades as declared_grad
     uncertainty_reason: null,
   }
 
-  it.each(['A', 'B', 'C'])('accepts AI observed_grade %s', (grade) => {
-    expect(gradingResponseSchema.safeParse({ ...base, observed_grade: grade }).success).toBe(true)
+  // Grade B/C responses must list at least one defect (prompt v2).
+  const defect = { type: 'stain', location: 'front', description: 'Fixture.', severity: 'minor' }
+
+  it.each([
+    ['A', []],
+    ['B', [defect]],
+    ['C', [defect]],
+  ])('accepts AI observed_grade %s', (grade, defects) => {
+    expect(
+      gradingResponseSchema.safeParse({ ...base, observed_grade: grade, defects_found: defects }).success
+    ).toBe(true)
   })
 })
