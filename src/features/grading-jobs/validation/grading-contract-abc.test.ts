@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gradingResponseSchema, minimumGradeForDefect } from './grading-response'
+import { gradingResponseSchema } from './grading-response'
 import { gradingResultBroadcastPayloadSchema } from '@/features/live-sessions/validation/grading-result-broadcast'
 import {
   CURRENT_GRADING_PROMPT_VERSION,
@@ -7,7 +7,10 @@ import {
 } from '../ai/prompts/prompt-version'
 import { GRADING_PROMPT_V1 } from '../ai/prompts/v1'
 
-// A/B/C grading contract (prompt v2, 2026-10-08).
+// A/B/C grading contract (prompt v2): graded on overall condition and
+// wearability; severity describes a defect but never decides the grade.
+
+const defect = (type: string, severity: string) => ({ type, location: 'front', description: 'Fixture.', severity })
 
 const assessable = {
   assessment_status: 'assessable',
@@ -18,8 +21,12 @@ const assessable = {
 }
 
 describe('gradingResponseSchema — A/B/C output contract', () => {
-  it.each(['A', 'B', 'C'])('accepts assessable observed_grade %s', (grade) => {
-    const parsed = gradingResponseSchema.safeParse({ ...assessable, observed_grade: grade })
+  it.each([
+    ['A', []],
+    ['B', [defect('stain', 'minor')]],
+    ['C', [defect('hole', 'significant')]],
+  ])('accepts assessable observed_grade %s', (grade, defects) => {
+    const parsed = gradingResponseSchema.safeParse({ ...assessable, observed_grade: grade, defects_found: defects })
     expect(parsed.success).toBe(true)
   })
 
@@ -58,42 +65,26 @@ describe('gradingResponseSchema — A/B/C output contract', () => {
   })
 })
 
-describe('grade/defect consistency floor', () => {
-  const defect = (type: string, severity: string) => ({ type, location: 'front', description: 'Fixture.', severity })
+describe('grade/defect consistency (prompt v2)', () => {
   const response = (grade: string, defects: object[]) => ({ ...assessable, observed_grade: grade, defects_found: defects })
-
-  it.each([
-    ['fading', 'minor', 'C'],
-    ['fading', 'significant', 'C'],
-    ['hole', 'significant', 'C'],
-    ['tear', 'significant', 'C'],
-    ['fraying', 'significant', 'C'],
-    ['scuff', 'significant', 'C'],
-    ['structural_damage', 'significant', 'C'],
-    ['stain', 'minor', 'B'],
-    ['hole', 'minor', 'B'],
-    ['other', 'minor', 'B'],
-  ] as const)('%s (%s) requires at least grade %s', (type, severity, floor) => {
-    expect(minimumGradeForDefect(defect(type, severity) as never)).toBe(floor)
-  })
 
   it.each([
     ['A, no defects', 'A', []],
     ['B, minor defects', 'B', [defect('stain', 'minor'), defect('scratch', 'minor')]],
+    ['B, minor fading (fading no longer forces C)', 'B', [defect('fading', 'minor')]],
+    ['B, a significant defect (severity never decides the grade)', 'B', [defect('hole', 'significant')]],
     ['C, significant defect', 'C', [defect('hole', 'significant')]],
-    ['C, fading', 'C', [defect('fading', 'significant')]],
-    ['C, significant + minor defects', 'C', [defect('hole', 'significant'), defect('stain', 'minor')]],
-    ['C, minor defects only (floor allows a higher grade)', 'C', [defect('stain', 'minor')]],
+    ['C, substantial fading', 'C', [defect('fading', 'significant')]],
+    ['C, minor defects whose combined effect is judged poor condition', 'C', [defect('stain', 'minor'), defect('fraying', 'minor')]],
   ])('valid: %s', (_name, grade, defects) => {
     expect(gradingResponseSchema.safeParse(response(grade, defects)).success).toBe(true)
   })
 
   it.each([
     ['A + minor defect', 'A', [defect('stain', 'minor')]],
-    ['A + fading', 'A', [defect('fading', 'significant')]],
-    ['B + fading', 'B', [defect('fading', 'minor')]],
-    ['B + significant defect', 'B', [defect('hole', 'significant')]],
-    ['B + minor and significant defects', 'B', [defect('stain', 'minor'), defect('tear', 'significant')]],
+    ['A + fading', 'A', [defect('fading', 'minor')]],
+    ['B with no defects', 'B', []],
+    ['C with no defects', 'C', []],
   ])('invalid: %s', (_name, grade, defects) => {
     const parsed = gradingResponseSchema.safeParse(response(grade, defects))
     expect(parsed.success).toBe(false)
@@ -148,58 +139,46 @@ describe('grading prompt versions', () => {
     expect(GRADING_PROMPT_V1).toContain('Determine one of two possible grades')
   })
 
-  it('v2 defines A, B and C and the A/B/C output contract', () => {
-    expect(v2).toContain('Determine one of three possible grades')
-    expect(v2).toContain('**Grade A**')
-    expect(v2).toContain('**Grade B**')
-    expect(v2).toContain('**Grade C**')
-    expect(v2).toContain('"observed_grade": "A" | "B" | "C" | null')
-    expect(v2).toContain('observed_grade must be "A", "B", or "C"')
+  it('v2 defines A, B and C by overall condition and wearability', () => {
+    expect(v2).toContain('### Grade A — Good condition')
+    expect(v2).toContain('### Grade B — Imperfect but wearable')
+    expect(v2).toContain('### Grade C — Poor condition / substantial damage')
+    expect(v2).toContain('A garment that remains suitable for ordinary wear without repair must not be graded C.')
+    expect(v2).toContain('Minor fading, for example, can be Grade B')
+    expect(v2).toContain('Multiple minor defects do not automatically make a garment C.')
+    expect(v2).toContain("Do not use or infer the supplier's declared grade.")
   })
 
-  it('v2 carries the severity rules and precedence examples', () => {
-    expect(v2).toContain('Any visible fading/discolouration → C.')
-    expect(v2).toContain('If multiple defects are present, the highest applicable grade wins.')
-    for (const example of [
-      'Minor washable stain → B',
-      'Minor stain + major hole → C',
-      'Minor scratch + fading → C',
-      'Minor hole + discolouration → C',
-      'Clean item with normal wrinkles → A',
-    ]) {
-      expect(v2).toContain(example)
-    }
-    expect(v2).toContain('Do not downgrade a C item to B because another defect is minor.')
+  it('v2 states that severity never determines the grade', () => {
+    expect(v2).toContain("Severity describes the defect itself; it does not independently determine the garment's grade.")
+    expect(v2).toContain("A defect's `severity` alone must never determine the grade.")
   })
 
-  it('v2 preserves the uncertainty, defect-type and confidence contracts', () => {
+  it('v2 carries the defect, uncertainty and consistency rules', () => {
     for (const cue of [
-      'An important area is obscured',
-      'A relevant area is too dark to inspect',
-      'The images are substantially blurred',
-      'A potentially important area is outside the frame',
-      'Do not return uncertain merely because of minor ambiguity',
-      'stain, fading, hole, tear, fraying, scratch, scuff, structural_damage, other',
-      'Do not record shadows as stains',
-      'number from 0.0 to 1.0',
+      'Record visible colour fading or discolouration as `fading`.',
+      'Do not claim that a stain will or will not wash out.',
+      'Do not use arbitrary physical measurements',
+      'An important area is obscured or outside the frame.',
+      'Relevant areas are too dark or substantially blurred.',
+      'A suspected defect cannot reliably be distinguished from a shadow, texture, or imaging artefact.',
+      'The available images do not establish whether the garment\'s overall condition meets the Grade C threshold.',
+      'Grade A: `defects_found` must be empty.',
+      'Return a confidence score from 0.0 to 1.0',
       'Do not artificially lower confidence',
     ]) {
       expect(v2).toContain(cue)
     }
   })
 
-  it('v2 carries the severity, stain and discolouration decisions', () => {
-    expect(v2).toContain('Do not estimate or rely on physical measurements')
-    expect(v2).toContain('Do not claim that a stain will or will not wash out.')
-    expect(v2).toContain('Any colour fading or discolouration is always "significant".')
-    expect(v2).toContain('Record any colour fading or discolouration as type "fading".')
-    expect(v2).toContain('enough evidence to determine whether it is minor or significant, return an uncertain result')
+  it('v2 output contract includes C and per-defect severity', () => {
+    expect(v2).toContain('"observed_grade": "A" | "B" | "C" | null')
     expect(v2).toContain('"severity": "minor" | "significant"')
-    expect(v2).toContain('Grade A: defects_found must be empty.')
+    expect(v2).toContain('`observed_grade` must be A, B, or C')
   })
 
-  it('v2 no longer carries the v1 rule that any stain or any hole is a qualifying B', () => {
-    expect(v2).not.toContain('Staining of any kind')
-    expect(v2).not.toContain('Holes or tears of any size')
+  it('v2 no longer contains the earlier "fading is always C" draft rules', () => {
+    expect(v2).not.toContain('Any visible fading/discolouration → C.')
+    expect(v2).not.toContain('Any colour fading or discolouration is always "significant".')
   })
 })

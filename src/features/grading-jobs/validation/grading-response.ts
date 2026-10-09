@@ -18,10 +18,10 @@ export const DEFECT_TYPES = [
   'other',
 ] as const
 
-// Prompt v2 (2026-10-08): every defect carries the model's own severity
-// judgement, so the grade/defect consistency check below can be
-// deterministic — a defect type alone (e.g. "hole") doesn't say whether
-// it is B-level or C-level.
+// Prompt v2: every defect carries the model's own severity judgement.
+// Severity describes the defect only — per the v2 contract it never
+// determines the grade on its own, so it is not used in the grade check
+// below.
 export const DEFECT_SEVERITIES = ['minor', 'significant'] as const
 export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number]
 
@@ -36,15 +36,6 @@ export type DefectObservation = z.infer<typeof defectObservationSchema>
 
 const OBSERVED_GRADES = ['A', 'B', 'C'] as const
 export type ObservedGrade = (typeof OBSERVED_GRADES)[number]
-
-const GRADE_RANK: Record<ObservedGrade, number> = { A: 0, B: 1, C: 2 }
-
-// Minimum grade a single confirmed defect requires: any fading/
-// discolouration or any significant defect is C-level; any other
-// (minor) defect is B-level. Exported so the rule is testable on its own.
-export function minimumGradeForDefect(defect: DefectObservation): ObservedGrade {
-  return defect.type === 'fading' || defect.severity === 'significant' ? 'C' : 'B'
-}
 
 const ASSESSMENT_STATUSES = ['assessable', 'uncertain'] as const
 export type AssessmentStatus = (typeof ASSESSMENT_STATUSES)[number]
@@ -62,11 +53,13 @@ const gradingResponseShape = z.object({
 // Cross-field invariants from the contract (section 7):
 //   assessable -> observed_grade in {A, B, C}, uncertainty_reason = null
 //   uncertain  -> observed_grade = null, uncertainty_reason != null
-// Plus the grade/defect consistency floor (prompt v2): an assessable
-// observed_grade must be at least the highest minimumGradeForDefect()
-// across defects_found. A lower grade is a contract violation — the job
-// fails rather than the grade being silently corrected, so the model's
-// output stays auditable as-is.
+// Plus the mechanical part of prompt v2's grade/defect consistency rules:
+//   A    -> defects_found empty
+//   B, C -> defects_found non-empty
+// B vs C is a wearability judgement the model makes from overall
+// condition (not from defect type or severity), so it is not checked
+// here. A violation fails the job rather than the grade being silently
+// corrected, so the model's output stays auditable as-is.
 // defects_found is intentionally NOT constrained by assessment_status —
 // the contract explicitly allows confirmed defects alongside an overall
 // uncertain result.
@@ -87,18 +80,19 @@ export const gradingResponseSchema = gradingResponseShape.superRefine((data, ctx
       })
     }
 
-    if (data.observed_grade !== null) {
-      const floor = data.defects_found
-        .map(minimumGradeForDefect)
-        .reduce<ObservedGrade>((max, g) => (GRADE_RANK[g] > GRADE_RANK[max] ? g : max), 'A')
-
-      if (GRADE_RANK[data.observed_grade] < GRADE_RANK[floor]) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `observed_grade "${data.observed_grade}" is inconsistent with defects_found, which require at least grade "${floor}".`,
-          path: ['observed_grade'],
-        })
-      }
+    if (data.observed_grade === 'A' && data.defects_found.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'observed_grade "A" is inconsistent with defects_found, which must be empty for grade A.',
+        path: ['observed_grade'],
+      })
+    }
+    if ((data.observed_grade === 'B' || data.observed_grade === 'C') && data.defects_found.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `observed_grade "${data.observed_grade}" is inconsistent with defects_found, which must contain at least one defect for grade ${data.observed_grade}.`,
+        path: ['observed_grade'],
+      })
     }
   }
 
