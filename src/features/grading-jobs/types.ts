@@ -33,6 +33,14 @@ export type CreateGradingJobResult =
   | { success: true; gradingJobId: string }
   | { success: false; error: string }
 
+// cancelGradingJob() reports whether the job is now persisted as
+// Cancelled. alreadyFinished distinguishes "it completed/failed before
+// the cancel landed" (nothing left to cancel) from a cancel that simply
+// failed and can be retried.
+export type CancelGradingJobResult =
+  | { success: true }
+  | { success: false; error: string; alreadyFinished?: true }
+
 // Domain type for public.grading_jobs, reflecting the finalized AI
 // observation contract (Milestone 4.9.1) and the finalized AI response
 // contract (Milestone 5.2). observed_grade/assessment_status/
@@ -52,7 +60,9 @@ export type VerificationResult = 'Match' | 'Mismatch' | 'Uncertain'
 
 // Matches the existing public.grading_job_status enum. Unchanged by this
 // milestone.
-export type GradingJobStatus = 'Pending' | 'Processing' | 'Completed' | 'Failed'
+// Cancelled (2026-10-11): supplier-initiated terminal state, reachable
+// from Pending or Processing via cancel_grading_job().
+export type GradingJobStatus = 'Pending' | 'Processing' | 'Completed' | 'Failed' | 'Cancelled'
 
 export interface GradingJob {
   id: string

@@ -118,6 +118,15 @@ export function LiveGradingResultViewer({
         }
  
         setIsGradingInProgress(false)
+
+        // A cancelled inspection has no result to show — clear the
+        // "Verifying…" state and render nothing, same as before grading
+        // started.
+        if (payload.result.status === 'Cancelled') {
+          setResult(null)
+          return
+        }
+
         setResult(payload.result as GradingJobResult)
       })
       .subscribe()

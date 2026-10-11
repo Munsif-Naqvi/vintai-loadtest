@@ -1,0 +1,11 @@
+-- Add 'Cancelled' as a terminal grading_job_status.
+--
+-- Kept in its own migration: Postgres does not allow a newly added enum
+-- value to be used in the same transaction that adds it, and the next
+-- migration (20261011120100_grading_job_cancellation.sql) uses it.
+--
+-- Additive only. Existing states keep their meaning:
+--   Pending -> Processing -> Completed | Failed
+-- Cancelled is a supplier-initiated terminal state reachable from
+-- Pending or Processing (see cancel_grading_job()).
+alter type public.grading_job_status add value if not exists 'Cancelled';

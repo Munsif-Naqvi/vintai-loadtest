@@ -1,10 +1,11 @@
 'use client'
 
-import { startTransition, useActionState, useEffect, useState, type RefObject } from 'react'
+import { startTransition, useActionState, useEffect, useState, useTransition, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { startLiveGradingJob } from '../actions/start-live-grading-job'
 import { captureGradingJobMedia } from '@/features/grading-jobs/actions/capture-grading-job-media'
+import { cancelGradingJob } from '@/features/grading-jobs/actions/cancel-grading-job'
 import type {
   StartLiveGradingJobResult,
 } from '../types'
@@ -63,12 +64,22 @@ const SHOTS = [
 // unmodified — same validation, upload, grading_job_media RPC, and (on
 // the 3rd image) processGradingJob() invocation as the standalone route.
 // No second AI-processing path exists anywhere in this component.
+//
+// Explicit submission (2026-10-11): the 3rd frame is held locally after
+// capture and only uploaded — which is what triggers grading — when the
+// supplier taps "Start Analysis". Same pattern as GradingCaptureCamera.
 export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: LiveGradingPanelProps) {
   const [isInspecting, setIsInspecting] = useState(false)
   const [gradingJobId, setGradingJobId] = useState<string | null>(null)
   const [capturedCount, setCapturedCount] = useState(0)
   const [gradingResult, setGradingResult] = useState<GradingJobResult | null>(null)
   const [captureError, setCaptureError] = useState<string | null>(null)
+  // The 3rd shot, captured but not yet uploaded — see the comment above.
+  const [pendingFinalImage, setPendingFinalImage] = useState<File | null>(null)
+  const [isCancelling, startCancelTransition] = useTransition()
+  // Shown on the start screen after the panel closes because of a
+  // cancellation, so the supplier knows what happened to the last job.
+  const [closedNotice, setClosedNotice] = useState<string | null>(null)
 
   const startGradingForThisSession = startLiveGradingJob.bind(null, sessionId)
   const [startState, startAction, isStarting] = useActionState<
@@ -93,8 +104,10 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
   )
 
   const isComplete = capturedCount >= TOTAL_IMAGES
+  const isReadyToSubmit = capturedCount === TOTAL_IMAGES - 1 && pendingFinalImage !== null
 
   async function handleStartGrading() {
+    setClosedNotice(null)
     const formData = new FormData()
     startTransition(() => {
       startAction(formData)
@@ -120,6 +133,9 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     if (captureState?.success) {
       setCapturedCount(captureState.imageNumber)
       setCaptureError(null)
+      if (captureState.complete) {
+        setPendingFinalImage(null)
+      }
       if (captureState.grading) {
         setGradingResult(captureState.grading)
       }
@@ -141,6 +157,28 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     }
 
     const file = new File([frame], 'capture.jpg', { type: 'image/jpeg' })
+
+    // The 3rd shot is never uploaded on capture — it waits for an
+    // explicit "Start Analysis" tap (handleStartAnalysis).
+    if (capturedCount === TOTAL_IMAGES - 1) {
+      setPendingFinalImage(file)
+      return
+    }
+
+    submitImage(file)
+  }
+
+  function handleStartAnalysis() {
+    // Guarded as well as disabled: never submit without all three shots,
+    // and never twice while a submission is in flight.
+    if (!isReadyToSubmit || !pendingFinalImage || isCapturing) {
+      return
+    }
+    setCaptureError(null)
+    submitImage(pendingFinalImage)
+  }
+
+  function submitImage(file: File) {
     const formData = new FormData()
     formData.set('file', file)
 
@@ -160,6 +198,35 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     setCapturedCount(0)
     setGradingResult(null)
     setCaptureError(null)
+    setPendingFinalImage(null)
+  }
+
+  // Cancel persists the cancellation (cancel_grading_job()) before
+  // closing the panel — previously it only reset local state, leaving
+  // the job Pending, which then blocked every new attempt for this
+  // presentation. The panel only closes once the server confirms; on any
+  // other failure it stays open with the error so nothing is falsely
+  // reported as cancelled. Disabled while a capture/analysis request is
+  // in flight: Next.js runs a client's Server Actions one at a time, so
+  // a cancel tapped then would only run after analysis had finished.
+  function handleCancel() {
+    if (!gradingJobId || isCapturing || isCancelling) {
+      return
+    }
+    const jobId = gradingJobId
+    setCaptureError(null)
+    startCancelTransition(async () => {
+      const result = await cancelGradingJob(jobId)
+      if (result.success) {
+        handleClose()
+        setClosedNotice('Grading cancelled. You can start a new inspection.')
+      } else if (result.alreadyFinished) {
+        handleClose()
+        setClosedNotice(result.error)
+      } else {
+        setCaptureError(result.error)
+      }
+    })
   }
 
   // Restyled (Stage 10 — Supplier Live Workspace migration) to match the
@@ -176,6 +243,7 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
           Run AI grading to verify this item against its declared grade. VintAI captures 3
           photos from your live feed, no second camera needed.
         </p>
+        {closedNotice && <p className="text-muted-foreground text-xs">{closedNotice}</p>}
         <Button type="button" className="w-full" onClick={handleStartGrading} disabled={isStarting}>
           {isStarting ? 'Starting…' : 'Start AI grading'}
         </Button>
@@ -188,7 +256,6 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     )
   }
 
-  const isSubmittingThirdImage = isCapturing && capturedCount === TOTAL_IMAGES - 1
 
   return (
     <div className="flex flex-col gap-3" data-presentation-id={presentationId}>
@@ -196,10 +263,18 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
         <>
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold">
-              Shot {capturedCount + 1} of {TOTAL_IMAGES} ({SHOTS[capturedCount].label})
+              {isReadyToSubmit
+                ? `${TOTAL_IMAGES} of ${TOTAL_IMAGES} shots captured`
+                : `Shot ${capturedCount + 1} of ${TOTAL_IMAGES} (${SHOTS[capturedCount].label})`}
             </p>
-            <Button type="button" variant="ghost" size="sm" onClick={handleClose}>
-              Cancel
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleCancel}
+              disabled={isCapturing || isCancelling}
+            >
+              {isCancelling ? 'Cancelling…' : 'Cancel'}
             </Button>
           </div>
 
@@ -208,7 +283,7 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
               <div
                 key={index}
                 className={`h-1 flex-1 rounded-full ${
-                  index < capturedCount
+                  index < capturedCount || isReadyToSubmit
                     ? 'bg-primary'
                     : index === capturedCount
                       ? 'bg-brand-amber'
@@ -218,11 +293,34 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
             ))}
           </div>
 
-          <p className="text-muted-foreground text-xs">{SHOTS[capturedCount].instruction}</p>
+          {isReadyToSubmit ? (
+            <>
+              <p className="text-success text-xs font-medium">
+                All {TOTAL_IMAGES} shots captured. Ready for analysis.
+              </p>
+              <Button
+                type="button"
+                className="w-full"
+                onClick={handleStartAnalysis}
+                disabled={isCapturing || isCancelling}
+              >
+                {isCapturing ? 'Analyzing item…' : 'Start Analysis'}
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-muted-foreground text-xs">{SHOTS[capturedCount].instruction}</p>
 
-          <Button type="button" className="w-full" onClick={handleCapture} disabled={isCapturing}>
-            {isSubmittingThirdImage ? 'Analyzing item…' : isCapturing ? 'Saving…' : 'Capture'}
-          </Button>
+              <Button
+                type="button"
+                className="w-full"
+                onClick={handleCapture}
+                disabled={isCapturing || isCancelling}
+              >
+                {isCapturing ? 'Saving…' : 'Capture'}
+              </Button>
+            </>
+          )}
 
           {captureError && (
             <p role="alert" className="text-destructive text-sm">
@@ -258,6 +356,10 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
 function GradingResultSummary({ result }: { result: GradingJobResult }) {
   if (result.status === 'Pending' || result.status === 'Processing') {
     return <p className="text-muted-foreground text-sm">Grading is still in progress.</p>
+  }
+
+  if (result.status === 'Cancelled') {
+    return <p className="text-muted-foreground text-sm">This grading job was cancelled.</p>
   }
 
   if (result.status === 'Failed') {

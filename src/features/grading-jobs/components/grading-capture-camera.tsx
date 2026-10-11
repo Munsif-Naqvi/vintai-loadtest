@@ -27,6 +27,13 @@ const SHOT_LABELS = ['Full garment', 'Front close-up', 'Back of garment']
 // Intentionally minimal, per the milestone: no angle guidance, no
 // frame-quality checks, no retake flow. Camera opens automatically, but
 // no image is ever captured without an explicit tap on Capture.
+//
+// Explicit submission (2026-10-11): shots 1 and 2 upload on capture as
+// before, but shot 3 is held locally. The supplier sees that all three
+// are captured and taps "Start Analysis" to upload it — that upload is
+// what makes captureGradingJobMedia run grading, so the Server Action
+// and job lifecycle are unchanged; only the moment the 3rd upload
+// happens moves from "on capture" to "on Start Analysis".
 export function GradingCaptureCamera({
   gradingJobId,
   liveSessionId,
@@ -37,6 +44,8 @@ export function GradingCaptureCamera({
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [capturedCount, setCapturedCount] = useState(initialCapturedCount)
   const [gradingResult, setGradingResult] = useState<GradingJobResult | null>(null)
+  // The 3rd shot, captured but not yet uploaded — see the comment above.
+  const [pendingFinalImage, setPendingFinalImage] = useState<File | null>(null)
 
   const captureForThisJob = captureGradingJobMedia.bind(null, gradingJobId)
   const [state, formAction, isPending] = useActionState<
@@ -47,6 +56,7 @@ export function GradingCaptureCamera({
   const [cameraStarted, setCameraStarted] = useState(false)
 
   const isComplete = capturedCount >= TOTAL_IMAGES
+  const isReadyToSubmit = capturedCount === TOTAL_IMAGES - 1 && pendingFinalImage !== null
 
   // Requesting the camera only in response to an explicit tap, rather
   // than automatically on mount, is the cross-browser-safe pattern —
@@ -90,13 +100,15 @@ export function GradingCaptureCamera({
     }
   }
 
+  // The camera is no longer needed once all three shots exist — whether
+  // the 3rd is still held locally (ready to submit) or already uploaded.
   useEffect(() => {
-    if (isComplete) {
+    if (isComplete || isReadyToSubmit) {
       streamRef.current?.getTracks().forEach((track) => track.stop())
       streamRef.current = null
       setCameraStarted(false)
     }
-  }, [isComplete])
+  }, [isComplete, isReadyToSubmit])
 
   useEffect(() => {
     return () => {
@@ -108,6 +120,9 @@ export function GradingCaptureCamera({
   useEffect(() => {
     if (state?.success) {
       setCapturedCount(state.imageNumber)
+      if (state.complete) {
+        setPendingFinalImage(null)
+      }
       if (state.grading) {
         setGradingResult(state.grading)
       }
@@ -137,6 +152,27 @@ export function GradingCaptureCamera({
     }
 
     const file = new File([blob], 'capture.jpg', { type: 'image/jpeg' })
+
+    // The 3rd shot is never uploaded on capture — it waits for an
+    // explicit "Start Analysis" tap (handleStartAnalysis).
+    if (capturedCount === TOTAL_IMAGES - 1) {
+      setPendingFinalImage(file)
+      return
+    }
+
+    submitImage(file)
+  }
+
+  function handleStartAnalysis() {
+    // Guarded as well as disabled: never submit without all three shots,
+    // and never twice while a submission is in flight.
+    if (!isReadyToSubmit || !pendingFinalImage || isPending) {
+      return
+    }
+    submitImage(pendingFinalImage)
+  }
+
+  function submitImage(file: File) {
     const formData = new FormData()
     formData.set('file', file)
 
@@ -180,13 +216,61 @@ export function GradingCaptureCamera({
     )
   }
 
+  if (isReadyToSubmit) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-success text-sm font-medium">
+          {TOTAL_IMAGES} of {TOTAL_IMAGES} images captured. Ready for analysis.
+        </p>
+
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {SHOT_LABELS.map((label, index) => (
+            <li key={label} className="flex items-center gap-2">
+              <span aria-hidden="true" className="text-success font-bold">
+                ✓
+              </span>
+              <span>
+                Shot {index + 1}: {label}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <Button type="button" onClick={handleStartAnalysis} disabled={isPending}>
+          {isPending ? 'Analyzing…' : 'Start Analysis'}
+        </Button>
+
+        {state?.success === false && (
+          <p role="alert" className="text-sm text-destructive">
+            {state.error}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         Shot {capturedCount + 1} of {TOTAL_IMAGES} ({SHOT_LABELS[capturedCount]})
       </p>
 
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-muted">
+      {/* Mobile framing (2026-10-11): the 3:4 preview used to size from
+          the column width alone (w-full), making it ~460px tall on a
+          phone. Together with the sticky app header and the page title,
+          that pushed Capture below the fold, and scrolling down to reach
+          it slid the top of the preview under the sticky header. The
+          width is now also capped by the viewport height, so the whole
+          page — header, title, shot label, preview, Capture — fits in
+          one screen without scrolling. The box stays 3:4 (it just gets
+          narrower on short screens); the video inside is still
+          object-contain, so the full camera frame that gets captured is
+          what's shown. svh, not dvh, so the size doesn't jump as mobile
+          browser toolbars show/hide. The subtracted height is the fixed
+          chrome around the preview: AppShell header (48px / 52px at
+          content:), main padding, page title, shot label, gaps and the
+          Capture button. */}
+      <div className="relative mx-auto aspect-[3/4] w-full max-w-[calc((100svh-16rem-env(safe-area-inset-bottom,0px))*3/4)] overflow-hidden rounded-md bg-muted content:max-w-[calc((100svh-16.75rem-env(safe-area-inset-bottom,0px))*3/4)]">
         {/* Always mounted, regardless of cameraStarted/cameraError — if
             this were conditionally rendered only once the stream exists,
             videoRef.current would still be null at the moment
@@ -256,6 +340,14 @@ function GradingResultCard({ result }: { result: GradingJobResult }) {
     return (
       <Card className="w-full border-none p-3.5 text-sm">
         <p className="text-muted-foreground">Grading is still in progress.</p>
+      </Card>
+    )
+  }
+
+  if (result.status === 'Cancelled') {
+    return (
+      <Card className="w-full border-none p-3.5 text-sm">
+        <p className="text-muted-foreground">This grading job was cancelled.</p>
       </Card>
     )
   }

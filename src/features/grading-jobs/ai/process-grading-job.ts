@@ -67,6 +67,27 @@ export async function processGradingJob(
     return { success: false as const, gradingJobId, reason }
   }
 
+  // A supplier can cancel a job while it's Pending or Processing
+  // (cancel_grading_job()). Every transition below is conditional on the
+  // status this invocation expects, so a cancelled job is never moved
+  // back to Processing/Completed/Failed — the update just affects no
+  // rows. This only distinguishes that case so the caller gets an
+  // accurate reason, rather than a generic "could not be persisted".
+  async function wasCancelled() {
+    const { data } = await supabase
+      .from('grading_jobs')
+      .select('status')
+      .eq('id', gradingJobId)
+      .single<{ status: string }>()
+    return data?.status === 'Cancelled'
+  }
+
+  const CANCELLED_RESULT = {
+    success: false as const,
+    gradingJobId,
+    reason: 'Grading job was cancelled.',
+  }
+
   // ---------------------------------------------------------------------
   // 1. Load the grading job
   // ---------------------------------------------------------------------
@@ -190,6 +211,9 @@ export async function processGradingJob(
     .select('id')
 
   if (markProcessingError || !markedProcessing || markedProcessing.length === 0) {
+    if (await wasCancelled()) {
+      return CANCELLED_RESULT
+    }
     return {
       success: false,
       gradingJobId,
@@ -311,6 +335,12 @@ export async function processGradingJob(
     .select('id')
 
   if (persistError || !completedRows || completedRows.length === 0) {
+    // Cancelled while the model request was in flight: the AI response
+    // can't be interrupted, so it's discarded here — the job stays
+    // Cancelled.
+    if (await wasCancelled()) {
+      return CANCELLED_RESULT
+    }
     return markFailed('Processing', 'The grading result could not be persisted.')
   }
 

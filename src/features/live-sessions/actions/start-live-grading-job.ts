@@ -64,15 +64,12 @@ export async function startLiveGradingJob(
     }
   }
  
-  // Best-effort duplicate-prevention using only the existing
-  // grading_jobs_select_own RLS policy (no new database objects, no
-  // schema change, per the milestone's explicit constraint). The
-  // client-side "disable Grade Item while an inspection is active" state
-  // is the primary safeguard for the normal UI flow; this is the
-  // backend-side complement for anything that bypasses that (a second
-  // tab, a replayed request, etc.) — not a hard database constraint, so
-  // it does not fully close every race, but it uses what already exists
-  // rather than introducing something new.
+  // Early, friendly duplicate check: an active (Pending/Processing) job
+  // for this presentation blocks a new one. Cancelled/Completed/Failed
+  // jobs don't. Since 20261011120100_grading_job_cancellation.sql this is
+  // no longer the only guard — create_grading_job() re-checks it and the
+  // grading_jobs_one_active_per_presentation unique index makes it
+  // race-proof — so this mainly avoids an RPC round trip.
   const { data: existingActiveJobs } = await supabase
     .from('grading_jobs')
     .select('id')
@@ -91,6 +88,13 @@ export async function startLiveGradingJob(
     p_live_session_id: liveSessionId,
   })
  
+  if (error?.message?.includes('already in progress')) {
+    return {
+      success: false,
+      error: 'A grading inspection is already in progress for this item.',
+    }
+  }
+
   if (error) {
     return {
       success: false,

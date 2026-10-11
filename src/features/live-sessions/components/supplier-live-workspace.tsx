@@ -51,9 +51,11 @@ function CloseIcon() {
 //
 // Mobile-first: a single grid (no separate mobile/desktop trees) that is
 // one column by default — video, then countdown/end-session context,
-// then the presenting/grading/switch/upcoming panels, in exactly the
-// priority order the spec calls out — widening to a video+sidebar split
-// only at the lg breakpoint for desktop.
+// then the grading/presenting/switch/upcoming panels — widening to a
+// video+sidebar split only at the lg breakpoint for desktop. AI grading
+// sits first in that panel column (2026-10-11), above the currently
+// presented listing, so on mobile the capture controls are directly
+// under the video; on desktop the same order applies within the sidebar.
 export function SupplierLiveWorkspace({
   sessionId,
   startedAt,
@@ -117,8 +119,6 @@ export function SupplierLiveWorkspace({
         </div>
 
         <div className="flex flex-col gap-2.5">
-          <ActivePresentationCard listing={activeListing} />
-
           {activePresentationId && (
             <div className="rounded-xl border border-border bg-card p-3.5">
               <LiveGradingPanel
@@ -128,6 +128,8 @@ export function SupplierLiveWorkspace({
               />
             </div>
           )}
+
+          <ActivePresentationCard listing={activeListing} />
 
           <SwitchPresentationPanel
             sessionId={sessionId}

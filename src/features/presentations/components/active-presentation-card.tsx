@@ -47,7 +47,7 @@ export function ActivePresentationCard({ listing }: ActivePresentationCardProps)
         <p className="text-base font-extrabold">{listing.title}</p>
         <p className="text-muted-foreground mt-0.5 text-xs">
           Lot of {listing.pieces_per_bale} · {listing.available_quantity} remaining ·{" "}
-          {formatPrice(listing.price)}/item · Grade {listing.declared_grade} declared
+          {formatPrice(listing.price)}/bale · Grade {listing.declared_grade} declared
         </p>
       </div>
     </Card>

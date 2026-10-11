@@ -55,6 +55,12 @@ export async function createGradingJob(
     p_live_session_id: liveSessionId,
   })
 
+  // The one RPC error worth surfacing as-is: another active (Pending/
+  // Processing) job already exists for this presentation.
+  if (error?.message?.includes('already in progress')) {
+    return { success: false, error: 'A grading inspection is already in progress for this item.' }
+  }
+
   if (error) {
     // create_grading_job() raises for: session not owned/not found,
     // session not Live, no active presentation. All collapse to one

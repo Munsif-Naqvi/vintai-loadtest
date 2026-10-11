@@ -12,7 +12,7 @@ import { DEFECT_TYPES, DEFECT_SEVERITIES } from '@/features/grading-jobs/validat
 // enforced server-side before this data was ever persisted; re-checking
 // them here would be redundant, not additional safety.
 const gradingResultBroadcastResultSchema = z.object({
-  status: z.enum(['Pending', 'Processing', 'Completed', 'Failed']),
+  status: z.enum(['Pending', 'Processing', 'Completed', 'Failed', 'Cancelled']),
   observed_grade: z.enum(['A', 'B', 'C']).nullable(),
   assessment_status: z.enum(['assessable', 'uncertain']).nullable(),
   confidence: z.number().nullable(),
