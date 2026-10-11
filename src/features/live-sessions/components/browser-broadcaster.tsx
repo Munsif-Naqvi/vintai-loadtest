@@ -14,6 +14,11 @@ interface BrowserBroadcasterProps {
   // broadcast state, and every existing caller that doesn't pass it
   // (there are none outside this migration) renders exactly as before.
   topOverlay?: React.ReactNode
+  // Read-only report of this component's existing BroadcastState
+  // (2026-10-11), so the workspace can show broadcast status separately
+  // from session status. Purely observational: nothing about the
+  // broadcast lifecycle depends on it.
+  onBroadcastStateChange?: (state: BroadcastState) => void
 }
 
 function MicIcon({ muted }: { muted: boolean }) {
@@ -44,7 +49,7 @@ export interface BrowserBroadcasterHandle {
   isLive: () => boolean
 }
 
-type BroadcastState =
+export type BroadcastState =
   | 'idle'
   | 'requesting_camera'
   | 'camera_unavailable'
@@ -75,7 +80,7 @@ const ICE_SERVERS: RTCIceServer[] = [
 // cross-browser-safe pattern (see GradingCaptureCamera) rather than
 // firing automatically on mount.
 export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBroadcasterProps>(
-  function BrowserBroadcaster({ sessionId, topOverlay }, ref) {
+  function BrowserBroadcaster({ sessionId, topOverlay, onBroadcastStateChange }, ref) {
     const localVideoRef = useRef<HTMLVideoElement>(null)
     const streamRef = useRef<MediaStream | null>(null)
     const pcRef = useRef<RTCPeerConnection | null>(null)
@@ -87,6 +92,10 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     const [cameras, setCameras] = useState<MediaDeviceInfo[]>([])
     const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null)
     const [isMuted, setIsMuted] = useState(false)
+
+    useEffect(() => {
+      onBroadcastStateChange?.(state)
+    }, [state, onBroadcastStateChange])
 
     useImperativeHandle(
       ref,

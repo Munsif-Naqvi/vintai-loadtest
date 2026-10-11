@@ -241,7 +241,7 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
       <div className="flex flex-col items-start gap-1.5">
         <p className="text-muted-foreground text-xs">
           Run AI grading to verify this item against its declared grade. VintAI captures 3
-          photos from your live feed, no second camera needed.
+          photos from your live feed.
         </p>
         {closedNotice && <p className="text-muted-foreground text-xs">{closedNotice}</p>}
         <Button type="button" className="w-full" onClick={handleStartGrading} disabled={isStarting}>

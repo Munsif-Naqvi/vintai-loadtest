@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { buttonVariants } from "@/components/ui/button"
 import { LiveSessionStatusBadge } from "./live-session-status-badge"
 import { StartLiveSessionButton } from "./start-live-session-button"
 import { EndLiveSessionButton } from "./end-live-session-button"
@@ -34,9 +35,20 @@ interface SupplierLiveSessionRowProps {
 // pre-migration page: Present/End/View Broadcast Details still require
 // status === 'Live', Start still uses the same isEligibleToStart() grace
 // window. Only presentation moved here.
+//
+// Clickable rows (2026-10-11): for a Live session — the only status the
+// workspace can be presented from, the same rule the Present action has
+// always used — the details + status area is a single link to that
+// session's workspace, and Present is the green primary action pointing
+// at the same URL. The action buttons sit beside the link, never inside
+// it, so there's no nested interactive content. Scheduled/Ended/Expired
+// rows stay plain text: they aren't presentable, so they aren't links.
 export function SupplierLiveSessionRow({ session }: SupplierLiveSessionRowProps) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 sm:gap-4 sm:px-5">
+  const isPresentable = session.status === "Live"
+  const workspaceHref = `/supplier/live-sessions/${session.id}/present`
+
+  const details = (
+    <>
       <div className="min-w-0 flex-1 basis-48">
         <p className="truncate text-sm font-semibold">{session.title}</p>
         <p className="text-muted-foreground truncate text-xs">
@@ -51,13 +63,26 @@ export function SupplierLiveSessionRow({ session }: SupplierLiveSessionRowProps)
       </div>
 
       <LiveSessionStatusBadge status={session.status} />
+    </>
+  )
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 sm:gap-4 sm:px-5">
+      {isPresentable ? (
+        <Link
+          href={workspaceHref}
+          aria-label={`${session.title}, ${session.status} session. Open the live workspace`}
+          className="-mx-2 -my-1.5 flex min-w-0 flex-1 basis-64 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted sm:gap-4"
+        >
+          {details}
+        </Link>
+      ) : (
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-3 sm:gap-4">{details}</div>
+      )}
 
       <div className="ml-auto flex flex-wrap items-center gap-2">
-        {session.status === "Live" && (
-          <Link
-            href={`/supplier/live-sessions/${session.id}/present`}
-            className="text-muted-foreground hover:text-foreground text-xs font-semibold underline-offset-4 hover:underline"
-          >
+        {isPresentable && (
+          <Link href={workspaceHref} className={buttonVariants({ className: "px-4 font-semibold" })}>
             Present
           </Link>
         )}

@@ -130,9 +130,6 @@ export function UpcomingListingsManager({
         <p className="text-xs text-muted-foreground">
           Select which listings viewers should see as upcoming.
         </p>
-        <p className="text-xs text-muted-foreground">
-          Note: If a listing is already presented, it will be removed from the Upcoming section for viewers until you remove and re-add it here.
-        </p>
       </div>
 
       {upcoming.length > 0 && (

@@ -1,8 +1,9 @@
 'use client'
 
-import { useRef } from 'react'
-import { Badge } from '@/components/ui/badge'
-import { BrowserBroadcaster, type BrowserBroadcasterHandle } from './browser-broadcaster'
+import { useRef, useState } from 'react'
+import { BrowserBroadcaster, type BroadcastState, type BrowserBroadcasterHandle } from './browser-broadcaster'
+import { BroadcastStatusBadge } from './broadcast-status-badge'
+import { LiveSessionStatusBadge } from './live-session-status-badge'
 import { LiveGradingPanel } from './live-grading-panel'
 import { LiveViewerCountBadge } from './live-viewer-count-badge'
 import { EndLiveSessionButton } from './end-live-session-button'
@@ -67,15 +68,24 @@ export function SupplierLiveWorkspace({
   availableToSelect,
 }: SupplierLiveWorkspaceProps) {
   const broadcasterRef = useRef<BrowserBroadcasterHandle>(null)
+  // Mirrors BrowserBroadcaster's own BroadcastState (via
+  // onBroadcastStateChange) — display only. This page is only rendered
+  // for a Live session, so session status here is always Live; broadcast
+  // status is tracked separately because a Live session isn't
+  // broadcasting until the supplier selects Start Broadcasting.
+  const [broadcastState, setBroadcastState] = useState<BroadcastState>('idle')
+  const isNotBroadcasting =
+    broadcastState !== 'live' && broadcastState !== 'connecting' && broadcastState !== 'ending' && broadcastState !== 'ended'
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        {startedAt ? (
-          <LiveSessionCountdownWithRefresh sessionId={sessionId} startedAt={startedAt} />
-        ) : (
-          <span />
-        )}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+          {startedAt && <LiveSessionCountdownWithRefresh sessionId={sessionId} startedAt={startedAt} />}
+          <span className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
+            Session <LiveSessionStatusBadge status="Live" />
+          </span>
+        </div>
         <EndLiveSessionButton
           sessionId={sessionId}
           variant="destructive"
@@ -101,19 +111,27 @@ export function SupplierLiveWorkspace({
           <BrowserBroadcaster
             ref={broadcasterRef}
             sessionId={sessionId}
+            onBroadcastStateChange={setBroadcastState}
             topOverlay={
               <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center justify-between">
-                <Badge className="bg-destructive gap-1 border-none text-white">
-                  <span className="size-1.5 animate-pulse rounded-full bg-white" />
-                  LIVE
-                </Badge>
+                {/* Broadcast status, not session status: the old
+                    always-on "LIVE" badge here read as "you're on air"
+                    even before Start Broadcasting was selected. */}
+                <BroadcastStatusBadge state={broadcastState} />
                 <div className="pointer-events-auto">
                   <LiveViewerCountBadge liveSessionId={sessionId} />
                 </div>
               </div>
             }
           />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="text-muted-foreground min-w-0 flex-1 text-xs">
+              {isNotBroadcasting
+                ? 'Click on Start Broadcasting when you’re ready.'
+                : broadcastState === 'live'
+                  ? 'You’re broadcasting. Viewers can see your camera.'
+                  : null}
+            </p>
             <ViewBroadcastDetailsButton sessionId={sessionId} />
           </div>
         </div>
