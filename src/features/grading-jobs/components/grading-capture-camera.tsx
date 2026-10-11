@@ -15,25 +15,13 @@ interface GradingCaptureCameraProps {
 
 const TOTAL_IMAGES = 3
 
-// The three finalized inspection shots (Milestone 5.4 / prior discussion
-// note): image_number is assigned purely by capture sequence, with
-// nothing previously labeling which shot a given number represents. This
-// array is the fix — the capture UI now tells the supplier what each
-// shot is meant to be, closing that gap. It does not enforce or verify
-// the content of what's captured (no framing/angle detection); it's
-// labeling only, matching "keep this milestone minimal."
+// Labels only; the captured content isn't verified.
 const SHOT_LABELS = ['Full garment', 'Front close-up', 'Back of garment']
 
-// Intentionally minimal, per the milestone: no angle guidance, no
-// frame-quality checks, no retake flow. Camera opens automatically, but
-// no image is ever captured without an explicit tap on Capture.
-//
-// Explicit submission (2026-10-11): shots 1 and 2 upload on capture as
-// before, but shot 3 is held locally. The supplier sees that all three
-// are captured and taps "Start Analysis" to upload it — that upload is
-// what makes captureGradingJobMedia run grading, so the Server Action
-// and job lifecycle are unchanged; only the moment the 3rd upload
-// happens moves from "on capture" to "on Start Analysis".
+// Standalone capture page. No image is captured without a tap on
+// Capture. Shots 1-2 upload on capture; shot 3 is held locally until
+// "Start Analysis", whose upload triggers grading in
+// captureGradingJobMedia.
 export function GradingCaptureCamera({
   gradingJobId,
   liveSessionId,
@@ -44,7 +32,7 @@ export function GradingCaptureCamera({
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [capturedCount, setCapturedCount] = useState(initialCapturedCount)
   const [gradingResult, setGradingResult] = useState<GradingJobResult | null>(null)
-  // The 3rd shot, captured but not yet uploaded — see the comment above.
+  // The 3rd shot, captured but not yet uploaded.
   const [pendingFinalImage, setPendingFinalImage] = useState<File | null>(null)
 
   const captureForThisJob = captureGradingJobMedia.bind(null, gradingJobId)
@@ -58,15 +46,8 @@ export function GradingCaptureCamera({
   const isComplete = capturedCount >= TOTAL_IMAGES
   const isReadyToSubmit = capturedCount === TOTAL_IMAGES - 1 && pendingFinalImage !== null
 
-  // Requesting the camera only in response to an explicit tap, rather
-  // than automatically on mount, is the cross-browser-safe pattern —
-  // some browsers (Safari in particular) restrict or silently ignore
-  // getUserMedia() calls that aren't triggered by a direct user gesture.
-  // This also makes failures diagnosable: the error message now
-  // includes the actual DOMException name (e.g. NotAllowedError if a
-  // previous permission denial is cached for this origin,
-  // NotFoundError if no camera device is available) instead of one
-  // generic message covering every possible cause.
+  // Only on an explicit tap: Safari and others ignore getUserMedia()
+  // without a user gesture. Errors include the DOMException name.
   async function startCamera() {
     setCameraError(null)
 
@@ -78,12 +59,8 @@ export function GradingCaptureCamera({
     }
 
     try {
-      // Only facingMode is requested — no width/height hint. Requesting
-      // a specific resolution can push some phone cameras into a
-      // cropped/zoomed sensor mode instead of capturing their full
-      // field of view and scaling down, which was making framing an
-      // item difficult. facingMode alone still gets the rear camera by
-      // default without constraining what the camera actually sees.
+      // No width/height hint: requesting a resolution can force some
+      // phone cameras into a cropped/zoomed sensor mode.
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
@@ -100,8 +77,7 @@ export function GradingCaptureCamera({
     }
   }
 
-  // The camera is no longer needed once all three shots exist — whether
-  // the 3rd is still held locally (ready to submit) or already uploaded.
+  // Stop the camera once all three shots exist.
   useEffect(() => {
     if (isComplete || isReadyToSubmit) {
       streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -153,8 +129,7 @@ export function GradingCaptureCamera({
 
     const file = new File([blob], 'capture.jpg', { type: 'image/jpeg' })
 
-    // The 3rd shot is never uploaded on capture — it waits for an
-    // explicit "Start Analysis" tap (handleStartAnalysis).
+    // The 3rd shot waits for an explicit "Start Analysis" tap.
     if (capturedCount === TOTAL_IMAGES - 1) {
       setPendingFinalImage(file)
       return
@@ -164,8 +139,6 @@ export function GradingCaptureCamera({
   }
 
   function handleStartAnalysis() {
-    // Guarded as well as disabled: never submit without all three shots,
-    // and never twice while a submission is in flight.
     if (!isReadyToSubmit || !pendingFinalImage || isPending) {
       return
     }
@@ -176,11 +149,8 @@ export function GradingCaptureCamera({
     const formData = new FormData()
     formData.set('file', file)
 
-    // formAction is normally invoked implicitly inside a transition when
-    // used as a native <form action>. Called manually here (since the
-    // file has to be captured from the canvas first), it must be wrapped
-    // in startTransition explicitly, or isPending never updates and React
-    // logs a warning.
+    // Called manually (the file comes from the canvas first), so it needs
+    // startTransition or isPending never updates.
     startTransition(() => {
       formAction(formData)
     })
@@ -191,15 +161,7 @@ export function GradingCaptureCamera({
       <div className="flex w-full flex-col items-start gap-3">
         <p className="text-success text-sm font-medium">{TOTAL_IMAGES} images captured.</p>
 
-        {/* Minimal result/state presentation, per the milestone — not
-            the final grading overlay. Every value below is read from
-            the persisted grading_jobs row (via the capture action's
-            returned `grading`), never recomputed here. Tone treatment
-            (Match/Mismatch/Uncertain colors, Failed as destructive)
-            matches LiveGradingPanel's GradingResultSummary for the same
-            outcome, so a supplier sees the same visual language whether
-            they graded inline during a broadcast or via this standalone
-            page. */}
+        {/* Values come from the persisted grading_jobs row, never recomputed. */}
         {gradingResult ? (
           <GradingResultCard result={gradingResult} />
         ) : (
@@ -255,27 +217,14 @@ export function GradingCaptureCamera({
         Shot {capturedCount + 1} of {TOTAL_IMAGES} ({SHOT_LABELS[capturedCount]})
       </p>
 
-      {/* Mobile framing (2026-10-11): the 3:4 preview used to size from
-          the column width alone (w-full), making it ~460px tall on a
-          phone. Together with the sticky app header and the page title,
-          that pushed Capture below the fold, and scrolling down to reach
-          it slid the top of the preview under the sticky header. The
-          width is now also capped by the viewport height, so the whole
-          page — header, title, shot label, preview, Capture — fits in
-          one screen without scrolling. The box stays 3:4 (it just gets
-          narrower on short screens); the video inside is still
-          object-contain, so the full camera frame that gets captured is
-          what's shown. svh, not dvh, so the size doesn't jump as mobile
-          browser toolbars show/hide. The subtracted height is the fixed
-          chrome around the preview: AppShell header (48px / 52px at
-          content:), main padding, page title, shot label, gaps and the
-          Capture button. */}
+      {/* Width capped by viewport height so the header, title, preview and
+          Capture all fit on one phone screen without scrolling. Still 3:4
+          and object-contain, so what's shown is what's captured. svh so it
+          doesn't jump as mobile toolbars show/hide. The subtracted height
+          is the fixed chrome around the preview. */}
       <div className="relative mx-auto aspect-[3/4] w-full max-w-[calc((100svh-16rem-env(safe-area-inset-bottom,0px))*3/4)] overflow-hidden rounded-md bg-muted content:max-w-[calc((100svh-16.75rem-env(safe-area-inset-bottom,0px))*3/4)]">
-        {/* Always mounted, regardless of cameraStarted/cameraError — if
-            this were conditionally rendered only once the stream exists,
-            videoRef.current would still be null at the moment
-            startCamera() tries to assign .srcObject, since that happens
-            before the state update that would mount this element. */}
+        {/* Always mounted: startCamera() sets srcObject before any state
+            update could mount it. */}
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <video
           ref={videoRef}
@@ -325,16 +274,8 @@ export function GradingCaptureCamera({
   )
 }
 
-// Tone/chip treatment mirrors LiveGradingPanel's own GradingResultSummary
-// (features/live-sessions/components/live-grading-panel.tsx) exactly —
-// same Match/Mismatch/Uncertain colors, same Failed-as-destructive
-// handling — so the standalone capture page and the inline Live
-// Workspace panel present an identical outcome the same way. Kept as a
-// separate, local component rather than a shared import: the two pages
-// already independently define their own shot labels/instructions (see
-// that file's own comment), and this keeps this feature's presentation
-// self-contained rather than reaching into live-sessions for a UI-only
-// helper.
+// Same visual treatment as LiveGradingPanel's GradingResultSummary, kept
+// local so this feature doesn't import live-sessions UI.
 function GradingResultCard({ result }: { result: GradingJobResult }) {
   if (result.status === 'Pending' || result.status === 'Processing') {
     return (

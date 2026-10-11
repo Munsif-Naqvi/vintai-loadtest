@@ -14,10 +14,7 @@ function AlertIcon() {
   )
 }
 
-// Feeds Next.js's own error.tsx route-segment boundary convention, same
-// pattern as OrdersErrorState/ListingsErrorState (Stage 2/3) — pure
-// presentation, no data fetching, no domain logic. Covers both checkout
-// routes (/checkout/listing/[listingId] and /checkout/[orderId]).
+// error.tsx boundary UI for both checkout routes.
 export function CheckoutErrorState({ onRetry }: CheckoutErrorStateProps) {
   return (
     <EmptyState

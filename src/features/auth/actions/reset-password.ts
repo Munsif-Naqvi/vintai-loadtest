@@ -7,10 +7,7 @@ import type { ResetPasswordResult } from '../types'
 const INVALID_SESSION_MESSAGE =
   'Your reset link is invalid or has expired. Request a new one.'
 
-// Uses Supabase Auth's own updateUser({ password }) against the
-// recovery session /auth/callback already established (via
-// exchangeCodeForSession) when the user clicked their reset link — no
-// custom token, no separate verification step here.
+// Updates the password on the recovery session /auth/callback created.
 export async function resetPassword(
   _previousState: ResetPasswordResult | null,
   formData: FormData
@@ -33,12 +30,8 @@ export async function resetPassword(
     data: { user },
   } = await supabase.auth.getUser()
 
-  // No session here means the recovery link that would have created one
-  // was never valid, already used, or has expired — Supabase enforces
-  // all of that itself; this is only reading its result. The reset-
-  // password PAGE also checks this before rendering the form at all, so
-  // this branch mainly guards a session that expired between page load
-  // and submission.
+  // No session: the link was invalid, used or expired (the page checks
+  // too; this covers expiry between load and submit).
   if (!user) {
     return { success: false, error: INVALID_SESSION_MESSAGE, invalidSession: true }
   }
@@ -49,10 +42,7 @@ export async function resetPassword(
     return { success: false, error: error.message }
   }
 
-  // Supabase upgrades the recovery session into a full session on a
-  // successful password update. Signing out immediately afterward is
-  // deliberate — this refinement explicitly requires landing the user
-  // back on Sign In, not carrying them straight into a dashboard.
+  // Sign out so the user lands back on Sign In rather than a dashboard.
   await supabase.auth.signOut()
 
   return { success: true }

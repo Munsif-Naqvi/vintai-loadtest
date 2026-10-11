@@ -7,11 +7,8 @@ import { signInSchema } from '../validation/sign-in'
 import { getPostAuthRoute } from '../routing/get-post-auth-route'
 import type { AuthResult } from '../types'
 
-// Next.js implements redirect() by throwing an internal control-flow
-// error tagged with a "NEXT_REDIRECT" digest. A try/catch around
-// getPostAuthRoute()/redirect() would otherwise swallow that and prevent
-// the redirect from ever happening, so it must be detected and rethrown
-// rather than treated as a failure.
+// redirect() works by throwing NEXT_REDIRECT; the try/catch must rethrow
+// it or the redirect never happens.
 function isNextRedirectError(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -22,12 +19,8 @@ function isNextRedirectError(error: unknown): boolean {
   )
 }
 
-// Mirrors sign-up.ts's structure: parse FormData, validate, call the
-// corresponding Supabase Auth method, return AuthResult. On success, this
-// action also orchestrates the post-auth handoff — Supabase establishes
-// the session, getCurrentUserProfile() retrieves the business profile,
-// and getPostAuthRoute() decides the destination; this function only
-// coordinates those three, it doesn't reimplement any of them.
+// On success: session -> getCurrentUserProfile() -> getPostAuthRoute()
+// decides where to go.
 export async function signIn(
   _previousState: AuthResult | null,
   formData: FormData
@@ -70,10 +63,8 @@ export async function signIn(
       throw unexpectedError
     }
 
-    // Includes getPostAuthRoute()'s intentional throw for the impossible
-    // Supplier + NotApplied state — that invariant is preserved as-is;
-    // this only prevents it (and any other unexpected failure here) from
-    // surfacing as an unhandled Server Action crash.
+    // Includes getPostAuthRoute()'s deliberate throw for the impossible
+    // Supplier + NotApplied state; logged instead of crashing the action.
     console.error(
       'Unexpected error during sign-in post-authentication orchestration:',
       unexpectedError

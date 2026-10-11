@@ -4,13 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import { changePasswordSchema } from '../validation/change-password'
 import type { ProfileUpdateResult } from '../types'
 
-// Uses Supabase Auth's own updateUser({ password }) — no custom
-// password/token logic. updateUser() alone does not verify the caller
-// actually knows the current password (it only requires an existing
-// session), so "require the current password" is enforced explicitly
-// here: signInWithPassword() is called first, exactly as sign-in.ts
-// itself does, and only re-confirms an identity the caller already
-// holds a session for — it doesn't create a separate/new session.
+// updateUser() only needs a session, so the current password is
+// verified first with signInWithPassword().
 export async function changePassword(
   _previousState: ProfileUpdateResult | null,
   formData: FormData

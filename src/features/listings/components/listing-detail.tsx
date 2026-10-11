@@ -27,20 +27,8 @@ function FactBox({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-// Server Component — no interactivity beyond what already existed
-// before this migration (the previous implementation had no
-// click-to-swap gallery either, and neither does the approved
-// wireframe's own detail-photo markup, so none was added here).
-// BuyNowForm is rendered exactly as before; its own logic is
-// completely untouched by this stage, only its internal styling was
-// touched (see that file's own comment).
-//
-// Two things the wireframe shows that are NOT reproduced here — the
-// same two real data gaps noted in ListingCard's comment:
-//   1. "Sold by [supplier name]" — no supplier join exists in
-//      getPublishedListingById today.
-//   2. The "supplier is live right now / Watch live" banner — no
-//      connection between this query and live-session state exists.
+// Server Component. Not yet shown from the wireframe: a "supplier is live
+// now / Watch live" banner (nothing links this query to live sessions).
 export function ListingDetail({ listing, cover, secondaryImages, viewerRole }: ListingDetailProps) {
   const isOutOfStock = listing.status === "OutOfStock"
 

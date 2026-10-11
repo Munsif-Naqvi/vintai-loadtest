@@ -5,10 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { forgotPasswordSchema } from '../validation/forgot-password'
 import type { ForgotPasswordResult } from '../types'
 
-// Server Actions run as a same-origin POST from the browser, which
-// reliably carries an Origin header — used first. The host/x-forwarded-
-// proto fallback covers any proxy that strips it, without hardcoding an
-// environment-specific site URL anywhere in the repo.
+// Origin header first; the host/x-forwarded-proto fallback covers proxies
+// that strip it, without hardcoding a site URL.
 async function getOrigin(): Promise<string> {
   const headersList = await headers()
   const origin = headersList.get('origin')
@@ -23,17 +21,8 @@ async function getOrigin(): Promise<string> {
   return `${protocol}://${host}`
 }
 
-// Uses Supabase Auth's own resetPasswordForEmail() — no custom reset
-// tokens, expiry, or email sending. The recovery link's 1-hour expiry
-// and single-use enforcement are entirely Supabase's, not implemented
-// here (see this refinement's final report for the corresponding
-// dashboard setting).
-//
-// redirectTo routes the clicked link through the existing /auth/callback
-// route (same code-exchange handler sign-up's email confirmation
-// already relies on), with `next=/reset-password` so that route lands
-// the user on the password-reset destination instead of its default
-// /sign-in — see that route's own comment for how `next` is handled.
+// Supabase's resetPasswordForEmail() handles tokens, expiry and email.
+// The link goes through /auth/callback with next=/reset-password.
 export async function forgotPassword(
   _previousState: ForgotPasswordResult | null,
   formData: FormData
@@ -56,12 +45,8 @@ export async function forgotPassword(
     redirectTo: `${origin}/auth/callback?next=/reset-password`,
   })
 
-  // resetPasswordForEmail() is deliberately silent about whether the
-  // email belongs to an account — it does not error for "no such user".
-  // Any error it does return is operational (rate limiting, project
-  // misconfiguration), and the response to the client must not vary
-  // based on it, or the response itself would become an enumeration
-  // signal. Logged server-side only, for our own visibility.
+  // Errors here are operational (rate limits, config). The response must
+  // not vary or it becomes an enumeration signal, so only log.
   if (error) {
     console.error('resetPasswordForEmail failed:', error)
   }

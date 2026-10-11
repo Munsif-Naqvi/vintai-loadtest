@@ -1,29 +1,7 @@
 /*
-  ============================================================
-  VintAI wireframe design reference (preserved 2026-08-31)
-  ============================================================
-  Full source palette and typography from the approved wireframe,
-  kept here for future-stage reference even where a value isn't yet
-  mapped to a live token below. Every color actually IN USE (--primary,
-  --border, --ring, --muted-foreground, --sidebar, --brand-amber,
-  --success, --warning, --info, --destructive and their -muted/-pale
-  companions) was verified against this exact table during Stage 1A
-  and again on 2026-08-31 — all match precisely, computed via the same
-  OKLCH conversion from these hex sources. No color values needed
-  changing.
-
-  Typography: the wireframe uses a single system font stack
-  (-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif),
-  no custom webfont, no separate display/body pairing — that stack is
-  preserved here as reference only. The real app already loads Geist
-  Sans/Geist Mono via next/font in the root layout (confirmed
-  2026-08-31); --font-sans was miswired to a circular self-reference
-  instead of the real injected variable (--font-geist-sans) and has
-  been fixed to mirror --font-mono's already-correct pattern. Whether
-  to keep Geist or switch to the wireframe's plain system stack is a
-  separate, still-open design decision — this fix only makes the
-  already-invested Geist setup actually work, it doesn't decide that
-  question either way.
+  Wireframe palette reference. Values marked "not yet mapped" have no
+  live token yet. Fonts: the app uses Geist (next/font); whether to
+  switch to the wireframe's system stack is still open.
 
   Brand greens (--g50 lightest -> --g900 darkest):
     --g900  #0D1F16  darkest, text color
@@ -103,27 +81,10 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* ============================================================
-     VintAI brand tokens (Stage 1A — design foundation)
-     ============================================================
-     Additive, not overwriting existing shadcn semantic slots.
-     --accent already has an established, different meaning in this
-     theme (a subtle neutral hover tint used throughout shadcn's own
-     components) — repurposing it for VintAI's vivid amber CTA color
-     would silently change behavior of every existing component that
-     already relies on --accent meaning "quiet hover state," not
-     "loud call-to-action." brand-amber is therefore a genuinely new,
-     separate token, not a replacement.
-
-     --destructive already existed and is REUSED as-is: converting the
-     wireframe's red (#DC2626) to OKLCH produced
-     oklch(0.577 0.215 27.3) — nearly identical to the existing
-     oklch(0.577 0.245 27.325) already in this file. No change was
-     needed; this is documented rather than silently left unexplained.
-
-     Every value below was computed via a precise sRGB->OKLCH
-     conversion of the approved wireframe's hex colors, not eyeballed.
-  */
+  /* VintAI brand tokens, converted from the wireframe hex values to OKLCH.
+     brand-amber is a new token rather than reusing --accent, which
+     shadcn components use as a quiet hover tint. --destructive already
+     matched the wireframe red and is reused. */
   --color-brand-amber: var(--brand-amber);
   --color-brand-amber-foreground: var(--brand-amber-foreground);
   --color-success: var(--success);
@@ -134,11 +95,7 @@
   --color-info-muted: var(--info-muted);
   --color-destructive-muted: var(--destructive-muted);
 
-  /* The wireframe's one real, deliberately-tested breakpoint (two-
-     column forms/layouts collapse to one column below this width).
-     Tailwind's default scale has nothing near 860px (md=768, lg=1024
-     are the closest, both meaningfully different) — this is a genuine
-     new value, not a duplicate of an existing one. */
+  /* The wireframe's two-column -> one-column breakpoint (no Tailwind default near it). */
   --breakpoint-content: 860px;
 }
 
@@ -149,31 +106,21 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  /* VintAI brand green (wireframe --g600 #2E6344), replacing the
-     default neutral primary. This is the one existing semantic slot
-     genuinely meant to carry a brand's main action color, so
-     overriding it (rather than adding a parallel token) is correct
-     here — unlike --accent above. */
+  /* Brand green (wireframe --g600). */
   --primary: oklch(0.454 0.077 155.9);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  /* wireframe --text-3, a green-tinted secondary text color rather
-     than pure neutral gray. */
+  /* wireframe --text-3 */
   --muted-foreground: oklch(0.633 0.030 163.8);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  /* wireframe --border (#DDE8E1) — a subtle green-tinted neutral
-     rather than pure gray. Very close in lightness to the previous
-     value; this is a deliberate, small brand touch, not a structural
-     change. */
+  /* wireframe --border */
   --border: oklch(0.921 0.015 158.2);
   --input: oklch(0.921 0.015 158.2);
-  /* wireframe --g500 — a brand-tinted focus ring rather than neutral
-     gray, so focus states read as unmistakably VintAI rather than a
-     generic gray outline. */
+  /* wireframe --g500 */
   --ring: oklch(0.536 0.089 156.6);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -181,13 +128,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  /* Repurposed for Stage 1B's application shell — the top nav bar's
-     dark surface (wireframe --g800). These four tokens existed in the
-     base theme but were completely unused anywhere in this app (no
-     sidebar component exists) before this stage; reusing them for the
-     shell's own "distinct app-chrome surface" is exactly their
-     intended semantic purpose, and avoids inventing a parallel token
-     for the same concept. */
+  /* App shell nav bar (wireframe --g800); these tokens were otherwise unused. */
   --sidebar: oklch(0.312 0.046 158.1);
   --sidebar-foreground: oklch(1 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -197,16 +138,8 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.708 0 0);
 
-  /* New VintAI-specific tokens. Each status color follows the exact
-     pattern already established by the wireframe's own badges/status
-     pills: a saturated "text" color paired with a "muted" pale
-     background (e.g. status-paid: background var(--blue-pale), color
-     var(--blue)) — not a solid-fill-plus-white-text pattern, since
-     that's genuinely not how any status indicator in the approved
-     design actually looks. Grade A/B (per today's clarification —
-     no C/D) map directly onto --success/--info respectively; no
-     separate grade-specific tokens were added since these two
-     already cover exactly that need. */
+  /* Status colors pair a saturated text color with a pale background,
+     as the wireframe's badges do. Grades A/B use --success/--info. */
   --brand-amber: oklch(0.739 0.158 70.4);
   --brand-amber-foreground: oklch(0.312 0.046 158.1);
   --success: oklch(0.627 0.170 149.2);
@@ -225,7 +158,7 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  /* Best-effort only — see the block comment below. */
+  /* Dark-mode best effort; see below. */
   --primary: oklch(0.643 0.092 156.7);
   --primary-foreground: oklch(0.145 0 0);
   --secondary: oklch(0.269 0 0);
@@ -252,19 +185,9 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 
-  /* ============================================================
-     IMPORTANT — flagged explicitly, not silently guessed:
-     The approved wireframe has no dark-mode design anywhere in it —
-     all eight screens are light-mode only. The values below are a
-     mechanically-derived best effort (lightening the brand hues
-     enough to stay legible against a dark background, following the
-     same general pattern the pre-existing dark-mode overrides above
-     already use), NOT a verified design decision. If dark mode is
-     actually used anywhere in the product, this needs real design
-     review before being trusted — treat this as a placeholder that
-     prevents obviously broken/illegible dark-mode brand colors, not
-     as an approved dark theme.
-     ============================================================ */
+  /* The wireframe has no dark mode. These values are a mechanically
+     derived placeholder to keep brand colors legible, not a reviewed
+     design. */
   --brand-amber: oklch(0.739 0.158 70.4);
   --brand-amber-foreground: oklch(0.145 0 0);
   --success: oklch(0.7 0.15 149.2);
@@ -288,10 +211,7 @@
   }
 }
 
-/* Landing-page hero grading simulation only (HeroGradingTile) — a
-   scan-line sweep with no existing Tailwind/tw-animate-css equivalent.
-   Applied via `animate-[scan-sweep_...]` and gated behind
-   prefers-reduced-motion in the component itself, not here. */
+/* HeroGradingTile scan-line sweep; reduced motion is handled in the component. */
 @keyframes scan-sweep {
   0% {
     transform: translateY(-8%);

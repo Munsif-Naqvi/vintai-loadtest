@@ -1,11 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Listing } from '../types'
 
-// Follows the same pattern as getProfileById(): accepts an already-created
-// Supabase client and the relevant ID, no Next.js request/response
-// coupling. Ownership is expressed directly in the query (.eq
-// ('supplier_id', ...)) — this never fetches all listings and filters
-// client-side.
+// Ownership is in the query (.eq('supplier_id', ...)).
 export async function getMyListings(
   supabase: SupabaseClient,
   supplierId: string

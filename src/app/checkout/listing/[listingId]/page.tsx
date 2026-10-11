@@ -11,38 +11,11 @@ interface CheckoutEntryPageProps {
   searchParams: Promise<{ quantity?: string; from?: string; sessionId?: string }>
 }
 
-// Entry point for Buy Now (2026-08-22 restructure) — reached BEFORE an
-// order exists, unlike /checkout/[orderId] (which remains a reload/
-// resume fallback for an order that's already been created). This page
-// fetches the listing summary and confirms the viewer is an eligible,
-// signed-in reseller server-side; CheckoutFlow (client) then owns the
-// rest of the experience — shipping form, then payment — as one
-// continuous page, without navigating away in between.
-//
-// Defense in depth: BuyNowForm already gates who ever clicks through to
-// this URL, but this page doesn't trust that — a direct/bookmarked visit
-// is re-checked here independently, same as every other protected page
-// in this project.
-//
-// Restyled for Stage 4 (checkout UI migration) — heading/spacing scale
-// matched to other route headers (e.g. the marketplace listing page);
-// every data fetch, redirect, and role check below is unchanged.
-//
-// Checkout Navigation & App Shell refinement: now wrapped by
-// checkout/layout.tsx's AppShell (this page itself renders a plain
-// <div>, not a second <main>, matching every other AppShell-wrapped
-// page) and reads the entry context BuyNowForm encodes in the query
-// string (`from`/`sessionId`) to pass through to CheckoutFlow, which
-// uses it to point its own Back link at the right destination. `from`
-// is deliberately a small explicit enum-like value, not a raw stored
-// URL — the actual destination URL is reconstructed here/in
-// CheckoutFlow from listingId (already in the route) and sessionId
-// (only present when from === 'live'), per this refinement's own
-// "prefer an explicit source/context value over storing an arbitrary
-// URL" instruction. Anything other than a recognized `from` value —
-// including a direct/bookmarked visit with no `from` at all — falls
-// through to CheckoutFlow's own default ('Back to Listing'), which is
-// always valid since listingId is a required part of this route.
+// Buy Now checkout entry, before an order exists (/checkout/[orderId]
+// resumes an existing order). Re-checks server-side that the viewer is a
+// signed-in reseller, even though BuyNowForm gates the link. Passes the
+// `from`/`sessionId` query values to CheckoutFlow for its Back link;
+// anything unrecognized falls back to the listing.
 export default async function CheckoutEntryPage({
   params,
   searchParams,

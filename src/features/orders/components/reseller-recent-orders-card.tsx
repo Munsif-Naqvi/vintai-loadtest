@@ -18,14 +18,8 @@ function PlaceholderThumbIcon() {
   )
 }
 
-// Reseller counterpart of RecentOrdersCard, over getResellerOrders()
-// (already sorted newest-first, sliced via getRecentOrders in
-// reseller-dashboard.ts) — no new query. Reuses OrderStatusPill exactly
-// as the supplier card does. Unlike SupplierOrderView, the reseller's
-// Order carries no supplier/business-name join — the same gap already
-// documented in ResellerOrderList — so, like that list, this shows the
-// listing title as the primary identifier and omits a supplier line
-// rather than fabricating one.
+// Reseller counterpart of RecentOrdersCard. No supplier line: reseller
+// orders have no supplier join.
 export function ResellerRecentOrdersCard({ orders }: ResellerRecentOrdersCardProps) {
   if (orders.length === 0) {
     return (

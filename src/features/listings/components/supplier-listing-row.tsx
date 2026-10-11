@@ -20,32 +20,13 @@ function PlaceholderThumbIcon() {
   )
 }
 
-// Feature-owned row for the supplier's own listing table — the visual
-// unit the wireframe's .listing-row establishes for /supplier/listings,
-// adapted to the real data getMyListings() actually returns:
-//   - Refinement 4 (2026-08-28): the cover image gap noted below is now
-//     closed — coverUrl is looked up separately by the page (see that
-//     file's own comment) via getListingCoversByIds, since getMyListings
-//     itself still selects no media column. Falls back to the same
-//     placeholder icon only when the listing genuinely has no cover.
-//   - The wireframe's "9 / 12" available/total fraction has no real
-//     "original quantity" concept anywhere in the domain
-//     (pieces_per_bale is lot size, not a stock ceiling) — only the
-//     real available_quantity is shown, and only for Published/
-//     OutOfStock, where "available" is actually a meaningful concept
-//     (matching the wireframe's own choice to show "—" for Draft/
-//     Archived rows).
-//   - All existing lifecycle actions are preserved and shown here
-//     exactly as they were on the pre-migration list page (Edit and the
-//     conditional Publish/Archive/Restore buttons) — the wireframe's
-//     simplified mock only shows "Edit" per row, but dropping the other
-//     real actions would be a behavior regression, not a restyle.
-//   - Refinement 5 (2026-08-28): the separate "Media" link that used to
-//     sit next to Edit is gone — the standalone /media route it pointed
-//     to has been removed entirely, since image management now lives
-//     only inline on the Edit Listing page (see that page's own
-//     ListingMediaManager usage). Edit is the sole entry point for both
-//     a listing's details and its images now.
+// One row of the supplier's listings table.
+// - coverUrl is looked up by the page (getMyListings has no media);
+//   falls back to a placeholder icon.
+// - Shows available_quantity only for Published/OutOfStock ("—"
+//   otherwise). There's no "original quantity" for an "x / y" display.
+// - Keeps every lifecycle action, not just Edit. Edit is also where
+//   images are managed.
 export function SupplierListingRow({ listing, coverUrl }: SupplierListingRowProps) {
   const showQuantity = listing.status === "Published" || listing.status === "OutOfStock"
 

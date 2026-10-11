@@ -22,14 +22,9 @@ interface CheckoutFlowProps {
   listingTitle: string
   unitPrice: number
   declaredGrade: ListingGrade
-  // Checkout Navigation & App Shell refinement: where this checkout was
-  // entered from, so the shipping-step Back link below can return the
-  // reseller to the right place instead of always assuming Listing
-  // Detail. Defaults to 'listing' (this component's own prior, only
-  // behavior) — every existing call site that doesn't pass this at all
-  // would still work exactly as before if one ever appeared.
+  // Where checkout was entered from, so Back returns there. Defaults to 'listing'.
   source?: 'listing' | 'live'
-  // Only meaningful (and only ever provided) when source === 'live'.
+  // Only provided when source === 'live'.
   sessionId?: string
 }
 
@@ -46,30 +41,14 @@ const EMPTY_SHIPPING: ShippingInput = {
 
 type FlowStep = 'shipping' | 'payment'
 
-// Native <select>/<input> styling below deliberately mirrors the
-// existing Input primitive's own className string — there is no
-// components/ui/select.tsx primitive in this project yet, and adding
-// one is out of scope for a presentation-only migration, so the native
-// element is restyled by hand to look consistent with Input rather than
-// introducing a new shared primitive.
+// No Select primitive yet, so native fields copy Input's styling.
 const NATIVE_FIELD_CLASS =
   'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-sm'
 
-// One page, no navigation between shipping and payment — initiatePurchase
-// already returns clientSecret + orderId directly on success, so this
-// component just switches local state to render the existing
-// CheckoutForm (Stripe Elements), reused completely unmodified. No new// payment implementation, no separate page for payment.
-
-// Restyled for Stage 4 (checkout UI migration): every field now uses
-// the shared Card/Field/Input primitives and design tokens (matching
-// the approach established by Stage 2/3), and the shipping form is the
-// first real usage of the Field primitive built in Stage 1A. State,
-// handlers, validation, and every branch condition below are otherwise
-// byte-for-byte the same as before this stage — including the
-// deliberate Name -> Country -> Phone -> Address field ordering, which
-// stays as-is rather than matching any wireframe pass that shows Phone
-// before Country (country determines the calling code and the
-// country-aware validation phone entry depends on).
+// Shipping then payment on one page: initiatePurchase returns
+// clientSecret + orderId, and this switches to CheckoutForm (Stripe
+// Elements). Field order is Name -> Country -> Phone -> Address on
+// purpose: phone entry and validation depend on the country.
 export function CheckoutFlow({
   listingId,
   quantity,
@@ -79,13 +58,8 @@ export function CheckoutFlow({
   source = 'listing',
   sessionId,
 }: CheckoutFlowProps) {
-  // Reconstructed here from listingId/sessionId, not a stored URL passed
-  // through — source and sessionId are the only context carried in, per
-  // this refinement's explicit "prefer an explicit source/context value
-  // over storing an arbitrary URL" instruction. Falls back to the
-  // listing destination (this component's original, only behavior)
-  // whenever source is 'live' but sessionId is somehow missing, so a
-  // malformed/partial query string can't produce a broken link.
+  // Built from source/sessionId (never a stored URL); falls back to the
+  // listing if sessionId is missing.
   const backToEntry =
     source === 'live' && sessionId
       ? { href: `/live/${sessionId}/watch`, label: 'Back to Live' }
@@ -97,11 +71,7 @@ export function CheckoutFlow({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [addressRecognized, setAddressRecognized] = useState<boolean | null>(null)
   const [paymentOutcome, setPaymentOutcome] = useState<'Paid' | 'Payment Failed' | null>(null)
-  // Immediate client-side feedback only — never what actually blocks
-  // submission. The server (shippingSchema's own country-aware check,
-  // via the exact same isPhoneValidForCountry function) is what's
-  // authoritative; this exists purely so a reseller sees a problem
-  // before waiting on a round trip, not instead of the server check.
+  // Instant feedback only; shippingSchema on the server is authoritative.
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [orderInfo, setOrderInfo] = useState<{ orderId: string; clientSecret: string } | null>(
     null
@@ -113,21 +83,14 @@ export function CheckoutFlow({
     setShipping((current) => ({ ...current, [field]: value }))
   }
 
-  // Country changing resets phone entirely, per this milestone's
-  // explicit requirement — a number that was valid/meaningful under the
-  // old country's numbering plan is not silently reinterpreted under
-  // the new one; the reseller re-enters it deliberately instead.
+  // Changing country clears the phone so it's never reinterpreted under
+  // a different numbering plan.
   function handleCountryChange(value: string) {
     setShipping((current) => ({ ...current, country: value, phone: '' }))
     setPhoneError(null)
   }
 
-  // Non-blocking: only ever sets a message for immediate feedback. Real
-  // enforcement is server-side (shippingSchema), which independently
-  // re-parses using the exact same underlying library — this never
-  // substitutes for that, per this milestone's explicit "do not trust
-  // ... a client-generated normalized number" requirement (nothing here
-  // is even sent to the server; it's purely a local hint).
+  // Local hint only; nothing normalized here is sent to the server.
   function handlePhoneBlur() {
     if (!shipping.phone || !shipping.country) {
       setPhoneError(null)
@@ -140,11 +103,8 @@ export function CheckoutFlow({
     }
   }
 
-  // Defensive wrapper, not called directly in JSX — every one of the 43
-  // codes offered by the dropdown was individually confirmed against
-  // libphonenumber-js before being included in COUNTRIES, so this
-  // should never actually hit the catch branch in practice; still
-  // guarded rather than letting a thrown error crash the render.
+  // Every offered country was checked against libphonenumber-js, but
+  // guard anyway so a throw can't crash the render.
   function displayCallingCode(countryCode: string): string {
     try {
       return `+${getCountryCallingCode(countryCode as CountryCode)}`
@@ -158,13 +118,8 @@ export function CheckoutFlow({
     setAddressRecognized(null)
     setIsSubmitting(true)
 
-    // A single loading state covering the whole call — initiatePurchase
-    // does both address recognition and PaymentIntent creation in one
-    // server round trip, so there's no separate client-visible phase to
-    // distinguish between "checking the address" and "starting payment"
-    // without splitting that into two requests. Deliberately not doing
-    // that split — it would be new architecture for a loading-state
-    // nuance, not a real requirement.
+    // One loading state: address recognition and PaymentIntent creation
+    // happen in a single round trip.
     const result = await initiatePurchase(listingId, quantity, shipping)
 
     setIsSubmitting(false)
@@ -174,9 +129,7 @@ export function CheckoutFlow({
       return
     }
 
-    // Never a block — Google's outcome is purely informational here.
-    // true shows a positive confirmation, false shows a soft note (never
-    // an error), null (Google unavailable) shows nothing at all.
+    // Informational only: true confirms, false is a soft note, null shows nothing.
     setAddressRecognized(result.addressRecognized)
     setOrderInfo({ orderId: result.orderId, clientSecret: result.clientSecret })
     setStep('payment')
@@ -185,16 +138,9 @@ export function CheckoutFlow({
   if (step === 'payment' && orderInfo) {
     return (
       <div className="flex flex-col gap-4">
-        {/* Back-navigation fix (2026-08-23), completed: step-aware while
-            payment is in progress (back returns to the shipping step,
-            local state, nothing re-fetched), and now also outcome-aware
-            once CheckoutForm's own authoritative polling resolves —
-            onResolved is CheckoutForm's own terminal result, not a
-            second source of truth. Only a genuine Paid outcome swaps to
-            "Back to listings" (real navigation) — Payment Failed keeps
-            "Back to shipping details" available, since retrying with
-            corrected info is the more useful action there than sending
-            the buyer away. */}
+        {/* While paying, Back returns to shipping (local state). After a
+            Paid outcome it becomes "Back to listings"; a failed payment
+            keeps "Back to shipping details" so the buyer can retry. */}
         {paymentOutcome === 'Paid' ? (
           <Link
             href="/listings"
@@ -290,15 +236,8 @@ export function CheckoutFlow({
           </select>
         </Field>
 
-        {/* Calling code visually separated from the local number, per
-            this milestone's explicit preference — the reseller never
-            types the international prefix themselves; it's derived
-            entirely from the selected country. Disabled (not just
-            hidden) until a country is chosen, since there is no calling
-            code to show yet. Country -> Phone ordering is deliberate:
-            preserved as-is even where a wireframe pass may show
-            Phone -> Country, since phone entry and validation both
-            depend on the country already being known. */}
+        {/* Calling code comes from the selected country and is shown
+            separately; disabled until a country is chosen. */}
         <Field label="Phone number" htmlFor="phone" required error={phoneError ?? undefined}>
           <div className="flex items-center gap-2">
             <span className="border-input bg-muted text-muted-foreground flex h-8 items-center rounded-lg border px-2.5 text-sm">

@@ -16,14 +16,7 @@ function BroadcastIcon() {
   )
 }
 
-// Maps the wireframe's .active-listing-card onto real data: `listing`
-// is found by the caller (present/page.tsx) in the already-fetched
-// getMyListings() result via activePresentation.listing_id — no new
-// query, no supplier-side re-derivation of what "active" means (that's
-// still entirely getActivePresentation()/presentations.md's ended_at IS
-// NULL rule). null simply means nothing is currently presented, which
-// this renders as the wireframe's own "Nothing presenting yet" state
-// rather than an empty/broken-looking card.
+// `listing` is resolved by the caller; null shows "Nothing presenting yet".
 export function ActivePresentationCard({ listing }: ActivePresentationCardProps) {
   if (!listing) {
     return (

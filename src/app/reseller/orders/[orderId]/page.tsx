@@ -8,25 +8,9 @@ interface ResellerOrderDetailPageProps {
   params: Promise<{ orderId: string }>
 }
 
-// Authentication/authorization for this route are already enforced by
-// the Proxy + authorizeRoute() before this page renders, same as every
-// other /reseller/* page. The REAL protection against a reseller
-// accessing another reseller's order by changing the URL is
-// getOwnedOrder's RLS-backed query (orders_select_buyer:
-// buyer_id = auth.uid()), not this page — a nonexistent/not-owned order
-// simply returns null and this page 404s, exactly the same outcome
-// whether the order doesn't exist at all or just isn't this reseller's.
-// This mirrors the supplier order detail page's exact security pattern.
-//
-// Refinement 14: this page previously rendered its own inline markup
-// instead of the already-built, already-styled ResellerOrderDetail
-// component (Card/OrderStatusPill, matching the supplier detail page's
-// visual language) — that component existed but was never actually
-// wired into this route. Swapped in here so both role's detail pages
-// share one consistent design, and so the new OrderStatusTimeline
-// (added inside ResellerOrderDetail) only has to be built once. No
-// change to the data fetched or how it's authorized — getOwnedOrder is
-// exactly the same call as before.
+// The proxy handles auth; getOwnedOrder's RLS-backed query
+// (buyer_id = auth.uid()) is what stops access to another reseller's
+// order. Missing or not owned both 404.
 export default async function ResellerOrderDetailPage({
   params,
 }: ResellerOrderDetailPageProps) {

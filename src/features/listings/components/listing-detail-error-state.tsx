@@ -14,12 +14,6 @@ function AlertIcon() {
   )
 }
 
-// Feeds Next.js's own error.tsx route-segment boundary convention, same
-// pattern as ListingsErrorState (the marketplace grid's own boundary) —
-// pure presentation, no data fetching, no domain logic. Kept as its own
-// small component rather than reusing ListingsErrorState directly, same
-// as every other boundary in this codebase: the copy is tailored to
-// this one route ("this listing," not "listings").
 export function ListingDetailErrorState({ onRetry }: ListingDetailErrorStateProps) {
   return (
     <EmptyState

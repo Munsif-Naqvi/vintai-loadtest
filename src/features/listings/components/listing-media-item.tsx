@@ -12,17 +12,10 @@ interface ListingMediaItemProps {
   media: ListingMedia
   listingId: string
   publicUrl: string
-  // Refinement 6 (2026-08-28): optional, same reasoning as
-  // UploadListingMediaForm's own onUploaded — only the New Listing
-  // page's inline image step needs this; Edit/media pages don't pass it
-  // and keep relying on revalidatePath as before.
+  // Only New Listing passes this; Edit refreshes via revalidatePath.
   onMutated?: () => void
 }
 
-// Restyled for Stage 5 (supplier listings UI migration) — presentation
-// only, using the shared Card/Badge primitives instead of ad hoc
-// borders. setCoverListingMedia, deleteListingMedia, and every disabled
-// condition below are unchanged.
 export function ListingMediaItem({ media, listingId, publicUrl, onMutated }: ListingMediaItemProps) {
   const setCoverForThisMedia = setCoverListingMedia.bind(null, listingId, media.id)
   const deleteThisMedia = deleteListingMedia.bind(null, listingId, media.id)

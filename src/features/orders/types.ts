@@ -1,12 +1,7 @@
 export type OrderStatus = 'Pending' | 'Paid' | 'Shipped' | 'Completed' | 'Payment Failed'
 
-// The shipping snapshot taken at purchase time. state/address_line_2 are
-// nullable — county/region/state and a second address line genuinely
-// don't exist for every address. country stores the ISO 3166-1 alpha-2
-// code (e.g. 'GB'), not the display name — getCountryName() resolves it
-// for display. Matches the columns added across
-// 20260821010000_order_shipping_snapshot.sql and
-// 20260822000000_order_address_line_2.sql exactly.
+// Shipping snapshot taken at purchase time. country is the ISO code
+// (e.g. 'GB'); getCountryName() resolves it for display.
 export interface OrderShippingSnapshot {
   recipient_name: string | null
   phone: string | null
@@ -16,18 +11,12 @@ export interface OrderShippingSnapshot {
   state: string | null
   postal_code: string | null
   country: string | null
-  // Google Geocoding recognition result at purchase time. Informational
-  // only, never a purchase gate — see the migration's comment. null
-  // means recognition wasn't performed at all (Google unavailable), not
-  // "checked and failed."
+  // Informational only. null means recognition wasn't performed, not
+  // "checked and failed".
   address_recognized: boolean | null
 }
 
-// What the buyer actually supplies at checkout — same shape as
-// OrderShippingSnapshot, kept as a distinct type since this one
-// represents form input (postalCode/addressLine1 required at the
-// application level; state/addressLine2 remain optional) rather than a
-// possibly-absent stored value.
+// Checkout form input (same fields as the snapshot).
 export interface ShippingInput {
   recipientName: string
   phone: string
@@ -36,8 +25,7 @@ export interface ShippingInput {
   city: string
   state: string | null
   postalCode: string
-  // ISO 3166-1 alpha-2 code (e.g. 'GB'), selected from the constrained
-  // country dropdown — never arbitrary free text.
+  // ISO code from the country dropdown.
   country: string
 }
 
@@ -56,21 +44,14 @@ export interface Order extends OrderShippingSnapshot {
   updated_at: string
 }
 
-// Returned to the browser to complete payment (e.g. via Stripe Elements
-// in a future milestone — building that UI is explicitly out of scope
-// here). client_secret is safe to expose: it is a single-use token
-// scoped to confirming this one PaymentIntent, not a credential — this
-// is Stripe's own intended client-facing mechanism, distinct from the
-// secret key, which never leaves the server.
+// client_secret is safe to send to the browser: it only confirms this
+// one PaymentIntent.
 export type InitiatePurchaseResult =
   | { success: true; clientSecret: string; orderId: string; addressRecognized: boolean | null }
   | { success: false; error: string }
 
-// Returned by claim_inventory_for_payment_intent (renamed from
-// claim_inventory_and_finalize_order in the F1 audit corrections — it no
-// longer finalizes the order as Paid, only claims inventory). Mirrors
-// the RPC's documented outcome values exactly, never re-derived or
-// guessed at in application code.
+// Outcomes of claim_inventory_for_payment_intent (claims inventory only;
+// doesn't mark Paid).
 export type InventoryClaimOutcome =
   | 'claimed'
   | 'already_paid'
@@ -78,27 +59,19 @@ export type InventoryClaimOutcome =
   | 'insufficient_inventory'
   | 'not_found'
 
-// Returned by confirm_order_paid — called only after capture is
-// positively confirmed, never speculatively. 'invalid_state' means a
-// genuine inconsistency (Stripe says captured, but the order was already
-// resolved to Payment Failed) that must be logged for manual
-// reconciliation, never silently resolved either direction.
+// Outcomes of confirm_order_paid, called only after capture is
+// confirmed. 'invalid_state' (captured but already Payment Failed) needs
+// manual reconciliation.
 export type ConfirmPaidOutcome = 'confirmed' | 'already_paid' | 'invalid_state' | 'not_found'
 
-// Returned by fulfill_order (Milestone F2). Mirrors the RPC's documented
-// outcome values exactly. 'not_found' deliberately covers both a
-// genuinely nonexistent order AND one that exists but isn't owned by the
-// calling supplier — the RPC never distinguishes these to the caller.
+// 'not_found' also covers orders the supplier doesn't own.
 export type ShippedOrderOutcome = 'shipped' | 'already_shipped' | 'not_paid' | 'not_found'
 
 export type ShipOrderResult =
   | { success: true; outcome: ShippedOrderOutcome }
   | { success: false; error: string }
 
-// Returned by complete_order (order completion flow). Same mirroring
-// convention as FulfillOrderOutcome/Result — 'not_found' covers both a
-// genuinely nonexistent order AND one that exists but isn't owned by the
-// calling reseller.
+// 'not_found' also covers orders the reseller doesn't own.
 export type CompleteOrderOutcome =
   | 'completed'
   | 'already_completed'
@@ -109,14 +82,7 @@ export type CompleteOrderResult =
   | { success: true; outcome: CompleteOrderOutcome }
   | { success: false; error: string }
 
-// Order + the buyer's public display_name, joined via the existing
-// orders.buyer_id -> public.users.id foreign key. display_name is
-// genuinely public (users_select_public: using (true)) — no new RLS,
-// no schema change. Supplier-facing only: this is what lets a supplier
-// tell two orders for the same listing apart, alongside the order's own
-// id/created_at (see SupplierOrdersPage for how these are shown
-// together — display_name alone doesn't disambiguate two separate
-// orders from the same buyer).
+// Order plus the buyer's public display_name, for the supplier's views.
 export interface SupplierOrderView extends Order {
   buyer_display_name: string | null
 }

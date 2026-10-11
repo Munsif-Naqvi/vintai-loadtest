@@ -20,28 +20,15 @@ interface ShipOrderButtonProps {
   orderId: string
   orderNumber: string
   recipientName: string | null
-  // Presentational only, defaulting to the compact treatment used on
-  // the orders list — the order detail page reuses this same component/
-  // action with a fuller, primary-button treatment instead of adding a
-  // second "ship order" implementation.
+  // Compact by default (orders list); the detail page uses 'default'.
   variant?: 'outline' | 'default'
   size?: 'sm' | 'default'
   className?: string
 }
 
-// UI visibility is decided by the caller (only rendered for orders
-// currently Paid) — this component does not re-check eligibility itself;
-// ship_order()'s own atomic, conditional UPDATE is the actual
-// enforcement point regardless of what this button does or doesn't show.
-//
-// Confirmation added (order-completion-flow milestone): clicking "Mark
-// Shipped" no longer submits immediately — it opens an AlertDialog
-// naming the specific order and recipient, and only the explicit
-// "Confirm" action inside it actually submits the form. Cancelling (or
-// dismissing the dialog any other way) submits nothing at all, so the
-// order is left completely unchanged — this falls out naturally from
-// the form only existing inside the dialog's own confirm action, not
-// from any extra guard logic.
+// Callers render this only for Paid orders; ship_order() enforces the
+// rules. The form lives inside the dialog's Confirm action, so
+// cancelling submits nothing.
 export function ShipOrderButton({
   orderId,
   orderNumber,

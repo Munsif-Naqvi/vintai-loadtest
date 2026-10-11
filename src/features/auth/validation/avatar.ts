@@ -1,9 +1,6 @@
 import { z } from 'zod'
 
-// Same 5MB limit and allowed formats as the existing listing-media
-// upload convention (see features/listings/validation/listing-media.ts)
-// — the project's existing "reasonable image-size limit," not a new
-// number invented for this feature.
+// Same limits as listing media.
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024 // 5MB
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 

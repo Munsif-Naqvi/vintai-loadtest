@@ -7,18 +7,12 @@ import type { CreateListingResult } from '../types'
 
 interface RestoreListingButtonProps {
   listingId: string
-  // Presentational only, defaulting to the compact row treatment used
-  // on the list page — the edit page reuses this same component/action
-  // with a fuller-width treatment instead of adding a second restore
-  // implementation.
+  // Compact by default (list rows); the edit page uses 'default'.
   variant?: 'outline' | 'default'
   size?: 'sm' | 'default'
   className?: string
 }
 
-// Mirrors ArchiveListingButton's bind pattern: restoreListing needs the
-// target listingId ahead of the (previousState, formData) shape
-// useActionState requires, so it's partially applied via .bind().
 export function RestoreListingButton({
   listingId,
   variant = 'outline',

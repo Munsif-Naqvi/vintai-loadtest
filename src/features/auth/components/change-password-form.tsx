@@ -7,11 +7,7 @@ import { Field } from '@/components/ui/field'
 import { changePassword } from '../actions/change-password'
 import type { ProfileUpdateResult } from '../types'
 
-// Mirrors DisplayNameForm's exact architecture (useActionState, inline
-// success/error text below the form, form stays mounted throughout) —
-// per this refinement's explicit requirement to keep the user on
-// Settings after a successful change, not swap to a separate
-// confirmation screen the way ResetPasswordForm does.
+// Stays on Settings after success with an inline message.
 export function ChangePasswordForm() {
   const [state, formAction, isPending] = useActionState<ProfileUpdateResult | null, FormData>(
     changePassword,

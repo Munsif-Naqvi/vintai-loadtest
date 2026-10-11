@@ -9,11 +9,7 @@ import type { CreateListingResult } from '../types'
 interface UploadListingMediaFormProps {
   listingId: string
   currentCount: number
-  // Refinement 6 (2026-08-28): optional — only the New Listing page's
-  // inline image step (CreateListingForm) needs this. Edit/media pages
-  // are Server Components that already re-fetch via revalidatePath on
-  // their own listingId route, so they simply don't pass it and nothing
-  // about their behavior changes.
+  // Only New Listing passes this; Edit refreshes via revalidatePath.
   onUploaded?: () => void
 }
 
@@ -28,21 +24,8 @@ function UploadIcon() {
   )
 }
 
-// Refinement 6 (2026-08-28): reworked from a bare native file input +
-// small text line into a first-class, self-explanatory section —
-// uploadListingMedia, the 3-image cap, and every success/error branch
-// are unchanged, only how the same form is presented. Two changes:
-//   1. A capacity bar (three segments, filled left-to-right as images
-//      are added) sits next to the "x / 3 images" count, in the same
-//      spirit as this app's other progress-style indicators — immediate
-//      visual feedback, not just a number.
-//   2. The upload control is a large, clearly-labeled dropzone-styled
-//      button (a styled <label> wrapping a visually-hidden file input —
-//      standard accessible pattern, still a real native file picker),
-//      not a bare small <input type="file">. Selecting a file
-//      auto-submits the (unchanged) form immediately — one interaction,
-//      not "pick a file, then also find a separate small Upload
-//      button."
+// Capacity bar plus a large dropzone-style label wrapping a hidden native
+// file input. Choosing a file submits the form immediately.
 export function UploadListingMediaForm({
   listingId,
   currentCount,
@@ -62,10 +45,8 @@ export function UploadListingMediaForm({
     if (state?.success === true) {
       onUploaded?.()
     }
-    // onUploaded is a fresh function reference on every parent render in
-    // its one real caller (CreateListingForm) — depending on it here
-    // would re-fire this effect on every unrelated re-render. `state` is
-    // the only thing that actually signals a new successful upload.
+    // `state` alone signals a new upload; onUploaded is a new function
+    // reference on every parent render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state])
 
@@ -131,8 +112,7 @@ export function UploadListingMediaForm({
           </form>
         )}
 
-        {/* The Server Action is still the actual enforcement point — this
-            UI state only reflects it, e.g. if currentCount was stale. */}
+        {/* The Server Action enforces the cap; this only reflects it. */}
         {state?.success === false && (
           <p role="alert" className="text-destructive text-sm">
             {state.error}

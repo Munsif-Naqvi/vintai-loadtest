@@ -1,14 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
-// Refinement 7 (2026-08-28): feeds Next.js's own loading.tsx route-segment
-// convention for /sign-in and /sign-up — same pattern as
-// ListingFormSkeleton, shaped to match those pages' real shell (centered
-// logo/tagline, a Card containing a heading and a couple of fields, a
-// footer link) so the loading state reads as a natural continuation of
-// the real page rather than a generic spinner. Shared by both routes
-// since their outer shape is identical; the two loading.tsx files each
-// still own the exact same outer container class the real page uses.
+// loading.tsx skeleton shared by /sign-in and /sign-up, matching their layout.
 export function AuthPageSkeleton() {
   return (
     <div className="flex flex-col items-center gap-1.5">

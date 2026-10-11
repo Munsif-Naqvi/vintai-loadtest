@@ -20,18 +20,8 @@ function AlertIcon() {
   )
 }
 
-// Authentication is enforced by the Proxy for /supplier/*. Ownership of
-// this specific grading job is enforced by getOwnedGradingJob()'s
-// RLS-backed query — not a second authorization mechanism.
-//
-// Restyled to match the established page-header/EmptyState conventions
-// used across the other migrated supplier pages. Rendered inside
-// AppShell, which already provides the page's outer <main>/max-width/
-// padding — this page returns a plain narrow container rather than a
-// second nested <main> (the old nested <main className="min-h-screen
-// ..."> pattern is removed here, on every branch). getOwnedGradingJob,
-// getGradingJobMediaCount, and GradingCaptureCamera's own capture/AI/
-// storage behavior are completely unchanged — only presentation moved.
+// The proxy handles auth; getOwnedGradingJob's RLS-backed query enforces
+// ownership of the job.
 export default async function GradingCapturePage({ params }: GradingCapturePageProps) {
   const { gradingJobId } = await params
 

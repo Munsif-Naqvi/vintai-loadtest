@@ -7,18 +7,12 @@ import type { CreateListingResult } from '../types'
 
 interface PublishListingButtonProps {
   listingId: string
-  // Presentational only, defaulting to the compact row treatment used
-  // on the list page — the edit page reuses this same component/action
-  // with a fuller-width primary treatment instead of adding a second
-  // publish implementation.
+  // Compact by default (list rows); the edit page uses 'default'.
   variant?: 'outline' | 'default'
   size?: 'sm' | 'default'
   className?: string
 }
 
-// Mirrors EditListingForm's bind pattern: publishListing needs the target
-// listingId ahead of the (previousState, formData) shape useActionState
-// requires, so it's partially applied via .bind().
 export function PublishListingButton({
   listingId,
   variant = 'outline',

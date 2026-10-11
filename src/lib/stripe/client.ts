@@ -1,9 +1,7 @@
 import Stripe from 'stripe'
 
-// Server-only. STRIPE_SECRET_KEY must never be prefixed NEXT_PUBLIC_ and
-// must never be imported by a Client Component — matches the existing
-// rule for CLOUDFLARE_API_TOKEN and SUPABASE_SERVICE_ROLE_KEY in this
-// project (see lib/cloudflare/stream.ts, lib/supabase/service-role.ts).
+// Server-only. STRIPE_SECRET_KEY must never be NEXT_PUBLIC_ or imported
+// by a Client Component.
 function getStripeSecretKey(): string {
   const key = process.env.STRIPE_SECRET_KEY
   if (!key) {

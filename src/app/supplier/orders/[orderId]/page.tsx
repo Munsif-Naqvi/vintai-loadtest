@@ -25,26 +25,10 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
   )
 }
 
-// Authentication/authorization for this route are already enforced by
-// the Proxy + authorizeRoute() before this page renders, same as every
-// other /supplier/* page. The REAL protection against a supplier
-// accessing another supplier's order by changing the URL is
-// getSupplierOrderDetail's RLS-backed query, not this page — a
-// nonexistent/not-owned order simply returns null and this page 404s,
-// exactly the same outcome whether the order doesn't exist or just
-// isn't this supplier's.
-//
-// Restyled for Stage 7 (supplier orders UI migration), using the
-// approved wireframe's order-paid/order-fulfilled/order-completed
-// screens as visual reference, and mirroring ResellerOrderDetail's
-// (Stage 2) already-approved conventions: the shipping-address card is
-// shown unconditionally for every status (it's a real, immutable
-// snapshot regardless of outcome — see docs/orders.md), while the
-// "Shipping action" card only exists at all for the statuses that
-// actually have something to do or say (Paid/Shipped) — matching the
-// reseller page's own "no card for nothing to do" pattern, and
-// incidentally also matching the wireframe's own Completed screen,
-// which shows no such card either. getSupplierOrderDetail is unchanged.
+// The proxy handles auth; getSupplierOrderDetail's RLS-backed query is
+// what stops access to another supplier's order (missing or not owned
+// both 404). The shipping address always shows; the shipping action card
+// only for Paid/Shipped.
 export default async function SupplierOrderDetailPage({
   params,
 }: SupplierOrderDetailPageProps) {
@@ -62,15 +46,10 @@ export default async function SupplierOrderDetailPage({
     notFound()
   }
 
-  // order.country stores the ISO 3166-1 alpha-2 code (e.g. 'GB'), not a
-  // display name — resolved here for the supplier to actually read.
-  // Falls back to the raw stored value for any pre-migration order that
-  // predates the ISO-code convention.
+  // ISO code resolved for display; falls back to the raw value for older orders.
   const countryDisplayName = order.country ? getCountryName(order.country) ?? order.country : null
   const buyerName = order.buyer_display_name ?? 'the buyer'
 
-  // Refinement 4 (2026-08-28): same cover lookup as the orders list,
-  // just for this order's one listing_id.
   const [cover] = await getListingCoversByIds(supabase, [order.listing_id])
   const coverUrl = cover
     ? supabase.storage.from('listing-media').getPublicUrl(cover.storage_path).data.publicUrl
@@ -166,10 +145,7 @@ export default async function SupplierOrderDetailPage({
               This address could not be automatically verified at the time of purchase.
             </p>
           )}
-          {/* address_recognized === null: recognition wasn't performed at
-              all — nothing shown, matching ResellerOrderDetail's exact
-              same tri-state handling (a check that didn't happen is
-              never implied to mean anything about the address). */}
+          {/* null: recognition wasn't performed, so nothing is shown. */}
         </CardContent>
       </Card>
 

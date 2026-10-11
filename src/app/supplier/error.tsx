@@ -12,11 +12,6 @@ function AlertIcon() {
   )
 }
 
-// Next.js's own error.tsx route-segment boundary convention, same
-// pattern as the other route-level error boundaries (Stage 2-5). No
-// existing feature owns "the dashboard" specifically, so this is built
-// directly with the shared EmptyState primitive rather than a new
-// feature-owned wrapper for one call site.
 export default function Error({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <EmptyState

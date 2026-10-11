@@ -14,8 +14,7 @@ import type { CreateListingResult } from '../types'
 const STORAGE_BUCKET = 'listing-media'
 const MAX_IMAGES_PER_LISTING = 3
 
-// Bound with the target listingId via .bind(null, listingId) at the call
-// site, same pattern as the listing lifecycle actions.
+// Bound with listingId via .bind(null, listingId) at the call site.
 export async function uploadListingMedia(
   listingId: string,
   _previousState: CreateListingResult | null,
@@ -59,9 +58,7 @@ export async function uploadListingMedia(
     }
   }
 
-  // Ownership check: reuses the same query the editing slice uses to
-  // confirm a listing belongs to this supplier, rather than a second
-  // ownership mechanism. Never trusts listingId on its own.
+  // Ownership check; never trusts listingId alone.
   const listing = await getListingForEdit(supabase, listingId, user.id)
 
   if (!listing) {
@@ -73,8 +70,7 @@ export async function uploadListingMedia(
 
   const { file } = parsed.data
 
-  // Enforced here, in the Server Action — not merely by disabling the UI
-  // control. Counted, and rejected, before any Storage upload happens.
+  // The cap is enforced here, before any upload.
   const { count, error: countError } = await supabase
     .from('listing_media')
     .select('id', { count: 'exact', head: true })
@@ -88,10 +84,8 @@ export async function uploadListingMedia(
     return { success: false, error: 'A listing can have a maximum of 3 images.' }
   }
 
-  // Deterministic, ownership-aware path matching the existing Storage
-  // policy convention: <listing_id>/<uuid>.<extension>. The listing_id
-  // segment is what the bucket's RLS policies check against
-  // public.listings.supplier_id — never a client-supplied path.
+  // <listing_id>/<uuid>.<ext>: the bucket's RLS checks the listing_id
+  // segment against the owner. Never a client-supplied path.
   const extension = MIME_TYPE_EXTENSIONS[file.type] ?? 'bin'
   const storagePath = `${listingId}/${randomUUID()}.${extension}`
 
@@ -103,16 +97,7 @@ export async function uploadListingMedia(
     return { success: false, error: 'The image could not be uploaded.' }
   }
 
-  // Refinement 6 (2026-08-28): the first image ever uploaded for a
-  // listing becomes its cover automatically — count is already known
-  // from the cap check above, so this needs no extra query. Every
-  // subsequent upload is still is_cover: false, exactly as before; the
-  // supplier changes the cover explicitly via setCoverListingMedia
-  // (ListingMediaItem's "Set as cover" button) same as always. This
-  // doesn't touch the one-cover-per-listing constraint or
-  // setCoverListingMedia's own logic at all — it only changes what a
-  // listing with zero prior images defaults to, so "which image is the
-  // cover" is never ambiguous after adding just one photo.
+  // The first image becomes the cover automatically.
   const { error: insertError } = await supabase.from('listing_media').insert({
     listing_id: listingId,
     storage_path: storagePath,
@@ -120,16 +105,12 @@ export async function uploadListingMedia(
   })
 
   if (insertError) {
-    // Clean up the orphaned Storage object rather than leaving it behind
-    // with no database record pointing to it.
+    // Remove the orphaned Storage object.
     await supabase.storage.from(STORAGE_BUCKET).remove([storagePath])
 
     return { success: false, error: 'The image could not be saved.' }
   }
 
-  // Refinement 5 (2026-08-28): the standalone /media route this used to
-  // also revalidate has been removed entirely — the Edit Listing page is
-  // now the only place this form renders (see ListingMediaManager).
   revalidatePath(`/supplier/listings/${listingId}/edit`)
 
   return { success: true }

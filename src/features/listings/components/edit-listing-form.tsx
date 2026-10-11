@@ -20,34 +20,8 @@ interface EditListingFormProps {
 const NATIVE_FIELD_CLASS =
   'w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-sm'
 
-// Mirrors CreateListingForm's useActionState architecture. updateListing
-// needs the target listingId ahead of the (previousState, formData) shape
-// useActionState requires, so it's partially applied via .bind() — the
-// standard way to pass extra arguments to a Server Action used this way.
-//
-// Restyled for Stage 5 (supplier listings UI migration) using the
-// approved wireframe's listing-edit screen as visual reference, field
-// order matched to CreateListingForm for consistency. One addition
-// beyond the pre-migration form, reusing existing, unmodified
-// components/actions rather than adding new ones: the same lifecycle
-// actions (Publish/Archive/Restore) the list page already offers, shown
-// here too under the same status conditions — the wireframe's edit
-// screen implies managing a listing's lifecycle from its own detail
-// view, and every one of these already exists as a component/action;
-// none is new. updateListing's own logic — including the auto
-// Published<->OutOfStock sync on available_quantity — is untouched.
-//
-// Refinement 4 (2026-08-28): the "Manage photos" link that used to sit
-// here (pointing to the separate /media route) is gone — the same
-// upload/preview/cover/delete UI now renders directly on the Edit
-// Listing page itself (see that page's own ListingMediaManager usage),
-// so managing images is part of this same screen instead of a
-// disconnected second workflow.
-//
-// Refinement 5 (2026-08-28): the standalone /media route itself has now
-// been removed entirely (it had become fully redundant, and nothing
-// else referenced it) — Edit is the only place a supplier manages a
-// listing's images.
+// updateListing is bound with listingId via .bind(). Also offers the
+// same Publish/Archive/Restore actions as the listings page.
 export function EditListingForm({ listing }: EditListingFormProps) {
   const updateListingForThisListing = updateListing.bind(null, listing.id)
 

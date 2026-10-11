@@ -1,16 +1,8 @@
 import { Badge } from "@/components/ui/badge"
 import type { Listing } from "../types"
 
-// Same boundary OrderStatusPill/OrderStatusPill establish: Badge itself
-// has no idea what "Published" or "Archived" mean — this file is where
-// that domain knowledge lives. Tones chosen from Badge's existing,
-// generic vocabulary (neutral/success/warning/outline) to best match
-// the wireframe's own badge-draft/badge-published/badge-oos/
-// badge-archived treatment, without extending the shared Badge
-// primitive for this one call site (the wireframe's Published badge
-// uses the brand-green hue specifically, which Badge's tone vocabulary
-// doesn't carry a dedicated slot for — 'success' is the closest
-// existing semantic fit).
+// Listing status -> Badge tone ('success' is the closest fit for the
+// wireframe's brand-green Published badge).
 const STATUS_TONE: Record<
   Listing["status"],
   "neutral" | "success" | "warning" | "outline"

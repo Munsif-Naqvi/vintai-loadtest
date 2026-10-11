@@ -16,19 +16,9 @@ interface ListingCardProps {
   coverUrl: string | null
 }
 
-// Feature-owned composition — knows what a VintAI listing actually is,
-// unlike the generic Card/Badge primitives it builds on. The whole card
-// is a single Link with no nested interactive element inside it
-// (matching the approved wireframe's own catalog-card structure
-// exactly), which is what makes the entire card safely clickable
-// without creating invalid nested-interactive markup.
-//
-// One thing the approved wireframe shows that is deliberately NOT
-// reproduced here — a real data gap, not an omission of convenience: a
-// "Live now" indicator on listings whose supplier is currently
-// broadcasting. There is no connection between the marketplace query
-// and live-session state today; that would need a genuinely new join,
-// not a styling change.
+// The whole card is one Link with nothing interactive inside it. No
+// "Live now" indicator yet: the marketplace query has no live-session
+// data.
 export function ListingCard({ listing, coverUrl }: ListingCardProps) {
   const isOutOfStock = listing.status === "OutOfStock"
 
@@ -67,10 +57,7 @@ export function ListingCard({ listing, coverUrl }: ListingCardProps) {
               {formatPrice(listing.price)}{" "}
               <span className="text-muted-foreground text-xs font-normal">/ bale</span>
             </p>
-            {/* Grade is A/B/C — the badge shows exactly that letter,
-                never a "Declared grade:" prefix. Tone mirrors the
-                wireframe's mapping: A -> success, B -> info; C uses the
-                existing warning tone. */}
+            {/* Just the grade letter. A -> success, B -> info, C -> warning. */}
             <Badge tone={GRADE_TONE[listing.declared_grade]}>
               {listing.declared_grade}
             </Badge>

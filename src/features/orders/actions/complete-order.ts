@@ -5,14 +5,9 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { CompleteOrderResult, CompleteOrderOutcome } from '../types'
 
-// The actual authorization/ownership enforcement is entirely inside
-// complete_order() (SECURITY DEFINER, checking auth.uid() against
-// orders.buyer_id) — this action's own role-check is a fast-fail UX
-// nicety, not the security boundary, same relationship fulfillOrder has
-// with its own underlying RPC.
-//
-// Bound with the target orderId via .bind(null, orderId) at the call
-// site, matching fulfillOrder's own convention exactly.
+// complete_order() (SECURITY DEFINER) is the real ownership check; the
+// role check here is a fast fail. Bound with orderId via .bind() at the
+// call site.
 export async function completeOrder(
   orderId: string,
   _previousState: CompleteOrderResult | null,

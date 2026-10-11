@@ -5,17 +5,8 @@ type SupplierOrderRow = Omit<SupplierOrderView, 'buyer_display_name'> & {
   buyer: { display_name: string | null } | null
 }
 
-// Plain authenticated read — relies entirely on the existing
-// orders_select_supplier RLS policy (orders.listing_id -> listings.
-// supplier_id = auth.uid()), same as getOwnedOrder does for buyers via
-// orders_select_buyer. No service-role client needed for a read that RLS
-// already permits correctly.
-//
-// Joins the buyer's display_name via the existing orders.buyer_id ->
-// public.users.id foreign key — display_name is genuinely public
-// (users_select_public: using (true)), so this join needs no new RLS
-// policy and no schema change. Added specifically so a supplier can tell
-// two orders for the same listing apart (see SupplierOrderView).
+// Relies on orders_select_supplier RLS. Joins the buyer's public
+// display_name so a supplier can tell orders apart.
 export async function getSupplierOrders(supabase: SupabaseClient): Promise<SupplierOrderView[]> {
   const { data, error } = await supabase
     .from('orders')

@@ -4,13 +4,7 @@ import { getResellerOrders } from '@/features/orders/queries/get-reseller-orders
 import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { ResellerOrderList } from '@/features/orders/components/reseller-order-list'
 
-// Kept thin, per Stage 2's explicit architecture goal:
-// app route -> orders feature components -> shared UI primitives.
-// The shell (nav/header) is already applied via reseller/layout.tsx
-// (Stage 1B) — this file renders only the page's own content region.
-// Authentication/authorization are enforced by the existing Proxy +
-// authorizeRoute() before this page ever renders, unchanged from
-// before this migration.
+// Auth is enforced by the proxy; the shell comes from reseller/layout.tsx.
 export default async function ResellerOrdersPage() {
   const profile = await getCurrentUserProfile()
 
@@ -19,17 +13,10 @@ export default async function ResellerOrdersPage() {
   }
 
   const supabase = await createClient()
-  // getResellerOrders is completely unchanged — same RLS-backed query
-  // as before this migration, only how its result is rendered changed.
   const orders = await getResellerOrders(supabase)
 
-  // Refinement 4 (2026-08-28): same "build a listing_id -> public URL
-  // map once at the page level" pattern as the supplier-facing pages.
-  // A reseller isn't the listing owner, so this relies on
-  // listing_media_select_public — a listing that's since left
-  // Published/OutOfStock (e.g. Archived) simply produces no row here,
-  // same pre-existing limitation getPublishedListingCovers already has
-  // for the marketplace grid, not something new introduced here.
+  // Relies on listing_media_select_public, so a listing that has since
+  // been archived shows no cover.
   const covers = await getListingCoversByIds(
     supabase,
     orders.map((order) => order.listing_id)

@@ -5,13 +5,9 @@ interface PolicySection {
   points: string[]
 }
 
-// User-facing explanation of how VintAI's marketplace actually works —
-// deliberately restates only rules that already exist elsewhere in the
-// product (sign-up's role choice, supplier_verification_status's own
-// states, Buy Now's fixed-price/reseller-only gate, live-session
-// grading) in plain language, and invents nothing (no returns/disputes/
-// fees/warranties policy exists in the product, so none is described
-// here). Not a legal document — an orientation page for a new user.
+// Plain-language summary of rules the product already enforces. Invents
+// nothing (no returns, disputes or fees policy exists). Not a legal
+// document.
 const SECTIONS: PolicySection[] = [
   {
     title: "1. Accounts & Roles",

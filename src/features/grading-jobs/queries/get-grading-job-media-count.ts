@@ -1,8 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-// Same reasoning as getOwnedGradingJob(): grading_job_media_select_own
-// has no public-read branch, so this count is already ownership-scoped
-// by RLS.
+// Ownership-scoped by RLS (no public-read policy).
 export async function getGradingJobMediaCount(
   supabase: SupabaseClient,
   gradingJobId: string

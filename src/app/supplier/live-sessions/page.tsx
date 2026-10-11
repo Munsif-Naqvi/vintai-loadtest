@@ -17,28 +17,11 @@ function EmptyIcon() {
   )
 }
 
-// Authentication and authorization for this route are already enforced by
-// the Proxy + authorizeRoute() before this page renders (role = supplier
-// AND supplier_verification_status = Verified, via the same generic
-// /supplier/* rule that already gates /supplier/listings). This page only
-// reads data for the profile the Proxy already confirmed access for.
-//
-// Restyled to match the already-migrated /supplier/listings and
-// /supplier/orders pages, using the approved wireframe's Live Sessions
-// screens as visual reference. Rendered inside AppShell, which already
-// provides the page's outer <main>/max-width/padding — this page returns
-// a plain fragment rather than a second nested <main> (the old nested
-// <main className="min-h-screen ..."> pattern is removed here). Every
-// query/action is unchanged: getMyLiveSessions, GoLiveNowForm,
-// StartLiveSessionButton/EndLiveSessionButton/ViewBroadcastDetailsButton
-// (now composed via SupplierLiveSessionRow), and isEligibleToStart's
-// exact grace-window logic (moved into that row, not altered) — only
-// presentation changed.
+// Auth (verified supplier) is enforced by the proxy and authorizeRoute().
 export default async function SupplierLiveSessionsPage() {
   const profile = await getCurrentUserProfile()
 
-  // Defensive only, same as the existing /supplier/listings page — not a
-  // second authorization policy.
+  // Defensive guard only.
   if (!profile) {
     return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }

@@ -1,8 +1,6 @@
 import { z } from 'zod'
 
-// Kept independent of listings' listing-media validation on purpose —
-// grading is a separate feature and this milestone's instructions call
-// for keeping it that way, even though the shape happens to be similar.
+// Deliberately independent of listing-media validation.
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024 // 5MB
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 

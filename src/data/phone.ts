@@ -2,20 +2,12 @@ import { isValidPhoneNumber, parsePhoneNumberWithError } from 'libphonenumber-js
 import type { CountryCode } from 'libphonenumber-js'
 import { getCountryName } from '../data/countries'
 
-// libphonenumber-js is the sole source for calling codes, numbering-plan
-// structure, and validity — no custom regex table, per this milestone's
-// explicit instruction. This module exists so the exact same check runs
-// on both sides: shipping.ts (server, authoritative) and CheckoutFlow
-// (client, immediate feedback only). Neither side re-implements the
-// logic independently.
+// libphonenumber-js is the only source of phone rules. Shared by
+// shipping.ts (authoritative) and CheckoutFlow (instant feedback) so both
+// run the same check.
 
-// countryCode is typed as `string` at the boundary (it comes from form
-// state / already-Zod-validated input, not literally typed as
-// CountryCode) — the cast to CountryCode is safe specifically because
-// every caller is expected to have already confirmed countryCode is one
-// of COUNTRY_CODES (the 43-country supported list) before calling this,
-// and every one of those 43 codes was individually confirmed against
-// libphonenumber-js's real metadata before being included in that list.
+// Callers must have validated countryCode against COUNTRY_CODES, all of
+// which have libphonenumber-js metadata, so the cast is safe.
 export function isPhoneValidForCountry(phone: string, countryCode: string): boolean {
   try {
     return isValidPhoneNumber(phone, countryCode as CountryCode)
@@ -24,8 +16,7 @@ export function isPhoneValidForCountry(phone: string, countryCode: string): bool
   }
 }
 
-// Returns null on any invalid input — callers must treat null as "do
-// not proceed," never fall back to the raw, unnormalized phone string.
+// null means invalid: never fall back to the raw number.
 export function normalizePhoneToE164(phone: string, countryCode: string): string | null {
   try {
     const parsed = parsePhoneNumberWithError(phone, countryCode as CountryCode)
@@ -38,9 +29,7 @@ export function normalizePhoneToE164(phone: string, countryCode: string): string
   }
 }
 
-// Plain-language only — never exposes library internals (ParseError
-// codes, numbering-plan terminology) to the reseller, per this
-// milestone's explicit requirement.
+// Plain language; never exposes library error codes.
 export function getPhoneValidationErrorMessage(countryCode: string): string {
   const name = getCountryName(countryCode) ?? 'the selected country'
   return `Enter a valid phone number for ${name}.`

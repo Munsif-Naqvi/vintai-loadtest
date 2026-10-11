@@ -7,16 +7,8 @@ import type { ProfileUpdateResult } from '../types'
 
 const STORAGE_BUCKET = 'avatars'
 
-// Reuses the existing Supabase Storage setup, not a new storage
-// mechanism — same upload()/getPublicUrl() calls the listing-media
-// feature already uses, just against the avatars bucket (see the
-// accompanying migration for its RLS policies).
-//
-// One deterministic, extension-less object per user (<user_id>/avatar)
-// rather than a new file per upload: an avatar is a single current
-// value, not a gallery, so `upsert: true` here always replaces the same
-// object in place instead of accumulating orphaned old files — nothing
-// extra to separately clean up on a later change.
+// One object per user (<user_id>/avatar), replaced in place with
+// upsert: true so old files never accumulate.
 export async function uploadAvatar(
   _previousState: ProfileUpdateResult | null,
   formData: FormData
@@ -44,9 +36,7 @@ export async function uploadAvatar(
 
   const { file } = parsed.data
 
-  // Ownership-by-folder-segment, matching the listing-media bucket's own
-  // RLS convention — the avatars_objects_insert_own/update_own policies
-  // check this exact path shape against auth.uid().
+  // The avatars bucket's RLS checks this path against auth.uid().
   const storagePath = `${user.id}/avatar`
 
   const { error: uploadError } = await supabase.storage
@@ -61,13 +51,8 @@ export async function uploadAvatar(
     data: { publicUrl },
   } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(storagePath)
 
-  // The object's path never changes between uploads, so without a
-  // cache-buster a replaced avatar would keep resolving to whatever the
-  // browser (or a CDN in front of Storage) already cached for that exact
-  // URL. avatar_url stores the full resolved URL directly (unlike
-  // listing_media, which stores a bare storage_path and resolves it at
-  // read time) since it's a single denormalized column on public.users,
-  // not a table of its own with its own read-side resolution step.
+  // Cache-buster: the path never changes, so a replaced avatar would
+  // otherwise stay cached.
   const avatarUrl = `${publicUrl}?v=${Date.now()}`
 
   const { error: updateError } = await supabase

@@ -5,13 +5,8 @@ import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createListingSchema } from '../validation/create-listing'
 import type { CreateListingResult } from '../types'
 
-// Mirrors the auth feature's Server Action structure (see
-// src/features/auth/actions/sign-up.ts): parse FormData, validate,
-// resolve identity, perform the one Supabase operation this action owns,
-// return a structured result. Route-level authorization (authenticated +
-// verified supplier) is already enforced by the Proxy before this action
-// can be reached from the supplier UI; the identity check below is
-// defense-in-depth for the action itself, not a duplicate of that policy.
+// The proxy already restricts this to verified suppliers; the identity
+// check below is defense in depth.
 export async function createListing(
   _previousState: CreateListingResult | null,
   formData: FormData
@@ -34,13 +29,8 @@ export async function createListing(
     }
   }
 
-  // Refinement 6 (2026-08-28): a strict two-value allowlist, not a
-  // trusted client value — anything other than the literal string
-  // 'Published' is treated as 'Draft', same as before this refinement.
-  // This is what lets New Listing create the listing with its final
-  // status directly (the wireframe's "Save as draft"/"Publish" pair),
-  // instead of always creating a Draft and requiring a separate
-  // publishListing transition afterward.
+  // Allowlist: anything but 'Published' is 'Draft'. Lets New Listing
+  // create with its final status in one step.
   const requestedStatus = formData.get('status') === 'Published' ? 'Published' : 'Draft'
 
   const supabase = await createClient()
@@ -53,10 +43,7 @@ export async function createListing(
     return { success: false, error: 'You must be signed in to create a listing.' }
   }
 
-  // Same authorization publishListing already enforces before its own
-  // Draft -> Published transition — reused here, not a new rule, since
-  // creating directly as Published is the same privileged action taken
-  // one step earlier.
+  // Same rule publishListing enforces.
   if (requestedStatus === 'Published') {
     const profile = await getProfileById(supabase, user.id)
 
@@ -76,14 +63,8 @@ export async function createListing(
     }
   }
 
-  // supplier_id comes from the authenticated identity, never from client
-  // input.
-  //
-  // .select('id').single() added (Refinement 4, 2026-08-28): the insert
-  // itself is unchanged, this only reads back the id Postgres already
-  // generated, so the New Listing page can reveal image management for
-  // the new listing without leaving the page (Refinement 6) instead of
-  // leaving the supplier to find it again from the listings list.
+  // supplier_id comes from the authenticated identity. The id is read
+  // back so New Listing can show image management straight away.
   const { data, error } = await supabase
     .from('listings')
     .insert({

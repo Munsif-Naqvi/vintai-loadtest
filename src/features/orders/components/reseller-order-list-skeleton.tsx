@@ -1,10 +1,7 @@
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
-// Shaped to match ResellerOrderList's real row layout, so the loading
-// state doesn't visually jump/reflow once real data arrives. Pure
-// presentation — no data, no domain knowledge beyond "an order row has
-// roughly this shape."
+// Matches ResellerOrderList's row layout so nothing reflows on load.
 export function ResellerOrderListSkeleton() {
   return (
     <Card className="divide-border divide-y overflow-hidden py-0">

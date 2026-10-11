@@ -21,18 +21,9 @@ interface CompleteOrderButtonProps {
   orderNumber: string
 }
 
-// Mirrors MarkAsShippedButton exactly, on the reseller side. UI
-// visibility is decided by the caller (only rendered for orders
-// currently Shipped) — complete_order()'s own atomic, conditional
-// UPDATE is the actual enforcement point, not this component. Cancelling
-// the dialog submits nothing, leaving the order unchanged, for the same
-// structural reason as MarkAsShippedButton — the form only exists inside
-// the dialog's own confirm action.
-//
-// Restyled for Stage 2 (reseller orders UI migration) to a full-width
-// primary button matching the approved wireframe — the underlying logic
-// (useActionState, completeOrder.bind, AlertDialog structure) is
-// completely unchanged from before this stage.
+// Reseller counterpart of ShipOrderButton. Callers render it only for
+// Shipped orders; complete_order() enforces the rules. The form lives in
+// the dialog's Confirm action, so cancelling submits nothing.
 export function CompleteOrderButton({ orderId, orderNumber }: CompleteOrderButtonProps) {
   const completeThisOrder = completeOrder.bind(null, orderId)
 

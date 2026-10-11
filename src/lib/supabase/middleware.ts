@@ -4,10 +4,8 @@ import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { authorizeRoute } from '@/features/auth/routing/authorize-route'
 import { getPostAuthRoute } from '@/features/auth/routing/get-post-auth-route'
 
-// Authentication-boundary protection, now extended with authorization.
-// Role/verification-specific rules are NOT implemented here — they live
-// in authorizeRoute(). This file only orchestrates: session refresh ->
-// authentication check -> profile load -> delegate to authorizeRoute().
+// Orchestration only: refresh session -> auth check -> load profile ->
+// authorizeRoute(), which holds all role/verification rules.
 const PROTECTED_PATH_PREFIXES = ['/reseller', '/supplier']
 
 function isProtectedPath(pathname: string): boolean {
@@ -56,12 +54,8 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(new URL('/sign-in', request.url))
     }
 
-    // getCurrentUserProfile() can't be used here — it builds a Supabase
-    // client via next/headers cookies(), which isn't available in
-    // middleware's execution context. getProfileById() is the shared
-    // query getCurrentUserProfile() itself delegates to; it's reused here
-    // with the request-scoped client middleware already created above,
-    // rather than duplicating the query.
+    // getCurrentUserProfile() needs next/headers cookies(), unavailable
+    // in middleware, so use the underlying query with this client.
     const profile = await getProfileById(supabase, user.id)
 
     if (!profile) {
@@ -70,8 +64,6 @@ export async function updateSession(request: NextRequest) {
   )
 }
 
-    // Business authorization rules live entirely in authorizeRoute();
-    // this only acts on its decision.
     const decision = authorizeRoute(profile, request.nextUrl.pathname)
 
     if (!decision.allowed) {

@@ -14,14 +14,7 @@ function AlertIcon() {
   )
 }
 
-// Refinement 9 (2026-08-28): feeds Next.js's own error.tsx route-segment
-// boundary convention, same pattern as every other *ErrorState in this
-// codebase (e.g. ListingsErrorState, CheckoutErrorState) — pure
-// presentation, no data fetching, no domain logic. A dedicated component
-// rather than reusing ListingsErrorState directly: this page's copy
-// covers both of its previews (live sessions and listings), not just
-// listings, matching every other boundary's own convention of tailoring
-// the message to the one route it covers.
+// error.tsx boundary for the homepage (copy covers both previews).
 export function HomeErrorState({ onRetry }: HomeErrorStateProps) {
   return (
     <EmptyState

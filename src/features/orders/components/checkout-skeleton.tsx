@@ -1,10 +1,7 @@
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
-// Shaped to match CheckoutFlow's real layout (order summary card + a
-// shipping form's worth of fields) — used as the loading.tsx boundary
-// for both checkout routes, whose initial server-rendered shape is
-// close enough to share one skeleton rather than maintaining two.
+// Shared loading.tsx skeleton for both checkout routes.
 export function CheckoutSkeleton() {
   return (
     <div className="flex flex-col gap-4">

@@ -17,14 +17,8 @@ function MailIcon() {
   )
 }
 
-// Connected to the forgotPassword Server Action via useActionState,
-// mirroring SignInForm/SignUpForm's exact architecture (fieldset+isPending
-// for the loading state, state.success===false for the error state).
-//
-// The success branch always shows the same fixed copy regardless of what
-// forgotPassword() actually did server-side — that action never reveals
-// whether the submitted email belongs to an account, so there is no
-// per-request detail for this form to surface either.
+// The success copy is always the same: the action never reveals whether
+// the email has an account.
 export function ForgotPasswordForm() {
   const [state, formAction, isPending] = useActionState<ForgotPasswordResult | null, FormData>(
     forgotPassword,

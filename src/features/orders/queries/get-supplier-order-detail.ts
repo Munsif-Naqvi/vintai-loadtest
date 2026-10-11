@@ -1,16 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SupplierOrderView } from '../types'
 
-// Same authorization mechanism as getSupplierOrders: relies entirely on
-// the existing orders_select_supplier RLS policy (orders.listing_id ->
-// listings.supplier_id = auth.uid()). A supplier requesting an order
-// that isn't theirs (via URL tampering or otherwise) simply gets no row
-// back — RLS makes this impossible to bypass by changing the id in the
-// URL, since the policy is enforced at the database level regardless of
-// what id this function is asked for.
-//
-// Same buyer display_name join as the list query, for the same reason
-// (public, no new RLS needed).
+// orders_select_supplier RLS means another supplier's order simply
+// returns no row. Includes the buyer's public display_name.
 export async function getSupplierOrderDetail(
   supabase: SupabaseClient,
   orderId: string

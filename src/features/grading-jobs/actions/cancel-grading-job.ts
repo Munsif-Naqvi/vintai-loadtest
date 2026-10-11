@@ -7,11 +7,9 @@ import { getGradingJobResult } from '../queries/get-grading-job-result'
 import { broadcastGradingResult } from '../realtime/broadcast-grading-result'
 import type { CancelGradingJobResult } from '../types'
 
-// Persists a supplier-initiated cancellation. The status change itself
-// happens in cancel_grading_job() (SECURITY DEFINER, explicit ownership
-// check, conditional on the job still being Pending/Processing) — see
-// 20261011120100_grading_job_cancellation.sql. The checks below are the
-// same early, friendly rejections startLiveGradingJob() performs.
+// cancel_grading_job() (SECURITY DEFINER) checks ownership and only
+// cancels Pending/Processing jobs. The checks below are early, friendly
+// rejections.
 export async function cancelGradingJob(gradingJobId: string): Promise<CancelGradingJobResult> {
   const supabase = await createClient()
 
@@ -56,10 +54,7 @@ export async function cancelGradingJob(gradingJobId: string): Promise<CancelGrad
     return { success: false, error: 'Grading could not be cancelled. Please try again.' }
   }
 
-  // Tell viewers watching this presentation that the inspection they saw
-  // start is no longer running, so their "Verifying…" state clears.
-  // Non-fatal, same as every other grading broadcast: the cancellation is
-  // already persisted regardless.
+  // Clear viewers' "Verifying…" state. Non-fatal: already persisted.
   try {
     const job = await getOwnedGradingJob(supabase, gradingJobId)
     const result = await getGradingJobResult(supabase, gradingJobId)

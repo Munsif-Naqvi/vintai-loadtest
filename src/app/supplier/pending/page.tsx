@@ -3,27 +3,12 @@ import { getCurrentUserProfile } from "@/features/auth/server/get-current-user-p
 import { Card } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
 
-// Authentication and authorization for this route are already enforced
-// by the Proxy + authorizeRoute() before this page ever renders — only
-// a Supplier whose supplier_verification_status is exactly 'Pending'
-// can reach /supplier/pending (see authorize-route.ts: a Verified
-// supplier is routed to /supplier, a Rejected one to
-// /supplier/rejected, before this page ever renders). This page does
-// not re-check verification status itself, and does not introduce any
-// new restriction — everything a Pending supplier can or cannot do is
-// already decided by the existing authorization rules; this page only
-// explains that state.
-//
-// Rendered inside AppShell (via app/supplier/layout.tsx), which already
-// provides the page's outer <main> and nav — this page returns a plain
-// container, not a second <main> or another min-h-screen layout.
+// Only reachable by a Pending supplier (authorize-route.ts); this page
+// just explains that state.
 export default async function SupplierPendingPage() {
   const profile = await getCurrentUserProfile()
 
-  // Defensive only: the Proxy guarantees an authorized, Pending supplier
-  // profile reaches this point, so this is not a second authorization
-  // policy — just a guard against rendering with no data if that
-  // invariant is ever violated.
+  // Defensive guard only; the proxy guarantees a profile.
   if (!profile) {
     return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }

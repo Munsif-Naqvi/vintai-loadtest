@@ -1,11 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton'
 import { ListingGridSkeleton } from '@/features/listings/components/listing-grid-skeleton'
 
-// Refinement 9 (2026-08-28): reshaped for the homepage's own two-section
-// preview layout (Live & Upcoming, then Listings) instead of the single
-// full-catalogue grid this file used to skeleton — that skeleton moved,
-// unchanged, to /listings/loading.tsx. ListingGridSkeleton itself is
-// reused completely unmodified.
+// Matches the homepage's two preview sections.
 export default function Loading() {
   return (
     <div className="flex flex-col gap-10">

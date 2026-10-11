@@ -10,17 +10,10 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
 
-// Purely presentational marketing animation for the signed-out hero —
-// it simulates what VintAI's real live grading looks like, but never
-// creates or invokes an actual grading job, session, or listing. The
-// "Vintage Denim Jacket" it grades is a fixed demo item, not real
-// marketplace data.
-//
-// State machine: idle -> scanning (tile 35% in view) -> done (3.4s
-// later). Runs once per mount and never replays. Respects
-// prefers-reduced-motion by starting straight at "done" (lazy initial
-// state, not a setState call inside the effect) with no
-// observer/timer ever set up.
+// Marketing animation only: simulates live grading on a fixed demo item
+// and never touches real data. idle -> scanning (35% in view) -> done
+// (3.4s later), once per mount. With reduced motion it starts at "done"
+// and sets up no observer or timer.
 export function HeroGradingTile() {
   const [reducedMotion] = useState(prefersReducedMotion)
   const [phase, setPhase] = useState<Phase>(() => (prefersReducedMotion() ? "done" : "idle"))
@@ -87,7 +80,7 @@ export function HeroGradingTile() {
           <span className="motion-safe:animate-pulse size-1.5 rounded-full bg-white" />
           LIVE
         </div>
-        {/* Simulated figure — never wired to a real viewer count. */}
+        {/* Simulated figure, not a real viewer count. */}
         <div className="absolute top-3 right-3 rounded-md bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white/90">
           128 watching
         </div>

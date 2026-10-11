@@ -1,25 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-// Both queries follow the same pattern as getListingForEdit()/
-// getMyLiveSessions(): accept an already-created client, express
-// ownership directly in the query (.eq('supplier_id', ...)), no Next.js
-// coupling.
+// Ownership is expressed in the queries (.eq('supplier_id', ...)).
 
 export interface OwnedLiveSession {
   id: string
   title: string
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
-  // Needed for the client-side countdown display (LiveSessionCountdown)
-  // — the deadline is started_at + 60 minutes, never scheduled_start_at.
-  // The countdown is informational only; expire_overdue_live_sessions()
-  // and the boundary checks in present_listing()/create_grading_job()
-  // are the actual authority, both computed from this same column
-  // server-side.
+  // For LiveSessionCountdown: deadline is started_at + 60 minutes. The
+  // server is the actual authority.
   started_at: string | null
 }
 
-// Ownership-checked lookup for the "present" page: confirms the session
-// belongs to this supplier before anything else is fetched or rendered.
+// Confirms the session belongs to this supplier.
 export async function getOwnedLiveSession(
   supabase: SupabaseClient,
   liveSessionId: string,
@@ -44,12 +36,8 @@ export interface ActivePresentation {
   listing_id: string
 }
 
-// The active Presentation for a session is derived from ended_at IS NULL
-// — there is no status column and no current_presentation_id anywhere.
-// Uses .limit(1) rather than .single() so zero rows (no active
-// presentation) resolves to null instead of a query error; the one-active-
-// per-session invariant (partial unique index) guarantees at most one row
-// could match anyway.
+// Active = ended_at IS NULL (a partial unique index allows at most one).
+// .limit(1) so "none" resolves to null instead of an error.
 export async function getActivePresentation(
   supabase: SupabaseClient,
   liveSessionId: string
@@ -72,21 +60,12 @@ export interface PublicLiveSession {
   id: string
   title: string
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
-  // Added for the Live Viewer UI migration (Stage 9): lets the watch
-  // page honestly tell a viewer who lands on a not-yet-started session
-  // *when* it's due to start, using real data already on the row —
-  // rather than a single generic "not available" message for every
-  // non-Live status. Still no new column, no new RLS: this is the exact
-  // same publicly-selectable row the query already fetched.
+  // Lets the watch page tell viewers when a Scheduled session starts.
   scheduled_start_at: string
 }
 
-// Sibling of getOwnedLiveSession, for the public/viewer page (Milestone
-// D). Relies on the existing live_sessions_select_public RLS policy
-// (status in Scheduled/Live) for visibility scoping instead of an
-// ownership check — a session that has since Ended/Expired will
-// correctly resolve to null here, the same way it would be invisible to
-// an anonymous SELECT under that policy.
+// Public counterpart of getOwnedLiveSession, scoped by
+// live_sessions_select_public RLS; ended sessions resolve to null.
 export async function getPublicLiveSession(
   supabase: SupabaseClient,
   liveSessionId: string

@@ -6,19 +6,9 @@ import type { PublicListing } from "../types"
 interface ListingGridProps {
   listings: PublicListing[]
   coverUrlByListingId: Map<string, string>
-  // Opt-in, off by default — every existing caller (the full /listings
-  // catalogue) keeps its current fixed 2/3/4-column grid unless it
-  // explicitly asks otherwise. The landing page's preview strip is the
-  // only caller that passes this: it wants the approved wireframe's own
-  // denser sizing at wider viewports (`repeat(auto-fill,
-  // minmax(190px, 1fr))`), packing more, smaller cards per row than the
-  // fixed-column grid does at wide viewports. Below `sm`, though,
-  // `minmax(190px, ...)` only fits ONE column on a typical ~375px phone
-  // (2x190=380 > 375) — one giant card, confirmed via a real-device
-  // screenshot. `/listings`' own fixed grid already gets the desired
-  // 2-up mobile density right, so `compact` matches it there and only
-  // switches to the auto-fill pattern at `sm` and up, where there's
-  // enough width for it to actually pack more than 2 per row.
+  // Opt-in denser auto-fill grid (landing page preview), from `sm` up
+  // only: below that, minmax(190px) fits one card on a phone, so it keeps
+  // the normal 2-up grid.
   compact?: boolean
 }
 
@@ -31,9 +21,6 @@ function BoxIcon() {
   )
 }
 
-// Receives already-fetched data as plain props — no query, no Supabase
-// reference of any kind lives in this file. Pure composition of
-// EmptyState (Stage 1A) and ListingCard (this feature's own card).
 export function ListingGrid({ listings, coverUrlByListingId, compact }: ListingGridProps) {
   if (listings.length === 0) {
     return (

@@ -6,23 +6,14 @@ import type { AuthResult } from '../types'
 
 const EXISTING_ACCOUNT_MESSAGE = 'An account with this email already exists. Sign in instead.'
 
-// Refinement 8 (2026-08-28): GoTrue's own documented, non-enumerating
-// signal for "signUp() was called with an email that's already
-// registered and confirmed, while Confirm email is disabled" — a real
-// HTTP error, not an obfuscated success. 'user_already_exists' and
-// 'email_exists' are both real GoTrue error codes (see
-// @supabase/auth-js's error-codes.ts); checked by code, not by matching
-// the human-readable message text, since messages aren't a stable
-// contract. No new identity-lookup mechanism — this only reads a field
-// signUp()'s own response already carries.
+// GoTrue's error codes for an already-registered email (when Confirm
+// email is off). Matched by code, since messages aren't a stable contract.
 function isDuplicateAccountErrorCode(code: string | undefined): boolean {
   return code === 'user_already_exists' || code === 'email_exists'
 }
 
-// Creates the Supabase Auth identity only. The corresponding public.users
-// business profile row is created separately by the existing
-// on_auth_user_created database trigger, which reads `role` back out of
-// raw_user_meta_data — it is not created here.
+// Creates the auth identity only; the on_auth_user_created trigger
+// creates the public.users row from raw_user_meta_data.
 export async function signUp(
   _previousState: AuthResult | null,
   formData: FormData
@@ -51,20 +42,15 @@ export async function signUp(
     options: {
       data: {
         role,
-        // Read by handle_new_user() (see the accompanying migration) to
-        // populate public.users.display_name at row-creation time —
-        // this is the only path display_name takes into the database at
-        // signup; nothing writes to public.users directly here.
+        // handle_new_user() copies this into public.users.display_name.
         display_name: displayName,
       },
     },
   })
 
   if (error) {
-    // Confirm email disabled: GoTrue rejects a duplicate signup outright
-    // with this error, rather than the obfuscated-success path below.
-    // One VintAI account per email, regardless of role — the generic
-    // message never says which role the existing account has.
+    // Confirm email off: duplicates error outright. One account per
+    // email; the message never reveals the existing role.
     if (isDuplicateAccountErrorCode(error.code)) {
       return { success: false, error: EXISTING_ACCOUNT_MESSAGE, accountExists: true }
     }
@@ -72,17 +58,9 @@ export async function signUp(
     return { success: false, error: error.message }
   }
 
-  // Confirm email enabled: signUp() for an email that already belongs to
-  // a CONFIRMED account does not error at all — GoTrue deliberately
-  // returns an HTTP 200 with an obfuscated user object instead, so the
-  // error/success split itself can't be used to enumerate accounts (see
-  // supabase.auth.signUp()'s own doc comment: "you may get back an error
-  // message that attempts to hide this information"). No new identity
-  // (and no auth.users row, so no on_auth_user_created trigger fire, so
-  // no duplicate public.users profile) is actually created in this case
-  // — the tell is `identities` coming back empty, since a genuinely new
-  // signup always has exactly one (the email/password identity just
-  // created). Same generic, role-blind message as the error path above.
+  // Confirm email on: a duplicate returns 200 with an obfuscated user
+  // (to prevent enumeration) and creates nothing. Empty `identities` is
+  // the tell. Same role-blind message.
   if (data.user && data.user.identities && data.user.identities.length === 0) {
     return { success: false, error: EXISTING_ACCOUNT_MESSAGE, accountExists: true }
   }

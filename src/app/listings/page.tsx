@@ -5,18 +5,8 @@ import { ListingGrid } from '@/features/listings/components/listing-grid'
 
 const STORAGE_BUCKET = 'listing-media'
 
-// Refinement 9 (2026-08-28): the full listings catalogue, moved here
-// verbatim from what was previously the homepage (`/`, the (marketplace)
-// route group) — that route now shows only a small discovery preview
-// with a "Browse Listings" link to this page (see that page's own
-// comment). getPublishedListings/getPublishedListingCovers and every
-// line of composition below are otherwise byte-for-byte unchanged: same
-// status filter (Published + OutOfStock), same public column list, same
-// RLS backstop, same ordering, no `limit` argument passed here.
-//
-// Public route: not under /supplier/* or /reseller/*, so the Proxy's
-// authentication boundary does not apply here, and this page does not
-// depend on the current user or session in any way.
+// Full public listings catalogue (Published + OutOfStock). Doesn't
+// depend on the current user.
 export default async function ListingsPage() {
   const supabase = await createClient()
 
@@ -25,10 +15,7 @@ export default async function ListingsPage() {
     getPublishedListingCovers(supabase),
   ])
 
-  // listing_id -> public cover URL. Built once here; the card below
-  // just does a lookup, no per-card query. getPublishedListingCovers
-  // returns covers for both Published and OutOfStock listings, so a
-  // sold-out listing's cover still renders here.
+  // Built once; includes covers for sold-out listings.
   const coverUrlByListingId = new Map(
     covers.map((cover) => [
       cover.listing_id,
