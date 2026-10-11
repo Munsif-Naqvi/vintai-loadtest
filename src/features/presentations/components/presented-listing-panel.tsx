@@ -37,7 +37,7 @@ export function PresentedListingPanel({ listing, viewerRole, sessionId }: Presen
 
       <div className="border-border flex items-end justify-between border-b px-4 py-3.5">
         <div>
-          <p className="text-muted-foreground text-xs">Wholesale per item</p>
+          <p className="text-muted-foreground text-xs">Wholesale per bale</p>
           <p className="text-2xl font-extrabold tracking-tight">{formatPrice(listing.price)}</p>
         </div>
         <div className="text-right">
