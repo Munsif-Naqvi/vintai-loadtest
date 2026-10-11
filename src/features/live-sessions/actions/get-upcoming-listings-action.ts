@@ -4,18 +4,10 @@ import { createClient } from '@/lib/supabase/server'
 import { getUpcomingListingsForLiveSession } from '../queries/get-upcoming-listings-for-live-session'
 import type { UpcomingListing } from '../queries/get-upcoming-listings-for-live-session'
 
-// Thin wrapper so the reseller viewer's client component (which learns
-// about a selection or presentation change via postgres_changes, but
-// those events' raw rows don't carry joined listing details) can
-// refetch the current upcoming list reactively, without duplicating
-// getUpcomingListingsForLiveSession's query logic. Called directly, same
-// convention as getPresentedListingDetails.
-//
-// A full refetch on every relevant change event, not a partial/
-// incremental update — this list is always small (a handful of listings
-// a supplier plans to show), so refetching the whole thing is simpler
-// and avoids any risk of local state drifting from the true DB state,
-// at negligible cost.
+// Lets the reseller viewer refetch upcoming listings when a
+// postgres_changes event arrives (those rows lack joined listing
+// details). Always a full refetch: the list is small and this can't
+// drift from the DB.
 export async function getUpcomingListingsForLiveSessionAction(
   liveSessionId: string
 ): Promise<UpcomingListing[]> {

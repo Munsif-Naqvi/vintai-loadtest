@@ -1,8 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton"
 
-// Mirrors the shape LiveDiscoverySections renders once loaded (a
-// section label + a grid of thumbnail cards), so the loading state
-// doesn't jump/reflow when real content arrives.
+// Matches LiveDiscoverySections' layout so nothing reflows on load.
 export function LiveDiscoverySkeleton() {
   return (
     <div className="flex flex-col gap-8">

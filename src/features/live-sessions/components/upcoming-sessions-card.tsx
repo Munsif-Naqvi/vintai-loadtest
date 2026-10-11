@@ -7,13 +7,7 @@ interface UpcomingSessionsCardProps {
   sessions: LiveSession[]
 }
 
-// Maps the wireframe's Upcoming Sessions table-card onto the existing
-// getUpcomingLiveSessions() derivation (Scheduled sessions, already
-// ordered soonest-first) — no new query. "Manage" links to the real
-// present-session route, which already renders a Scheduled-session
-// management view (pre-selection, start-session controls) distinct
-// from its Live broadcast view — the wireframe's own "Manage" target
-// was a wireframe-only placeholder screen, not a real route.
+// "Manage" opens the present page, which has a Scheduled-session view.
 export function UpcomingSessionsCard({ sessions }: UpcomingSessionsCardProps) {
   if (sessions.length === 0) {
     return (

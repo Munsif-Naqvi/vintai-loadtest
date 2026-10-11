@@ -13,13 +13,8 @@ function AlertIcon() {
   )
 }
 
-// Feeds Next.js's error.tsx route-segment boundary, same pattern as
-// LiveDiscoveryErrorState/ListingsErrorState elsewhere in this codebase
-// — pure presentation, no data fetching, no domain logic. This only
-// covers the page-load failure case (e.g. the initial server-side
-// fetches throwing); the in-session "connection problem" and "session
-// ended" states are separate, already-correct code paths inside
-// WebRtcPlayer / LiveViewerExperience, unrelated to this boundary.
+// error.tsx boundary for page-load failures only; connection problems
+// and session end are handled inside WebRtcPlayer/LiveViewerExperience.
 export function LiveViewerErrorState({ onRetry }: LiveViewerErrorStateProps) {
   return (
     <EmptyState

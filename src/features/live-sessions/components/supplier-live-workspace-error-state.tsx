@@ -13,13 +13,8 @@ function AlertIcon() {
   )
 }
 
-// Feeds Next.js's own error.tsx route-segment boundary convention, same
-// pattern as LiveViewerErrorState/ListingsErrorState — pure
-// presentation, no data fetching, no domain logic. Covers only the
-// page-load failure case (the initial server-side fetches in
-// present/page.tsx throwing); broadcast/grading-in-progress failures are
-// separate, already-correct code paths inside SupplierLiveWorkspace
-// itself, unrelated to this boundary.
+// error.tsx boundary for page-load failures only; broadcast and grading
+// errors are handled inside SupplierLiveWorkspace.
 export function SupplierLiveWorkspaceErrorState({ onRetry }: SupplierLiveWorkspaceErrorStateProps) {
   return (
     <EmptyState

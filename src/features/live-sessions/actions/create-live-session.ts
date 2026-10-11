@@ -6,16 +6,9 @@ import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createLiveSessionSchema } from '../validation/create-live-session'
 import type { CreateLiveSessionResult } from '../types'
 
-// Mirrors the listings feature's Server Action structure (see
-// src/features/listings/actions/create-listing.ts): parse FormData,
-// validate, resolve identity + verified-supplier status, perform the one
-// Supabase operation this action owns, return a structured result.
-// Route-level authorization (authenticated supplier) is already enforced
-// by the Proxy for /supplier/*; the checks below are defense-in-depth for
-// the action itself, and are also what specifically enforces
-// "verified", which authorizeRoute() does not currently branch on for
-// this particular route (the route requires the Supplier role generally,
-// not verification status).
+// The proxy already requires a supplier for /supplier/*; these checks
+// are defense in depth and are what enforce "verified" (the route
+// doesn't check verification).
 export async function createLiveSession(
   _previousState: CreateLiveSessionResult | null,
   formData: FormData
@@ -59,10 +52,8 @@ export async function createLiveSession(
     }
   }
 
-  // supplier_id comes from the authenticated identity, and status is
-  // fixed to Scheduled here — neither is ever read from client input.
-  // started_at, ended_at, and cloudflare_stream_id are omitted entirely
-  // so the column defaults (NULL) apply.
+  // supplier_id and status never come from client input; the other
+  // columns use their NULL defaults.
   const { error } = await supabase.from('live_sessions').insert({
     supplier_id: user.id,
     title: parsed.data.title,

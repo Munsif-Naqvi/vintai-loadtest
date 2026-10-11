@@ -2,20 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getLiveInput } from '@/lib/cloudflare/stream'
 import type { LivePlaybackInfo } from './get-live-playback-info'
 
-// Sibling of getLivePlaybackInfo (Milestone D): that function is
-// deliberately ownership-scoped (.eq('supplier_id', ...)) for the
-// supplier's own Present page. Viewers/resellers are not the session
-// owner, so that function cannot be reused as-is for a viewer-facing
-// page — this is the public counterpart, relying on the existing
-// live_sessions_select_public RLS policy (status in Scheduled/Live) for
-// visibility instead of an ownership check. No new RLS policy, no schema
-// change: this only reads a row that was already publicly selectable.
-//
-// The resolved WHEP playback URL is not a sensitive credential the way
-// RTMPS/WHIP ingest credentials are — it is inherently meant to be
-// viewable by anyone watching the stream, the same way the video itself
-// is public. Exposing it to any caller (not just the owning supplier) is
-// consistent with that, not a security regression.
+// Public counterpart to getLivePlaybackInfo (which is owner-scoped),
+// relying on live_sessions_select_public RLS. The WHEP URL isn't a
+// secret: it's meant to be viewable by anyone watching.
 export async function getPublicLivePlaybackInfo(
   supabase: SupabaseClient,
   sessionId: string

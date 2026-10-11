@@ -16,17 +16,13 @@ interface LoadedSession {
   cloudflare_stream_id: string | null
 }
 
-// Bound with the target sessionId via .bind(null, sessionId) at the call
-// site, same pattern as before. The Scheduled -> Live transition now
-// also provisions a Cloudflare Stream Live Input — see Live Milestone A.
+// Bound with sessionId via .bind(null, sessionId) at the call site.
 //
-// Cloudflare and Postgres cannot share a transaction, so the ordering is
-// deliberate: create the Cloudflare live input FIRST (if one doesn't
-// already exist for this session), THEN perform ONE atomic DB update
-// that sets status, started_at, AND cloudflare_stream_id together. If
-// that update fails or matches zero rows after a live input was freshly
-// created, the live input is deleted (best-effort) so a retry doesn't
-// accumulate orphaned Cloudflare resources.
+// Cloudflare and Postgres can't share a transaction, so: create the
+// Cloudflare live input first (if the session has none), then do one
+// atomic update setting status, started_at and cloudflare_stream_id. If
+// that update fails or matches no rows, delete the new live input
+// (best-effort) so retries don't leave orphans.
 export async function startLiveSession(
   sessionId: string,
   _previousState: LiveIngestResult | null,
@@ -59,10 +55,8 @@ export async function startLiveSession(
     }
   }
 
-  // Same go-live gate as goLiveNow.ts — both are entry paths to the same
-  // "start broadcasting" moment, so both need it. Checked before the
-  // session lookup and any Cloudflare call, for the same fail-fast
-  // reasoning.
+  // Same go-live gate as goLiveNow; checked before any lookup or
+  // Cloudflare call.
   const hasListing = await hasPublishedListing(supabase, user.id)
 
   if (!hasListing) {
@@ -72,10 +66,8 @@ export async function startLiveSession(
     }
   }
 
-  // Explicit ownership check via query condition, not inferred from RLS
-  // visibility alone — live_sessions has a public-read policy for
-  // Scheduled/Live sessions, so a plain "select by id" could otherwise
-  // succeed for a session that isn't this supplier's own.
+  // Explicit ownership check: live_sessions has a public-read policy for
+  // Scheduled/Live sessions, so RLS alone won't scope this to the owner.
   const { data: session, error: sessionError } = await supabase
     .from('live_sessions')
     .select('id, status, scheduled_start_at, cloudflare_stream_id')
@@ -104,14 +96,8 @@ export async function startLiveSession(
     }
   }
 
-  // "If a session already has a Cloudflare Stream ID, do not blindly
-  // create another input." In normal operation this branch should be
-  // unreachable (a session only ever gets a cloudflare_stream_id in the
-  // same atomic update that also flips it to Live, so a Scheduled
-  // session should never already have one) — this exists as an explicit
-  // defensive guard, not the primary idempotency mechanism. Note: since
-  // ingest credentials are only ever returned once, at creation, a reused
-  // ID here means the supplier does not get a fresh stream key back.
+  // Defensive only: a session gets cloudflare_stream_id in the same
+  // update that makes it Live, so a Scheduled session shouldn't have one.
   let cloudflareStreamId = session.cloudflare_stream_id
   let ingest: Extract<LiveIngestResult, { success: true }>['ingest']
   let createdNewLiveInput = false
@@ -123,8 +109,7 @@ export async function startLiveSession(
       ingest = liveInput.ingest
       createdNewLiveInput = true
     } catch {
-      // Nothing was persisted; the session remains Scheduled and safe
-      // to retry.
+      // Nothing persisted; the session stays Scheduled and can be retried.
       return {
         success: false,
         error: 'The live broadcast could not be created. Please try again.',
@@ -143,10 +128,8 @@ export async function startLiveSession(
   const nowIso = now.toISOString()
   const graceWindowStartIso = graceWindowStart.toISOString()
 
-  // Ownership, current status, and the grace window are all still
-  // enforced directly in this mutation's WHERE conditions — the earlier
-  // reads above are for friendly error messages and the Cloudflare
-  // decision, not the actual authorization boundary.
+  // The WHERE conditions are the real authorization boundary; the reads
+  // above are for friendly errors and the Cloudflare decision.
   const { data: updated, error: updateError } = await supabase
     .from('live_sessions')
     .update({ status: 'Live', started_at: nowIso, cloudflare_stream_id: cloudflareStreamId })
@@ -158,15 +141,11 @@ export async function startLiveSession(
 
   if (updateError || !updated || updated.length === 0) {
     if (createdNewLiveInput && cloudflareStreamId) {
-      // Best-effort cleanup so a retry doesn't create a second orphaned
-      // live input. If this itself fails, the failure is not hidden —
-      // the caller still gets told the start failed, and the orphan is
-      // a known, explained possibility rather than a silent one.
+      // Best-effort orphan cleanup. The caller is told the start failed
+      // either way.
       try {
         await deleteLiveInput(cloudflareStreamId)
       } catch {
-        // Deliberately not escalated further in this milestone (no
-        // retry/queue infra) — logged for operator visibility.
         console.error(
           `Failed to clean up orphaned Cloudflare live input ${cloudflareStreamId} after a failed start for session ${sessionId}.`
         )

@@ -23,9 +23,6 @@ function AlertIcon() {
   )
 }
 
-// Feeds Next.js's error.tsx route-segment boundary, same pattern as
-// ListingsErrorState/OrdersErrorState elsewhere in this codebase — pure
-// presentation, no data fetching, no domain logic.
 export function LiveDiscoveryErrorState({ onRetry }: LiveDiscoveryErrorStateProps) {
   return (
     <EmptyState

@@ -8,27 +8,15 @@ interface PresentingInfo {
   price: number
 }
 
-// Defined here (this function's own return type), not in
-// live-discovery-sections.tsx — that component now imports this type
-// instead of declaring its own copy, keeping the dependency direction
-// query -> component's props, not the reverse.
 export interface LiveSessionWithPresenting {
   id: string
   title: string
   presenting: PresentingInfo | null
 }
 
-// Refinement 9 (2026-08-28): extracted from the live discovery page's own
-// inline composition so the homepage's smaller "Live & Upcoming" preview
-// (see (marketplace)/page.tsx) can reuse the exact same "now presenting"
-// lookup instead of a second copy of it — the live discovery page itself
-// now calls this too, with identical behavior/output to before. Not a
-// new query: getActivePresentation and getPublishedListingById are the
-// same existing reads the reseller watch page already composes this
-// same way; this only names that composition so two pages can share it.
-// A session with no active presentation, or whose presented listing
-// can't be resolved, honestly shows "Nothing presenting yet" rather than
-// fabricating an item.
+// Shared "now presenting" lookup for the live discovery page and the
+// homepage preview. Sessions with nothing resolvable show "Nothing
+// presenting yet".
 export async function getLiveSessionsWithPresenting(
   supabase: SupabaseClient,
   sessions: PublicLiveSessionSummary[]

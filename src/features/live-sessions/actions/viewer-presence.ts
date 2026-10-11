@@ -2,20 +2,11 @@
 
 import { createClient } from '@/lib/supabase/server'
 
-// Thin wrappers over the SECURITY DEFINER RPCs — all real validation
-// (session eligibility, token/session matching, expiration) happens
-// inside those functions, not here. These actions are called directly
-// from WebRtcPlayer (a client component) — not form-bound, since these
-// are periodic/programmatic calls, not form submissions, matching how
-// getPresentedListingDetails is already called directly elsewhere in
-// this codebase. No auth check of any kind here — viewers are
-// explicitly, intentionally unauthenticated for this entire feature.
+// Thin wrappers over SECURITY DEFINER RPCs, which do all validation.
+// Viewers are intentionally unauthenticated, so there's no auth check.
+// All of these fail open: viewer counting must never affect playback.
 
-// Returns null on any failure (ineligible session, or the call itself
-// erroring) — callers must treat null as "don't show/track a count,"
-// never as something that should interfere with playback. This is the
-// same fail-open-and-hide philosophy used for the Google address
-// recognition layer's 'unavailable' case elsewhere in this project.
+// null on any failure: callers just don't track or show a count.
 export async function registerLiveSessionViewer(liveSessionId: string): Promise<string | null> {
   const supabase = await createClient()
 
@@ -31,10 +22,7 @@ export async function registerLiveSessionViewer(liveSessionId: string): Promise<
   return (data as string | null) ?? null
 }
 
-// Returns false on failure OR when the RPC itself reports the token
-// wasn't found (already expired/unknown) — the caller (WebRtcPlayer) is
-// expected to treat false as "re-register," not as an error to surface
-// to the viewer. A heartbeat failing must never affect playback.
+// false on failure or unknown/expired token; the caller re-registers.
 export async function heartbeatLiveSessionViewer(
   viewerToken: string,
   liveSessionId: string
@@ -54,9 +42,7 @@ export async function heartbeatLiveSessionViewer(
   return data === true
 }
 
-// Returns null on failure — the UI (LiveViewerCount) treats null as
-// "hide the count," per the spec's explicit failure-behavior
-// requirement, never as an error state shown to the person watching.
+// null on failure: the UI hides the count.
 export async function getLiveSessionViewerCount(liveSessionId: string): Promise<number | null> {
   const supabase = await createClient()
 
@@ -72,12 +58,8 @@ export async function getLiveSessionViewerCount(liveSessionId: string): Promise<
   return typeof data === 'number' ? data : null
 }
 
-// Best-effort only, per the spec — errors here are deliberately
-// swallowed rather than surfaced anywhere, since this is called from a
-// component that is in the process of being torn down (unmount/page
-// leave) and there is nothing meaningful left to show a failure to.
-// Expiration remains the actual correctness mechanism regardless of
-// whether this succeeds.
+// Best-effort (called during unmount); errors are swallowed. Server-side
+// expiry is the real mechanism.
 export async function unregisterLiveSessionViewer(viewerToken: string): Promise<void> {
   try {
     const supabase = await createClient()

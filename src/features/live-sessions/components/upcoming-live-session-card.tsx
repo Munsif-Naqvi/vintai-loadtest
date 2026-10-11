@@ -6,13 +6,7 @@ interface UpcomingLiveSessionCardProps {
   scheduledStartAt: string
 }
 
-// Public-discovery sibling of the supplier-facing UpcomingSessionsCard —
-// same underlying Scheduled status, but presented as a thumbnail card
-// (matching the wireframe's .stream-card treatment of upcoming sessions)
-// rather than a list row, since this is the reseller-facing grid, not a
-// management table. Not a link: a Scheduled session has no video to
-// watch yet, matching getPublicLiveSessions' own reasoning for excluding
-// Scheduled sessions from the watchable set.
+// Not a link: a Scheduled session has nothing to watch yet.
 export function UpcomingLiveSessionCard({ title, scheduledStartAt }: UpcomingLiveSessionCardProps) {
   return (
     <Card className="gap-0 overflow-hidden py-0">

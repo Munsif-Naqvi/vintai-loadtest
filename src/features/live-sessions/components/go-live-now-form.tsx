@@ -8,15 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { goLiveNow } from '../actions/go-live-now'
 import type { LiveIngestResult } from '../types'
 
-// Deliberately minimal per the milestone: one input, one button, no
-// dedicated page/route. Shares LiveIngestResult and its display shape
-// with StartLiveSessionButton — same underlying Cloudflare-backed
-// transition, just entered without a prior Scheduled session.
-//
-// Restyled to match the established Card + Field form pattern
-// (CreateListingForm, CreateLiveSessionForm) instead of a plain bordered
-// div — goLiveNow's action, its single "title" field, and both success/
-// error branches are otherwise unchanged.
+// Shares LiveIngestResult and its display with StartLiveSessionButton.
 export function GoLiveNowForm() {
   const [state, formAction, isPending] = useActionState<LiveIngestResult | null, FormData>(
     goLiveNow,

@@ -8,20 +8,10 @@ import { hasPublishedListing } from '@/features/listings/queries/has-published-l
 import { goLiveNowSchema } from '../validation/go-live-now'
 import type { LiveIngestResult } from '../types'
 
-// The second entry path from the milestone: "Go Live Now" skips the
-// Scheduled state entirely. Deliberately minimal — no dedicated page,
-// just this action plus a small inline form (see GoLiveNowForm) — per
-// "do not build a large new UX for it."
-//
-// Reuses the exact same Cloudflare helpers (createLiveInput/
-// deleteLiveInput) and the same LiveIngestResult shape as
-// startLiveSession() — not a second, different Cloudflare integration.
-// Since this creates a brand-new row rather than transitioning an
-// existing one, there is no existing-status race to guard against (a
-// fresh INSERT is inherently free of the "was this already Live"
-// concern startLiveSession() has to handle) — but the same
-// create-then-cleanup-on-persistence-failure ordering still applies,
-// since Cloudflare and Postgres still can't share a transaction here.
+// "Go Live Now": creates a session that skips Scheduled. Same Cloudflare
+// helpers and result shape as startLiveSession(), with the same
+// create-input-first, clean-up-on-failure ordering (Cloudflare and
+// Postgres can't share a transaction).
 export async function goLiveNow(
   _previousState: LiveIngestResult | null,
   formData: FormData
@@ -62,10 +52,8 @@ export async function goLiveNow(
     }
   }
 
-  // Go-live gate: a supplier with nothing published has nothing viewers
-  // could ever be shown, so broadcasting at all is not meaningful yet.
-  // Checked before any Cloudflare call — failing here costs nothing and
-  // avoids creating a live input that would immediately need cleanup.
+  // Go-live gate: nothing published means nothing to show. Checked
+  // before any Cloudflare call.
   const hasListing = await hasPublishedListing(supabase, user.id)
 
   if (!hasListing) {
@@ -91,17 +79,14 @@ export async function goLiveNow(
     supplier_id: user.id,
     title: parsed.data.title,
     status: 'Live',
-    // scheduled_start_at is NOT NULL on this table; "now" is the only
-    // meaningful value for a session that was never actually scheduled.
+    // NOT NULL column; "now" is the only meaningful value here.
     scheduled_start_at: nowIso,
     started_at: nowIso,
     cloudflare_stream_id: liveInput.uid,
   })
 
   if (insertError) {
-    // Best-effort cleanup, same reasoning as startLiveSession.ts — a
-    // freshly created live input with nowhere to persist its id must
-    // not be silently left behind.
+    // Best-effort cleanup of the orphaned live input.
     try {
       await deleteLiveInput(liveInput.uid)
     } catch {

@@ -100,7 +100,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-
   async function acquireCameraWithRetry(deviceId: string): Promise<MediaStream> {
     const videoConstraints = { deviceId: { exact: deviceId } }
     try {
@@ -145,17 +144,12 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
   }
 
   async function refreshCameraList() {
-    // Device labels are only populated once permission has been granted
-    // at least once (browser privacy behavior) — this is called after a
-    // successful getUserMedia call, not before.
+    // Device labels are only populated after permission is granted.
     const devices = await navigator.mediaDevices.enumerateDevices()
     const videoInputs = devices.filter((device) => device.kind === 'videoinput')
 
-    // Temporary diagnostic logging — remove once camera switching is
-    // confirmed working on mobile. Shows exactly what the browser
-    // reports as available cameras (deviceId + label), which is the
-    // first thing that needs confirming: are distinct front/back
-    // cameras even being enumerated at all on this device/browser?
+    // Temporary diagnostic logging: remove once camera switching is
+    // confirmed working on mobile.
     console.log(
       '[Broadcaster] enumerated video input devices:',
       videoInputs.map((device) => ({ deviceId: device.deviceId, label: device.label }))
@@ -244,8 +238,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     isSwitchingCameraRef.current = true
 
     console.log('[Broadcaster] switchCamera requested deviceId:', deviceId)
-
-    // Stop the OLD camera before requesting the NEW one — not after.
+    // Stop the old camera before requesting the new one, not after.
     // Confirmed via live testing (2026-08-16)
     const oldVideoTrack = streamRef.current.getVideoTracks()[0]
     if (oldVideoTrack) {
@@ -388,19 +381,15 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       try {
         await fetch(whipResourceUrlRef.current, { method: 'DELETE' })
       } catch {
-        // Best-effort — closing the peer connection below is the
-        // guaranteed local cleanup regardless of whether this succeeds.
+        // Best-effort; closing the peer connection below is the real cleanup.
       }
     }
 
     pcRef.current?.close()
     pcRef.current = null
     whipResourceUrlRef.current = null
-
-    // Sync Broadcast End with Live Session: this function is the one
-    // place an explicit, definitive broadcast end is decided (as opposed
-    // to connection_lost above, a temporary disconnect that must never
-    // reach here — see onconnectionstatechange, which only sets local UI
+    // Only an explicit stop ends the session; connection_lost never
+    // reaches here.
     // state and never calls stopBroadcast).
     await endLiveSessionForExplicitBroadcastStop(sessionId)
 
@@ -434,9 +423,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     })
   }
 
-  // Restyled (Stage 10 — Supplier Live Workspace migration) into a
-  // single full-bleed, mobile-first video stage: portrait by default
-  // (matching how a supplier actually holds a phone to broadcast).
+  // Single full-bleed, mobile-first video stage (portrait by default).
   const isControlsState =
     state === 'ready' || state === 'connecting' || state === 'live' || state === 'connection_lost'
 

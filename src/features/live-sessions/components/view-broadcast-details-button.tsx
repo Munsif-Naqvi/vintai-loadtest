@@ -9,11 +9,8 @@ interface ViewBroadcastDetailsButtonProps {
   sessionId: string
 }
 
-// Only rendered for status === 'Live' (caller's responsibility, same
-// convention as every other lifecycle button here). Re-fetches from
-// Cloudflare on demand rather than relying on anything cached in memory
-// from an earlier Start click — fixes the gap where credentials shown
-// once on Start were unrecoverable after navigating away.
+// Callers render this only for Live sessions. Fetches credentials from
+// Cloudflare on demand.
 export function ViewBroadcastDetailsButton({ sessionId }: ViewBroadcastDetailsButtonProps) {
   const fetchIngestForThisSession = getLiveSessionIngest.bind(null, sessionId)
 

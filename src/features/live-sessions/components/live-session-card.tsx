@@ -14,15 +14,8 @@ interface LiveSessionCardProps {
   presenting: PresentingInfo | null
 }
 
-// Maps the wireframe's .stream-card onto real live-session data. The
-// wireframe's thumbnail also shows a supplier avatar/name
-// ("DenimKing Manchester") — there is no supplier business name
-// anywhere in the public data layer (see ui-architecture.md's known
-// data gaps), so that's deliberately omitted here rather than
-// fabricated. "Now presenting" reflects the session's real active
-// presentation (getActivePresentation + getPublishedListingById,
-// composed in the page, not reimplemented here); a session with
-// nothing currently presented says so honestly instead of guessing.
+// No supplier name/avatar: there's no public supplier business name to
+// show. Sessions with nothing presented say so rather than guessing.
 export function LiveSessionCard({ sessionId, title, presenting }: LiveSessionCardProps) {
   return (
     <Link

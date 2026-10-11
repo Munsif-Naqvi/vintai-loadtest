@@ -8,12 +8,8 @@ interface LiveViewerCountBadgeProps {
   className?: string
 }
 
-// Compact-badge sibling of LiveViewerCount, for overlaying a session
-// thumbnail in the discovery grid (the wireframe's .thumb-viewers).
-// Shares useLiveViewerCount so the underlying fetch/poll mechanism is
-// identical to the watch page's own viewer count — this component only
-// changes how the same number is presented, never how it's obtained.
-// Same fail-open behavior: renders nothing while loading or on failure.
+// Compact viewer count for discovery thumbnails. Renders nothing while
+// loading or on failure.
 export function LiveViewerCountBadge({ liveSessionId, className }: LiveViewerCountBadgeProps) {
   const count = useLiveViewerCount(liveSessionId)
 
