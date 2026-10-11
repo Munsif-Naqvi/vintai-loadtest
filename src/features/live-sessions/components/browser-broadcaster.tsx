@@ -7,17 +7,7 @@ import { endLiveSessionForExplicitBroadcastStop } from '../actions/end-broadcast
 
 interface BrowserBroadcasterProps {
   sessionId: string
-  // Optional overlay content rendered absolutely inside this component's
-  // own relative video container — e.g. the LIVE badge, viewer count, and
-  // End Session control in the Supplier Live Workspace (Stage 10). This
-  // is a pure presentation slot: nothing here reads or affects
-  // broadcast state, and every existing caller that doesn't pass it
-  // (there are none outside this migration) renders exactly as before.
   topOverlay?: React.ReactNode
-  // Read-only report of this component's existing BroadcastState
-  // (2026-10-11), so the workspace can show broadcast status separately
-  // from session status. Purely observational: nothing about the
-  // broadcast lifecycle depends on it.
   onBroadcastStateChange?: (state: BroadcastState) => void
 }
 
@@ -30,20 +20,6 @@ function MicIcon({ muted }: { muted: boolean }) {
     </svg>
   )
 }
-
-// Imperative handle (Milestone D): lets a parent component — the new
-// inline live-grading panel — capture still frames from the SAME camera
-// stream this component is already broadcasting to Cloudflare, without
-// opening a second getUserMedia() session, without stopping/restarting
-// WebRTC, and without knowing anything about this component's internal
-// refs/state. captureFrame() mirrors GradingCaptureCamera's exact
-// canvas-draw capture mechanism (same drawImage + toBlob('image/jpeg',
-// 0.9) approach), just reading from this component's own already-active
-// local video element instead of a dedicated capture-only camera. This
-// also means it automatically reflects whichever physical camera is
-// currently active — including after a front/back switch — since it
-// reads the live video element's current frame at the moment of the
-// call, not a cached reference to any particular track.
 export interface BrowserBroadcasterHandle {
   captureFrame: () => Promise<Blob | null>
   isLive: () => boolean
@@ -61,24 +37,10 @@ export type BroadcastState =
   | 'ending'
   | 'ended'
 
-// Cloudflare's own public STUN server. This is a reasonable, widely-used
-// default for WebRTC NAT traversal, but it is an assumption, not
-// something verified via live testing in this project — flagged
-// explicitly in the milestone report.
-// stun.cloudflare.com was never independently confirmed reachable — if
-// it was contributing to the slow connection times, Google's public STUN
-// server is a long-established, independently reliable fallback.
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: 'stun:stun.l.google.com:19302' },
 ]
-
-// Browser-native broadcaster (Milestone C). Captures camera/mic via
-// getUserMedia, then publishes directly to Cloudflare's WHIP endpoint via
-// RTCPeerConnection — media never passes through our Next.js server.
-// Camera is only requested on an explicit tap, matching the established
-// cross-browser-safe pattern (see GradingCaptureCamera) rather than
-// firing automatically on mount.
 export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBroadcasterProps>(
   function BrowserBroadcaster({ sessionId, topOverlay, onBroadcastStateChange }, ref) {
     const localVideoRef = useRef<HTMLVideoElement>(null)
@@ -124,14 +86,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       [state]
     )
 
-  // (An orientation-change listener that auto-reopened the camera on
-  // rotation lived here previously, as part of the now-abandoned
-  // orientation auto-correction effort — see webrtc-player.tsx and the
-  // comment in startCamera() above for the final product decision.
-  // Removed entirely: it served no purpose once that goal was dropped,
-  // and it was the source of an earlier concurrency risk racing against
-  // manual camera-switch calls.)
-
   function stopEverything() {
     pcRef.current?.close()
     pcRef.current = null
@@ -147,11 +101,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     }, [])
 
 
-  // One retry with a longer delay if the first attempt hits the
-  // "camera still busy" race described in switchCamera() above. Only
-  // retries specifically on NotReadableError — any other error (e.g.
-  // permission denied) is not the kind of transient timing issue this
-  // is meant to work around, and is re-thrown immediately.
   async function acquireCameraWithRetry(deviceId: string): Promise<MediaStream> {
     const videoConstraints = { deviceId: { exact: deviceId } }
     try {
@@ -173,12 +122,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     }
   }
 
-  // Temporary diagnostic logging — remove once mobile playback quality
-  // is confirmed acceptable. Polls the actual outbound video stats
-  // (resolution, framerate, bitrate) being SENT from this browser, so it
-  // can be directly compared against what the viewer's inbound stats
-  // show — the only way to tell whether quality loss happens at capture
-  // (source) or in transit/on the receiving end.
   function startOutboundStatsLogging(pc: RTCPeerConnection) {
     const interval = setInterval(async () => {
       if (pc.connectionState !== 'connected') {
@@ -234,17 +177,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     }
 
     try {
-      // Product decision (2026-08-16), final: after multiple orientation
-      // auto-correction approaches (canvas-based rotation, and
-      // landscape-biased capture constraints tried here previously) all
-      // failed to reliably produce correctly-oriented landscape video
-      // from a physically-landscape-held phone, that goal was abandoned.
-      // Portrait broadcasting is the confirmed, reliable, expected
-      // posture; a landscape-held broadcast displaying sideways is an
-      // accepted tradeoff (see webrtc-player.tsx for the corresponding
-      // viewer-side decision — a fixed landscape frame with object-cover,
-      // no letterboxing). No orientation-specific capture constraints
-      // are requested here anymore — plain facingMode/deviceId only.
       const stream = await navigator.mediaDevices.getUserMedia({
         video: deviceId
           ? { deviceId: { exact: deviceId } }
@@ -257,12 +189,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
         localVideoRef.current.srcObject = stream
       }
 
-      // Temporary diagnostic logging — remove once audio is confirmed
-      // stable. MediaStreamTrack fires real 'mute'/'unmute'/'ended'
-      // events when the OS or another application interrupts access to
-      // the underlying device — exactly the class of event that would
-      // explain audio silently stopping mid-broadcast with no error
-      // anywhere in our own code.
       const audioTrack = stream.getAudioTracks()[0]
       if (audioTrack) {
         console.log('[Broadcaster] audio track acquired:', {
@@ -311,12 +237,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       return
     }
 
-    // Guards against two overlapping switchCamera calls fighting over
-    // the same camera hardware — a real risk once the orientation-change
-    // handler was added, since it can fire this automatically at the
-    // same time as a manual dropdown selection. Two concurrent calls
-    // stopping/requesting tracks against each other is a plausible cause
-    // of NotReadableError independent of the delay/retry logic below.
     if (isSwitchingCameraRef.current) {
       console.warn('[Broadcaster] switchCamera already in progress — ignoring this call.')
       return
@@ -326,26 +246,13 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     console.log('[Broadcaster] switchCamera requested deviceId:', deviceId)
 
     // Stop the OLD camera before requesting the NEW one — not after.
-    // Confirmed via live testing (2026-08-16): requesting a second
-    // camera while the first is still held open fails on mobile with
-    // NotReadableError ("Could not start video source"). Many mobile
-    // browsers (Android Chrome in particular) don't allow two
-    // simultaneous camera captures; releasing the old one first avoids
-    // this entirely. The video sender briefly has no outgoing track
-    // between these two steps — a short gap, not a dropped connection.
+    // Confirmed via live testing (2026-08-16)
     const oldVideoTrack = streamRef.current.getVideoTracks()[0]
     if (oldVideoTrack) {
       streamRef.current.removeTrack(oldVideoTrack)
       oldVideoTrack.stop()
     }
 
-    // track.stop() returns immediately in JS, but the OS/hardware
-    // release of the camera can lag slightly behind that — confirmed
-    // via live testing (2026-08-16) that stopping immediately before
-    // requesting still sometimes races the OS. A short wait, plus a
-    // single retry with a longer wait if the first attempt still hits
-    // NotReadableError, is a standard mitigation for this exact class of
-    // "device still busy" timing issue.
     await new Promise((resolve) => setTimeout(resolve, 250))
 
     try {
@@ -355,28 +262,11 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
         console.warn('[Broadcaster] switchCamera: no video track in the new stream.')
         return
       }
-
-      // Temporary diagnostic logging — remove once camera switching is
-      // confirmed working on mobile. Compares what was requested against
-      // what the browser actually returned — on mobile, deviceId-based
-      // selection is known to be less reliable than facingMode-based
-      // selection in some browsers, and this will show whether that's
-      // happening here (e.g. facingMode/label not actually changing).
       console.log('[Broadcaster] switchCamera resulting track settings:', {
         requestedDeviceId: deviceId,
         actualSettings: newVideoTrack.getSettings(),
         label: newVideoTrack.label,
       })
-
-      // While actively broadcasting: replace the outgoing track in place
-      // via RTCRtpSender.replaceTrack(), rather than tearing down and
-      // recreating the peer connection/session — this is the standard
-      // WebRTC mechanism for exactly this case, and does not require
-      // renegotiation for a same-kind track swap. (Restored after
-      // briefly being removed during the canvas-rotation experiment,
-      // which routed video through a canvas intermediary that made this
-      // unnecessary — that approach was reverted, so this is needed
-      // again.)
       if (pcRef.current) {
         const videoSender = pcRef.current
           .getSenders()
@@ -433,12 +323,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
       pcRef.current = pc
 
-      // Sends the raw camera/mic tracks directly — the canvas-based
-      // rotation-correction pipeline was tried and reverted (confirmed
-      // via live testing 2026-08-16 not to work reliably, plus it added
-      // a real performance cost). Landscape orientation is instead
-      // requested directly at capture time via getUserMedia's width/
-      // height constraints in startCamera()/acquireCameraWithRetry().
       streamRef.current.getTracks().forEach((track) => {
         pc.addTrack(track, streamRef.current as MediaStream)
       })
@@ -453,19 +337,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
           setState((current) => (current === 'ending' ? 'ended' : current))
         }
       }
-
-      // Force H.264: browsers default to VP8/VP9 for WebRTC unless told
-      // otherwise, but every confirmed-working test throughout this
-      // project's Cloudflare integration (OBS's x264 encoder) used
-      // H.264 specifically. Cloudflare's live transcoder producing HLS
-      // output for the iframe/playback path may not handle VP8/VP9 the
-      // same way it handles H.264 — this is an untested hypothesis, not
-      // a confirmed Cloudflare limitation, but it directly matches the
-      // one variable that changed between "OBS ingest worked" and
-      // "browser WebRTC ingest connects but never produces playable
-      // output." setCodecPreferences() must run after addTrack() (which
-      // creates the transceiver) and before createOffer() to affect the
-      // resulting SDP.
       const videoTransceiver = pc
         .getTransceivers()
         .find((transceiver) => transceiver.sender.track?.kind === 'video')
@@ -483,9 +354,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       const offer = await pc.createOffer()
       await pc.setLocalDescription(offer)
 
-      // WHIP is non-trickle: the full offer (with all gathered ICE
-      // candidates) is sent in a single POST, rather than trickling
-      // candidates over a separate signaling channel.
       await waitForIceGatheringComplete(pc)
 
       const response = await fetch(connectionInfo.webRtcPublishUrl, {
@@ -498,13 +366,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
         throw new Error('WHIP publish request failed.')
       }
 
-      // Per the WHIP spec, a Location header identifies this publish
-      // session's own resource, used later to explicitly terminate it.
-      // Whether this header is actually readable depends on Cloudflare
-      // exposing it via CORS (Access-Control-Expose-Headers) — not
-      // verified via live testing. If it's unavailable, cleanup falls
-      // back to simply closing the peer connection locally, which
-      // Cloudflare will detect as an ICE disconnection.
       const location = response.headers.get('Location')
       whipResourceUrlRef.current = location
         ? new URL(location, connectionInfo.webRtcPublishUrl).toString()
@@ -540,23 +401,13 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     // place an explicit, definitive broadcast end is decided (as opposed
     // to connection_lost above, a temporary disconnect that must never
     // reach here — see onconnectionstatechange, which only sets local UI
-    // state and never calls stopBroadcast). Connecting the Live Session
-    // transition here, at this single authoritative point, avoids
-    // duplicating end_live_session's own RPC/Cloudflare/broadcast
-    // cascade — see end-broadcast-on-stop.ts's own comment.
+    // state and never calls stopBroadcast).
     await endLiveSessionForExplicitBroadcastStop(sessionId)
 
     setState('ended')
   }
 
   function waitForIceGatheringComplete(pc: RTCPeerConnection): Promise<void> {
-    // Bounded, not indefinite: waiting for iceGatheringState === 'complete'
-    // with no timeout means a single slow/stalled candidate type (e.g. an
-    // unreachable STUN server) can block the entire connection for tens
-    // of seconds, even though a perfectly usable connection is often
-    // achievable with just the candidates gathered in the first couple
-    // of seconds. Confirmed via live testing (2026-08-13) to be
-    // contributing to a ~30s connection delay.
     const ICE_GATHERING_TIMEOUT_MS = 2000
 
     if (pc.iceGatheringState === 'complete') {
@@ -585,27 +436,13 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
 
   // Restyled (Stage 10 — Supplier Live Workspace migration) into a
   // single full-bleed, mobile-first video stage: portrait by default
-  // (matching how a supplier actually holds a phone to broadcast),
-  // widening at the lg breakpoint for desktop. Every state below
-  // (idle/requesting_camera/permission_denied/camera_unavailable/ready/
-  // connecting/live/connection_lost/ending/ended) is the exact same
-  // BroadcastState this component already computed — only how each one
-  // is presented changed. topOverlay (LIVE badge/viewer count/End
-  // Session) is rendered inside this same relative container so it
-  // visually sits on the video, without this component needing to know
-  // anything about what it contains.
+  // (matching how a supplier actually holds a phone to broadcast).
   const isControlsState =
     state === 'ready' || state === 'connecting' || state === 'live' || state === 'connection_lost'
 
   return (
     <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-black lg:aspect-video">
-      {/* Local raw preview — muted, since monitoring the supplier's own
-          mic back to them would cause feedback. Always mounted (not
-          conditionally rendered per state) so localVideoRef never goes
-          stale across state transitions — identical to before this
-          migration, just filling its container instead of a fixed
-          max-w-xs box. */}
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+  
       <video
         ref={localVideoRef}
         autoPlay
@@ -676,19 +513,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
 
           <div className="flex min-w-0 items-center justify-center gap-2">
             {cameras.length > 1 && (
-              // min-w-0 + max-w-[55%] + truncate: a <select> otherwise
-              // sizes itself to its longest <option> text with no upper
-              // bound — real device camera labels (Android especially,
-              // e.g. "Back Ultra Wide Triple Camera 0, facing back") can
-              // run well past 300px, which was pushing the mute button
-              // beside it out past this row's own container on mobile
-              // (confirmed via a throwaway repro: an unconstrained select
-              // rendered at 393px inside a 358px-wide video container).
-              // overflow-hidden on the video container upstream kept this
-              // from becoming page-level horizontal scroll, but it was
-              // clipping the mute button. Constraining + truncating the
-              // select is a container/CSS fix — capture/stream logic and
-              // the actual list of cameras are untouched.
+
               <label className="relative min-w-0 max-w-[55%] flex-1">
                 <span className="sr-only">Choose camera</span>
                 <select

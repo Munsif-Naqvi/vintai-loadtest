@@ -18,7 +18,7 @@ export function ResellerPitch() {
         <div className="relative min-h-[220px] overflow-hidden bg-muted lg:min-h-full">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/reseller-marketing.png"
+            src="/reseller-marketing.webp"
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
           />

@@ -75,7 +75,7 @@ export function HeroGradingTile() {
           <div className="relative flex aspect-[3/4] h-full max-w-full items-center justify-center overflow-hidden rounded-xl bg-white/10 shadow-[0_26px_54px_rgba(0,0,0,0.58)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/hero-garment.jpg"
+              src="/hero-garment.webp"
               alt=""
               className="h-full w-full object-cover"
             />

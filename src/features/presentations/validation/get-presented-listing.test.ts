@@ -3,8 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/listings/queries/get-published-listing-by-id', () => ({ getPublishedListingById: vi.fn() }))
 
-import { createClient } from '@/lib/supabase/server'
-import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
+import { createClient } from '../../../lib/supabase/server'
+import { getPublishedListingById } from '../../../features/listings/queries/get-published-listing-by-id'
 import { getPresentedListingDetails } from '../actions/get-presented-listing'
 
 beforeEach(() => {
