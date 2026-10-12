@@ -4,11 +4,24 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Button } from '@/components/ui/button'
 import { getBroadcastConnectionInfo } from '../queries/get-broadcast-connection-info'
 import { endLiveSessionForExplicitBroadcastStop } from '../actions/end-broadcast-on-stop'
+import { BROADCAST_HEARTBEAT_INTERVAL_MS } from '../broadcast-lifecycle'
 
 interface BrowserBroadcasterProps {
   sessionId: string
   topOverlay?: React.ReactNode
   onBroadcastStateChange?: (state: BroadcastState) => void
+  // Broadcast heartbeat (2026-10-12) — see the heartbeat effect below.
+  // onHeartbeat receives the server's authoritative broadcast timing;
+  // onSessionTerminated fires when the server refuses a heartbeat because
+  // the session is no longer Live (ended elsewhere, or past a deadline).
+  onHeartbeat?: (heartbeat: BroadcastHeartbeat) => void
+  onSessionTerminated?: () => void
+}
+
+export interface BroadcastHeartbeat {
+  broadcastStartedAt: string
+  broadcastLastSeenAt: string
+  serverNow: string
 }
 
 function MicIcon({ muted }: { muted: boolean }) {
@@ -42,7 +55,10 @@ const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
 ]
 export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBroadcasterProps>(
-  function BrowserBroadcaster({ sessionId, topOverlay, onBroadcastStateChange }, ref) {
+  function BrowserBroadcaster(
+    { sessionId, topOverlay, onBroadcastStateChange, onHeartbeat, onSessionTerminated },
+    ref
+  ) {
     const localVideoRef = useRef<HTMLVideoElement>(null)
     const streamRef = useRef<MediaStream | null>(null)
     const pcRef = useRef<RTCPeerConnection | null>(null)
@@ -58,6 +74,68 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     useEffect(() => {
       onBroadcastStateChange?.(state)
     }, [state, onBroadcastStateChange])
+
+    const onHeartbeatRef = useRef(onHeartbeat)
+    const onSessionTerminatedRef = useRef(onSessionTerminated)
+    useEffect(() => {
+      onHeartbeatRef.current = onHeartbeat
+      onSessionTerminatedRef.current = onSessionTerminated
+    })
+
+    // Broadcast heartbeat (2026-10-12): only while the WebRTC connection
+    // to Cloudflare is actually connected ('live'). The first accepted
+    // heartbeat is what the server records as the broadcast start; later
+    // ones keep the reconnection window open. Nothing is sent while
+    // reconnecting, after an explicit stop ('ending'/'ended'), or before
+    // Start Broadcasting — so an intentional stop never looks like a
+    // dropped connection, and a dropped one runs down the server's
+    // 90-second recovery window. If the server refuses (the session isn't
+    // Live any more), the broadcast is torn down locally without calling
+    // endLiveSession — the session already ended elsewhere.
+    useEffect(() => {
+      if (state !== 'live') {
+        return
+      }
+
+      let cancelled = false
+
+      async function beat() {
+        try {
+          const response = await fetch(`/api/live-sessions/${sessionId}/broadcast-heartbeat`, {
+            method: 'POST',
+          })
+          const body = await response.json().catch(() => null)
+          if (cancelled) {
+            return
+          }
+          if (body?.active === false) {
+            cancelled = true
+            stopEverything()
+            whipResourceUrlRef.current = null
+            setState('ended')
+            onSessionTerminatedRef.current?.()
+            return
+          }
+          if (body?.recorded) {
+            onHeartbeatRef.current?.({
+              broadcastStartedAt: body.broadcastStartedAt,
+              broadcastLastSeenAt: body.broadcastLastSeenAt,
+              serverNow: body.serverNow,
+            })
+          }
+        } catch {
+          // Network blip: keep trying; the server's recovery window
+          // covers a short outage.
+        }
+      }
+
+      beat()
+      const interval = setInterval(beat, BROADCAST_HEARTBEAT_INTERVAL_MS)
+      return () => {
+        cancelled = true
+        clearInterval(interval)
+      }
+    }, [state, sessionId])
 
     useImperativeHandle(
       ref,
@@ -313,6 +391,9 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     }
 
     try {
+      // Reconnect replaces the dropped connection: close it first, so it
+      // can't keep running alongside the new one.
+      pcRef.current?.close()
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
       pcRef.current = pc
 
@@ -321,6 +402,13 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       })
 
       pc.onconnectionstatechange = () => {
+        // A replaced connection's late events (e.g. the dropped one finally
+        // reaching 'failed' after a successful Reconnect) must not flip the
+        // live broadcast back to connection_lost — that would stop the
+        // heartbeat and let the server expire a session that is broadcasting.
+        if (pcRef.current !== pc) {
+          return
+        }
         if (pc.connectionState === 'connected') {
           setState('live')
           startOutboundStatsLogging(pc)
@@ -493,7 +581,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
             >
               {state === 'connecting' && 'Connecting…'}
               {state === 'live' && 'Live, broadcasting'}
-              {state === 'connection_lost' && 'Broadcast connection lost. Tap Reconnect to resume.'}
+              {state === 'connection_lost' && 'Connection interrupted. Reconnecting… Tap Reconnect if it doesn’t resume.'}
               {errorMessage && state === 'ready' && errorMessage}
             </p>
           )}

@@ -6,9 +6,13 @@ export interface OwnedLiveSession {
   id: string
   title: string
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
-  // For LiveSessionCountdown: deadline is started_at + 60 minutes. The
-  // server is the actual authority.
+  // Broadcast timing for the workspace countdowns and the expiry reason
+  // (see broadcast-lifecycle.ts). The server is the actual authority.
   started_at: string | null
+  ended_at: string | null
+  broadcast_started_at: string | null
+  broadcast_last_seen_at: string | null
+  startup_extended_at: string | null
 }
 
 // Confirms the session belongs to this supplier.
@@ -19,7 +23,7 @@ export async function getOwnedLiveSession(
 ): Promise<OwnedLiveSession | null> {
   const { data, error } = await supabase
     .from('live_sessions')
-    .select('id, title, status, started_at')
+    .select('id, title, status, started_at, ended_at, broadcast_started_at, broadcast_last_seen_at, startup_extended_at')
     .eq('id', liveSessionId)
     .eq('supplier_id', supplierId)
     .single()
@@ -62,6 +66,12 @@ export interface PublicLiveSession {
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
   // Lets the watch page tell viewers when a Scheduled session starts.
   scheduled_start_at: string
+  // 2026-10-12: broadcast timing, so the watch page can tell an actual
+  // broadcast apart from a session that's merely activated.
+  started_at: string | null
+  broadcast_started_at: string | null
+  broadcast_last_seen_at: string | null
+  startup_extended_at: string | null
 }
 
 // Public counterpart of getOwnedLiveSession, scoped by
@@ -72,7 +82,7 @@ export async function getPublicLiveSession(
 ): Promise<PublicLiveSession | null> {
   const { data, error } = await supabase
     .from('live_sessions')
-    .select('id, title, status, scheduled_start_at')
+    .select('id, title, status, scheduled_start_at, started_at, broadcast_started_at, broadcast_last_seen_at, startup_extended_at')
     .eq('id', liveSessionId)
     .single()
 

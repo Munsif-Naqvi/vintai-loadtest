@@ -1,8 +1,12 @@
 import { Badge } from "@/components/ui/badge"
 import type { BroadcastState } from "./browser-broadcaster"
 
-// Broadcast status, separate from session status: a Live session isn't
-// on air until Start Broadcasting. Pulsing red only for 'live'.
+// Broadcast status, kept separate from session status (2026-10-11): a
+// Live session only means the session is open — the supplier still has
+// to select Start Broadcasting before viewers see anything. This reads
+// BrowserBroadcaster's own BroadcastState as-is; it never infers a
+// broadcast from session status. Pulsing red is reserved for an actual
+// broadcast ('live').
 const LABELS: Record<BroadcastState, string> = {
   idle: "Not broadcasting",
   requesting_camera: "Not broadcasting",
@@ -11,7 +15,7 @@ const LABELS: Record<BroadcastState, string> = {
   ready: "Not broadcasting",
   connecting: "Connecting…",
   live: "Broadcasting",
-  connection_lost: "Connection lost",
+  connection_lost: "Reconnecting…",
   ending: "Ending…",
   ended: "Broadcast ended",
 }

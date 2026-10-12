@@ -16,7 +16,13 @@ export interface UpcomingLiveSessionSummary {
 interface LiveDiscoverySectionsProps {
   liveSessions: LiveSessionWithPresenting[]
   upcomingSessions: UpcomingLiveSessionSummary[]
-  // Opt-in denser auto-fill grid, used by the landing page preview.
+  // Opt-in, off by default — every existing caller (the full /live
+  // discovery page) keeps its current fixed 1/2/3-column grid unless it
+  // explicitly asks otherwise. The landing page's preview strip is the
+  // only caller that passes this: it wants the approved wireframe's own
+  // sizing (`repeat(auto-fill, minmax(240px, 1fr))`), which packs more,
+  // smaller cards per row than the fixed-column grid does at wide
+  // viewports.
   compact?: boolean
 }
 
@@ -39,8 +45,14 @@ function BroadcastIcon() {
   )
 }
 
-// Presentational only; data is fetched by the page. The empty state
-// covers "no live and no upcoming sessions".
+// Pure composition, no data fetching — receives exactly what the page
+// already fetched via getPublicLiveSessions/getPublicUpcomingLiveSessions
+// (+ the per-session active-presentation lookup composed in the page).
+// The empty state below only covers "no live and no upcoming sessions";
+// browsing published listings remains a separate, always-rendered
+// section on the page itself (matching the wireframe's own layout,
+// where "Browse Listings" appears in every discovery state, not just
+// the empty one).
 export function LiveDiscoverySections({
   liveSessions,
   upcomingSessions,
@@ -81,6 +93,7 @@ export function LiveDiscoverySections({
                 key={session.id}
                 sessionId={session.id}
                 title={session.title}
+                availability={session.availability}
                 presenting={session.presenting}
               />
             ))}

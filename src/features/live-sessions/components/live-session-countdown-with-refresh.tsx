@@ -1,26 +1,37 @@
 'use client'
 
+import { useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { LiveSessionCountdown } from './live-session-countdown'
+import { LiveSessionCountdown, type LiveSessionCountdownKind } from './live-session-countdown'
 
 interface LiveSessionCountdownWithRefreshProps {
   sessionId: string
-  startedAt: string
+  deadlineMs: number
+  clockOffsetMs: number
+  kind: LiveSessionCountdownKind
 }
 
-// Client wrapper so the Server Component page can refresh on expiry and
-// fall into its existing "not Live" branch.
+// Thin wrapper solely to supply onExpired. router.refresh() re-fetches the
+// present page's Server Component data, which then shows session.status
+// !== 'Live' and falls into the page's existing "not Live" branch — where
+// the reason (startup window, 60-minute limit, lost connection) is read
+// back from the persisted timestamps.
 export function LiveSessionCountdownWithRefresh({
   sessionId,
-  startedAt,
+  deadlineMs,
+  clockOffsetMs,
+  kind,
 }: LiveSessionCountdownWithRefreshProps) {
   const router = useRouter()
+  const handleExpired = useCallback(() => router.refresh(), [router])
 
   return (
     <LiveSessionCountdown
       sessionId={sessionId}
-      startedAt={startedAt}
-      onExpired={() => router.refresh()}
+      deadlineMs={deadlineMs}
+      clockOffsetMs={clockOffsetMs}
+      kind={kind}
+      onExpired={handleExpired}
     />
   )
 }

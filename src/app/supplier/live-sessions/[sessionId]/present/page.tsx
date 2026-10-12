@@ -11,6 +11,28 @@ import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { getSelectedListingsForLiveSession } from '@/features/live-sessions/queries/get-selected-listings-for-live-session'
 import { UpcomingListingsManager } from '@/features/live-sessions/components/upcoming-listings-manager'
 import { SupplierLiveWorkspace } from '@/features/live-sessions/components/supplier-live-workspace'
+import { deriveExpiryReason, type SessionExpiryReason } from '@/features/live-sessions/broadcast-lifecycle'
+
+// Why an Expired session closed — read back from its timestamps, since
+// 'Expired' already means "closed automatically" (2026-10-12).
+const EXPIRY_MESSAGES: Record<SessionExpiryReason, { title: string; body: string }> = {
+  startup_timeout: {
+    title: 'Startup window expired',
+    body: 'Broadcasting didn’t start before the startup deadline (3 minutes after activation, or 5 minutes with the extension), so this session was closed and never shown to buyers as live. You can start another session.',
+  },
+  max_duration: {
+    title: 'Maximum broadcast time reached',
+    body: 'This session reached its 60-minute maximum broadcast duration and ended automatically.',
+  },
+  connection_lost: {
+    title: 'Broadcast connection lost',
+    body: 'The broadcast was interrupted and didn’t reconnect within 90 seconds, so the session ended.',
+  },
+  not_started: {
+    title: 'Session not started in time',
+    body: 'This session wasn’t started within 12 hours of its scheduled time.',
+  },
+}
 
 interface PresentPageProps {
   params: Promise<{ sessionId: string }>
@@ -90,9 +112,9 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           <h1 className="text-xl font-bold">{session.title}</h1>
           {session.status === 'Expired' ? (
             <>
-              <p className="text-sm font-medium">Live session ended</p>
+              <p className="text-sm font-medium">{EXPIRY_MESSAGES[deriveExpiryReason(session)].title}</p>
               <p className="text-muted-foreground text-sm">
-                This session reached its 60-minute maximum duration. Broadcasting, grading, and
+                {EXPIRY_MESSAGES[deriveExpiryReason(session)].body} Broadcasting, grading, and
                 presenting are no longer available for it.
               </p>
               <Link
@@ -142,7 +164,13 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
 
       <SupplierLiveWorkspace
         sessionId={sessionId}
-        startedAt={session.started_at}
+        timing={{
+          startedAt: session.started_at,
+          broadcastStartedAt: session.broadcast_started_at,
+          broadcastLastSeenAt: session.broadcast_last_seen_at,
+          startupExtendedAt: session.startup_extended_at,
+          serverNow: new Date().toISOString(),
+        }}
         activePresentationId={activePresentation?.id ?? null}
         activeListing={activeListing}
         presentableListings={presentableListings}
