@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
-vi.mock('../queries/get-presenting-context', () => ({ getActivePresentation: vi.fn() }))
+vi.mock('@/features/presentations/queries/get-presenting-context', () => ({ getActivePresentation: vi.fn() }))
+vi.mock('../realtime/publish-to-live-session-channel', () => ({ publishToLiveSessionChannel: vi.fn() }))
 
 import { createClient } from '../../../lib/supabase/server'
 import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'

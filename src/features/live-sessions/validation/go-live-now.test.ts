@@ -4,6 +4,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('@/lib/cloudflare/stream', () => ({ createLiveInput: vi.fn(), deleteLiveInput: vi.fn() }))
 vi.mock('@/features/listings/queries/has-published-listing', () => ({ hasPublishedListing: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { createClient } from '../../../lib/supabase/server'
 import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
@@ -32,10 +33,12 @@ function makeSupabase() {
   }
 }
 
-vi.spyOn(createClient, 'mockReset').mockImplementation(() => {})
-vi.spyOn(getProfileById, 'mockReset').mockReset()
-vi.spyOn(createLiveInput, 'mockReset').mockReset()
-vi.spyOn(hasPublishedListing, 'mockReset').mockReset()
+beforeEach(() => {
+  vi.mocked(createClient).mockReset()
+  vi.mocked(getProfileById).mockReset()
+  vi.mocked(createLiveInput).mockReset()
+  vi.mocked(hasPublishedListing).mockReset()
+})
 
 describe('goLiveNow — go-live gate', () => {
   it('blocks going live when the supplier has zero published listings, before any Cloudflare call', async () => {

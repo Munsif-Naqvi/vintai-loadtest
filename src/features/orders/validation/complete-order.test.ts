@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
@@ -21,7 +22,7 @@ beforeEach(() => {
 })
 
 describe('completeOrder', () => {
-  it('an authorized reseller can transition Fulfilled → Completed', async () => {
+  it('an authorized reseller can transition Shipped → Completed', async () => {
     vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
     const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'completed' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
@@ -32,16 +33,16 @@ describe('completeOrder', () => {
     expect(supabase.rpc).toHaveBeenCalledWith('complete_order', { p_order_id: 'order-1' })
   })
 
-  it('a reseller cannot complete a Paid order (RPC returns not_fulfilled)', async () => {
+  it('a reseller cannot complete a Paid order (RPC returns not_shipped)', async () => {
     vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
-    const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'not_fulfilled' }])
+    const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'not_shipped' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
     const result = await completeOrder('order-1', null, new FormData())
 
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error).toContain('currently Fulfilled')
+      expect(result.error).toContain('currently Shipped')
     }
   })
 
@@ -79,9 +80,9 @@ describe('completeOrder', () => {
     expect(result).toEqual({ success: true, outcome: 'already_completed' })
   })
 
-  it('a Payment Failed order cannot be transitioned (same not_fulfilled outcome)', async () => {
+  it('a Payment Failed order cannot be transitioned (same not_shipped outcome)', async () => {
     vi.mocked(getProfileById).mockResolvedValue(RESELLER as any)
-    const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'not_fulfilled' }])
+    const supabase = makeSupabase([{ order_id: 'order-1', outcome: 'not_shipped' }])
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
     const result = await completeOrder('order-1', null, new FormData())

@@ -7,10 +7,12 @@ vi.mock('@/lib/cloudflare/stream', () => ({
   createLiveInput: vi.fn(),
   deleteLiveInput: vi.fn(),
 }))
+vi.mock('@/features/listings/queries/has-published-listing', () => ({ hasPublishedListing: vi.fn() }))
 
 import { createClient } from '../../../lib/supabase/server'
 import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
 import { createLiveInput, deleteLiveInput } from '../../../lib/cloudflare/stream'
+import { hasPublishedListing } from '../../../features/listings/queries/has-published-listing'
 import { startLiveSession } from '../actions/start-live-session'
 import { endLiveSession } from '../actions/end-live-session'
 import { goLiveNow } from '../actions/go-live-now'
@@ -70,6 +72,8 @@ beforeEach(() => {
   vi.mocked(getProfileById).mockReset()
   vi.mocked(createLiveInput).mockReset()
   vi.mocked(deleteLiveInput).mockReset()
+  // The go-live gate has its own tests (go-live-now.test.ts).
+  vi.mocked(hasPublishedListing).mockReset().mockResolvedValue(true)
   vi.setSystemTime(NOW)
 })
 
