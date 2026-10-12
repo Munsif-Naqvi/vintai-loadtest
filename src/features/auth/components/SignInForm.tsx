@@ -8,23 +8,7 @@ import { Field } from '@/components/ui/field'
 import { signIn } from '../actions/sign-in'
 import type { AuthResult } from '../types'
 
-// Connected to the signIn Server Action via useActionState, mirroring
-// SignUpForm's architecture. No role field: sign-in doesn't select one.
-//
-// Restyled to use the shared Field primitive (matching CreateListingForm/
-// CreateLiveSessionForm's established form pattern) instead of raw
-// Label+Input pairs. The heading now lives in the page (inside the same
-// Card this form renders into) rather than here — every field, its
-// autoComplete/required attributes, the signIn action, and the error
-// rendering are otherwise byte-for-byte unchanged.
-//
-// Refinement 7 (2026-08-28): now reads useActionState's third element
-// (isPending) — previously discarded entirely, so a slow sign-in gave no
-// feedback at all beyond the browser's own address-bar spinner. Disabling
-// the fields too (not just the button) prevents editing input that's
-// already been submitted while still in flight. signIn's own validation,
-// error handling, and redirect are completely untouched — this only adds
-// a loading affordance around the exact same action call.
+// Fields are disabled while the submission is in flight.
 export function SignInForm() {
   const [state, formAction, isPending] = useActionState<AuthResult | null, FormData>(
     signIn,

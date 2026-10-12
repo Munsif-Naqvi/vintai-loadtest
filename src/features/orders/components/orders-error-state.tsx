@@ -14,11 +14,7 @@ function AlertIcon() {
   )
 }
 
-// Feeds Next.js's own error.tsx route-segment boundary convention
-// (which requires a Client Component, since it must catch a rendering
-// error) — this component itself is pure presentation, no domain
-// knowledge, no data fetching. onRetry is exactly the `reset` callback
-// error.tsx receives from Next.js, passed straight through.
+// error.tsx boundary UI; onRetry is Next.js's `reset`.
 export function OrdersErrorState({ onRetry }: OrdersErrorStateProps) {
   return (
     <EmptyState

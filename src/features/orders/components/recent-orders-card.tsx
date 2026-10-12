@@ -18,13 +18,8 @@ function PlaceholderThumbIcon() {
   )
 }
 
-// Maps the wireframe's Recent Orders table-card onto the existing
-// getRecentOrders() derivation (getSupplierOrders, already sorted
-// newest-first, sliced to a small limit) and the bulk cover lookup for
-// the current order set. This keeps the data flow consistent with the
-// rest of the supplier dashboard: photo URLs are looked up once by
-// listing_id, then each row renders its real cover or the same generic
-// fallback only when no cover exists.
+// Covers come from a single page-level lookup; rows fall back to a
+// placeholder icon.
 export function RecentOrdersCard({ orders, coverUrlByListingId }: RecentOrdersCardProps) {
   if (orders.length === 0) {
     return (

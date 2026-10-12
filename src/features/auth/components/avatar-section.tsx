@@ -18,13 +18,8 @@ function getInitials(name: string | null): string {
   return initials.toUpperCase()
 }
 
-// Two independent Server Actions (upload, remove) behind one section —
-// each gets its own useActionState so a failure in one never clobbers
-// the other's state. The upload control follows the exact same
-// accessible-label-wrapping-a-hidden-input pattern as
-// UploadListingMediaForm (select a file -> auto-submit immediately),
-// just sized for a single small avatar control instead of a full
-// dropzone.
+// Separate useActionState for upload and remove so one's failure doesn't
+// clobber the other. Choosing a file submits immediately.
 export function AvatarSection({ avatarUrl, displayName }: AvatarSectionProps) {
   const [uploadState, uploadFormAction, isUploading] = useActionState<
     ProfileUpdateResult | null,

@@ -3,38 +3,17 @@ import { getStripeClient } from '@/lib/stripe/client'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { InventoryClaimOutcome } from '@/features/orders/types'
 
-// First Route Handler-based webhook in this project (compare
-// auth/callback/route.ts, the only prior Route Handler, for a GET
-// redirect-only case — this is a POST, and unlike that one, this
-// endpoint has no authenticated Supabase user/session at all: Stripe
-// calls this directly, server-to-server, which is exactly why
-// claim_inventory_for_payment_intent, confirm_order_paid,
-// release_inventory_and_fail_order, and mark_order_payment_failed are
-// all SECURITY DEFINER functions callable only via the service-role
-// client, not the normal per-request auth flow every other action in
-// this project uses.
+// Stripe calls this server-to-server with no user session, so the order
+// RPCs are SECURITY DEFINER and called with the service role. Signature
+// verification is what establishes trust; payment state comes only from
+// verified Stripe events.
 //
-// Signature verification is mandatory and is what actually establishes
-// trust here — without it, this endpoint would accept arbitrary POSTed
-// JSON claiming to be a successful payment for any amount. Payment
-// confirmation is based entirely on Stripe's own verified event data,
-// never on anything else.
-//
-// F1 audit corrections (see accompanying migration + report for full
-// detail):
-//  - A lost inventory race now transitions the order to 'Payment Failed'
-//    (inside the claim RPC itself), never deletes it — orders remain
-//    auditable.
-//  - The order is no longer marked 'Paid' until capture is POSITIVELY
-//    confirmed. A capture() call throwing an error does not necessarily
-//    mean the capture failed (network/timeout errors can occur after
-//    Stripe has already processed the request) — this handler now
-//    retrieves the PaymentIntent's authoritative state before taking any
-//    destructive action, and takes no action at all if that state is
-//    still ambiguous.
-//  - payment_intent.canceled is now handled, covering an authorization
-//    that expires or is otherwise cancelled without ever reaching a
-//    successful inventory claim.
+// - A lost inventory race marks the order 'Payment Failed' (never deleted).
+// - An order is marked Paid only once capture is positively confirmed. A
+//   throwing capture() may still have succeeded, so the PaymentIntent is
+//   re-fetched first and nothing is done while it's ambiguous.
+// - payment_intent.canceled handles authorizations that expire or are
+//   cancelled before an inventory claim.
 export async function POST(request: NextRequest) {
   const stripe = getStripeClient()
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
@@ -113,15 +92,9 @@ export async function POST(request: NextRequest) {
         )
       }
     } else {
-      // 'not_found', 'already_paid', 'not_pending', or an unrecognized
-      // value — none of these are ever expected on a fresh
-      // amount_capturable_updated delivery for a real order, and none of
-      // them were previously logged: the handler fell straight through
-      // to the 200 response below, so a PaymentIntent could sit
-      // authorized forever with literally nothing in the logs to explain
-      // why. 'not_found' in particular means Stripe is telling us about
-      // a PaymentIntent that has no matching orders row at all — the
-      // money is authorized but there is no order to fulfil it against.
+      // Never expected for a fresh delivery on a real order. 'not_found'
+      // means money is authorized with no matching order. Logged so an
+      // authorization can't silently sit forever.
       console.error(
         `claim_inventory_for_payment_intent returned unhandled outcome "${outcome}" for PaymentIntent ${paymentIntent.id} — no capture or cancel was attempted.`
       )
@@ -163,16 +136,11 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ received: true })
 }
 
-// Audit fix (Concern 2): called only when a capture() call itself threw
-// an error and we genuinely don't know whether the charge went through.
-// Retrieves the PaymentIntent's authoritative state from Stripe and acts
-// ONLY on a definitive answer — 'succeeded' or 'canceled'. Any other
-// status (including the retrieve() call itself failing) is treated as
-// still ambiguous and is deliberately left alone: logged loudly for
-// manual reconciliation, with no automatic inventory-affecting or
-// order-status-changing action taken. Guessing in either direction here
-// risks exactly the inconsistent states the audit calls out by name
-// (Stripe captured + we released inventory, or the reverse).
+// Only called when capture() threw and the outcome is unknown. Acts only
+// on a definitive 'succeeded' or 'canceled'; anything else (including a
+// failed retrieve) is logged for manual reconciliation and left alone,
+// since guessing either way risks capturing without inventory or the
+// reverse.
 async function reconcileAmbiguousCapture(
   stripe: ReturnType<typeof getStripeClient>,
   supabase: ReturnType<typeof createServiceRoleClient>,

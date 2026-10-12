@@ -14,29 +14,16 @@ interface WatchPageProps {
   params: Promise<{ sessionId: string }>
 }
 
-// Reseller-facing live viewer (Stage 9 UI migration of Milestone E).
-// Still the same minimal entry-point/composition role as before this
-// migration — everything reactive (presentation switches, session
-// ending, grading results) lives in LiveViewerExperience, a client
-// component; this route only resolves initial server-rendered state.
-// No auth required: relies entirely on existing public RLS policies
-// (live_sessions_select_public, presentations_select_public) for what
-// it's allowed to read — the same visibility/security model already
-// governing everything else here, not a new one introduced for this
-// page.
+// Reseller live viewer. Resolves initial state only; LiveViewerExperience
+// handles everything reactive. No auth: public RLS policies govern reads.
 export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
   const { sessionId } = await params
   const supabase = await createClient()
 
   const session = await getPublicLiveSession(supabase, sessionId)
 
-  // Unchanged eligibility check (session exists AND status === 'Live')
-  // — only the two "not watchable" outcomes now render distinct,
-  // honest messaging instead of one generic message. See
-  // LiveViewerUnavailableState's own comment for why "not_found" can't
-  // honestly say "ended" (live_sessions_select_public hides Ended/
-  // Expired rows entirely, so a nonexistent id and an already-ended
-  // session are indistinguishable from here).
+  // Session must exist and be Live; see LiveViewerUnavailableState for
+  // why not_found can't say "ended".
   if (!session) {
     return <LiveViewerUnavailableState reason="not_found" />
   }
@@ -50,23 +37,13 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
   const [activePresentation, playbackInfo, viewerProfile, upcomingListings] = await Promise.all([
     getActivePresentation(supabase, sessionId),
     getPublicLivePlaybackInfo(supabase, sessionId),
-    // Not an access gate for this page — the live session itself stays
-    // fully public regardless. This exists only so BuyNowForm (rendered
-    // inside LiveViewerExperience below) knows whether to show the
-    // purchase form, a sign-in prompt, or a reseller-only notice —
-    // same reasoning and same pattern just added to the listing detail
-    // page.
+    // Not an access gate: tells BuyNowForm what to show this viewer.
     getCurrentUserProfile(),
-    // Initial server-side fetch only — LiveViewerExperience takes over
-    // reactively from here via postgres_changes (both a selection
-    // change and a presentation change can affect what this list shows,
-    // per that component's own subscriptions).
+    // Initial fetch; LiveViewerExperience keeps it live afterwards.
     getUpcomingListingsForLiveSession(supabase, sessionId),
   ])
 
-  // Fetched server-side purely to avoid an extra client round-trip on
-  // first paint — LiveViewerExperience takes over from here for any
-  // subsequent presentation change.
+  // Server-side for first paint only.
   const initialListingDetails = activePresentation
     ? await getPublishedListingById(supabase, activePresentation.listing_id)
     : null

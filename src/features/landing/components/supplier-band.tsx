@@ -1,10 +1,7 @@
 import Link from "next/link"
 
-// Thin CTA band, not a full marketing section — shown to both
-// signed-out and signed-in visitors (a reseller browsing is still a
-// plausible supplier lead). Links straight to sign-up; there is no
-// role-selection query param in SignUpForm to pre-target, so this
-// intentionally doesn't invent one.
+// Shown to everyone. Links to plain sign-up (there's no role
+// pre-selection param).
 export function SupplierBand() {
   return (
     <section className="flex flex-wrap items-center gap-3 rounded-xl border border-success/25 bg-success-muted px-5 py-4">

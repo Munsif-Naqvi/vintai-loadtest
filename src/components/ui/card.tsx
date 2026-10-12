@@ -1,9 +1,5 @@
 import { cn } from "@/utils/utils"
 
-// Feature-agnostic composition — has no idea what a Listing, Order, or
-// GMV metric is. Feature code composes these parts with its own
-// content; this file never imports anything beyond the cn() utility.
-
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

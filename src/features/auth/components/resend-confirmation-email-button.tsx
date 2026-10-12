@@ -5,19 +5,13 @@ import { Button } from '@/components/ui/button'
 import { resendConfirmationEmail } from '../actions/resend-confirmation-email'
 import type { ResendConfirmationEmailResult } from '../types'
 
-// UX throttling only, not a real rate limit — resendConfirmationEmail()
-// calls Supabase's own resend(), which enforces its own server-side
-// limit regardless of anything here. This just keeps a user from
-// mashing the button; it's not the actual security boundary.
+// UX throttle only; Supabase's resend() enforces the real limit.
 const COOLDOWN_SECONDS = 30
 
 interface ResendConfirmationEmailButtonProps {
   email: string
 }
 
-// Mirrors StartLiveSessionButton/ViewBroadcastDetailsButton's established
-// bind()+useActionState pattern for a simple, field-less action button —
-// same shape, just bound to the signup email instead of a sessionId.
 export function ResendConfirmationEmailButton({ email }: ResendConfirmationEmailButtonProps) {
   const resendForThisEmail = resendConfirmationEmail.bind(null, email)
   const [state, formAction, isPending] = useActionState<
@@ -27,12 +21,8 @@ export function ResendConfirmationEmailButton({ email }: ResendConfirmationEmail
 
   const [cooldown, setCooldown] = useState(0)
 
-  // Starts the cooldown the moment a resend succeeds, derived directly
-  // from the action's own result during render (React's recommended
-  // "adjusting state when a prop changes" pattern) rather than
-  // resynchronized afterward in an effect — `prevState` only exists to
-  // detect that `state` actually changed, since useActionState's own
-  // state otherwise has no other signal for "this is a new result."
+  // Start the cooldown when a new successful result arrives, adjusting
+  // state during render; prevState detects that `state` changed.
   const [prevState, setPrevState] = useState(state)
   if (state !== prevState) {
     setPrevState(state)
@@ -41,8 +31,7 @@ export function ResendConfirmationEmailButton({ email }: ResendConfirmationEmail
     }
   }
 
-  // A genuine effect: subscribes to a timer (an external system), not a
-  // synchronization of local state from a prop — unlike the block above.
+  // A real effect: it subscribes to a timer.
   useEffect(() => {
     if (cooldown <= 0) {
       return

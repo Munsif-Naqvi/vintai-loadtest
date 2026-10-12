@@ -14,10 +14,8 @@ import type { CaptureGradingMediaResult } from '../types'
 const STORAGE_BUCKET = 'grading-job-media'
 const MAX_IMAGES = 3
 
-// Bound with the target gradingJobId via .bind(null, gradingJobId) at the
-// call site. image_number is always server-computed from the existing
-// count — the client never supplies it, so it can't be spoofed or
-// duplicated by the request itself.
+// Bound with gradingJobId via .bind(null, gradingJobId) at the call site.
+// image_number is computed server-side, never supplied by the client.
 export async function captureGradingJobMedia(
   gradingJobId: string,
   _previousState: CaptureGradingMediaResult | null,
@@ -61,9 +59,7 @@ export async function captureGradingJobMedia(
     }
   }
 
-  // RLS-scoped read (see getOwnedGradingJob's comment): a successful
-  // result here already proves ownership through
-  // grading_job -> presentation -> live_session -> supplier_id.
+  // RLS-scoped read: a result proves ownership.
   const gradingJob = await getOwnedGradingJob(supabase, gradingJobId)
 
   if (!gradingJob) {
@@ -90,15 +86,11 @@ export async function captureGradingJobMedia(
   const { file } = parsed.data
   const extension = MIME_TYPE_EXTENSIONS[file.type] ?? 'jpg'
 
-  // First path segment is the grading_job_id, matching the convention
-  // the existing grading-job-media bucket SELECT policy already assumes
-  // (storage.foldername(name))[1] — no Storage policy changes needed.
+  // First path segment is the job id, as the bucket's SELECT policy expects.
   const storagePath = `${gradingJobId}/${imageNumber}.${extension}`
 
-  // Service-role client: the grading-job-media bucket has no client
-  // INSERT policy (see the original Storage RLS migration). All
-  // authorization has already been established explicitly above; this is
-  // one narrow, backend-only write, not a broad policy change.
+  // Service role: the bucket has no client INSERT policy. Authorization
+  // was established above.
   const serviceClient = createServiceRoleClient()
 
   const { error: uploadError } = await serviceClient.storage
@@ -109,11 +101,7 @@ export async function captureGradingJobMedia(
     return { success: false, error: 'The image could not be uploaded.' }
   }
 
-  // The database row is created through the narrow SECURITY DEFINER RPC
-  // (create_grading_job_media), which independently re-verifies
-  // ownership and status via auth.uid() rather than trusting this
-  // action's own checks — grading_job_media has no client INSERT policy
-  // either.
+  // The SECURITY DEFINER RPC re-verifies ownership and status itself.
   const { error: insertError } = await supabase.rpc('create_grading_job_media', {
     p_grading_job_id: gradingJobId,
     p_image_number: imageNumber,
@@ -121,8 +109,7 @@ export async function captureGradingJobMedia(
   })
 
   if (insertError) {
-    // Clean up the orphaned Storage object rather than leaving it behind
-    // with no database record pointing to it.
+    // Remove the orphaned Storage object.
     await serviceClient.storage.from(STORAGE_BUCKET).remove([storagePath])
 
     return { success: false, error: 'The image could not be saved.' }
@@ -134,41 +121,20 @@ export async function captureGradingJobMedia(
     return { success: true, imageNumber, complete: false }
   }
 
-  // Exactly 3 valid images now exist — invoke the existing grading
-  // processor (Milestone 5.3). This action is a Server Action: it
-  // already runs exclusively server-side, so calling processGradingJob()
-  // here never exposes it, OPENAI_API_KEY, or the service-role client to
-  // the browser, and does not duplicate the OpenAI request — it's the
-  // single existing processing entry point, invoked, not reimplemented.
-  //
-  // Called synchronously (awaited) rather than fired off in the
-  // background: this milestone deliberately avoids introducing queue/
-  // worker infrastructure, and processGradingJob() is contracted (and
-  // tested, 5.3) to always resolve to a result rather than throw. The
-  // try/catch below is a last-resort guard only — the 3rd image is
-  // already safely persisted regardless of how processing goes, so an
-  // unexpected throw here must not break this action's own success
-  // response.
+  // Third image saved: run grading. Awaited rather than queued;
+  // processGradingJob() resolves rather than throws, so the try/catch is
+  // a last resort. The image is already persisted either way.
   try {
     await processGradingJob(gradingJobId)
   } catch {
-    // Deliberately swallowed — see comment above. The job's own
-    // persisted status/failure_reason (read below) is the source of
-    // truth for what happened, not this action's control flow.
+    // Swallowed; the job's persisted status is the source of truth.
   }
 
-  // The UI reads the persisted result — verification_result and every
-  // AI field are read back exactly as processGradingJob() wrote them,
-  // never recomputed here.
+  // Read back exactly as processGradingJob() wrote it, never recomputed.
   const grading = await getGradingJobResult(supabase, gradingJobId)
 
-  // Notify any viewers currently watching this live session, via
-  // Realtime Broadcast (Milestone D) — see broadcast-grading-result.ts
-  // for why Broadcast rather than postgres_changes. Deliberately
-  // non-fatal and separate from the processing try/catch above: a
-  // failure to notify viewers must never affect the supplier's own
-  // successful capture/result response, since the 3rd image and its
-  // grading result are already safely persisted regardless.
+  // Notify viewers (see broadcast-grading-result.ts). Non-fatal: the
+  // result is already persisted.
   if (grading) {
     try {
       await broadcastGradingResult(
@@ -178,10 +144,7 @@ export async function captureGradingJobMedia(
         grading
       )
     } catch (error) {
-      // Non-fatal to the response — see comment above — but no longer
-      // silent: a swallowed-and-unlogged error here is exactly what made
-      // a real Realtime Authorization auth issue (2026-08-16) invisible
-      // for a full test cycle. Logged, not surfaced to the supplier.
+      // Logged, not surfaced to the supplier.
       console.error(
         `Failed to broadcast grading result for job ${gradingJobId}:`,
         error

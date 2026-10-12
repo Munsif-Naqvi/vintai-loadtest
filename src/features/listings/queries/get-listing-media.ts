@@ -1,12 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ListingMedia } from '../types'
 
-// Same pattern as getMyListings()/getListingForEdit(): accepts an
-// already-created Supabase client, no Next.js coupling. listing_media has
-// no supplier_id of its own, so this query does not itself verify
-// ownership — callers must confirm ownership of listingId first (e.g. via
-// getListingForEdit), the same way every listing-media Server Action does
-// before calling this.
+// Doesn't check ownership (listing_media has no supplier_id): callers
+// must verify the listing first, e.g. via getListingForEdit.
 export async function getListingMedia(
   supabase: SupabaseClient,
   listingId: string

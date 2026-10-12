@@ -26,25 +26,11 @@ function AlertIcon() {
   )
 }
 
-// Two honest states for a session id that isn't currently watchable —
-// deliberately not a single generic message, because one of these two
-// cases actually is distinguishable from real data (see
-// getPublicLiveSession's scheduled_start_at addition):
-//
-//  - "scheduled": the row is genuinely visible (live_sessions_select_public
-//    permits Scheduled) and status = 'Scheduled' — the supplier hasn't
-//    gone live yet. scheduledStartAt is the real, stored value, not a
-//    guess.
-//  - "not_found": the query returned null. This deliberately does NOT
-//    say "this session has ended" — a nonexistent id and an Ended/Expired
-//    session are indistinguishable from here, because
-//    live_sessions_select_public only permits Scheduled/Live rows in the
-//    first place (see live-sessions.md / authorization.md's "unauthorized
-//    collapses to not found" pattern). The *mid-session* "this live
-//    session has ended" message a viewer who was already watching sees
-//    is a completely different, already-correct code path — driven by
-//    the session_ended Realtime Broadcast in LiveViewerExperience, not
-//    this component — and is unaffected by this distinction.
+// - "scheduled": the session is visible and hasn't gone live yet.
+// - "not_found": no row. Deliberately doesn't say "ended": public RLS
+//   only exposes Scheduled/Live rows, so a missing id and an ended
+//   session look the same. Viewers already watching get the "ended"
+//   message from LiveViewerExperience's session_ended broadcast instead.
 export function LiveViewerUnavailableState({ reason, scheduledStartAt }: LiveViewerUnavailableStateProps) {
   if (reason === "scheduled" && scheduledStartAt) {
     return (

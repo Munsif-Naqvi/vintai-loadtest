@@ -21,17 +21,7 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
   )
 }
 
-// Composes Stage 1A primitives with existing, unchanged domain helpers
-// (getCountryName, getOrderStatusDescription) and the existing
-// CompleteOrderButton — none of that logic was touched, only how it's
-// arranged visually. Receives the already-fetched Order as a plain
-// prop; no query, action, or Supabase reference lives in this file.
-//
-// The Completion card is deliberately shown ONLY for status === 'Shipped',
-// matching the approved wireframe exactly: its "Detail — Paid" and
-// "Detail — Completed" screens show no third card at all — the header's
-// own status description already communicates the current state, and no
-// extra "nothing to do yet" messaging is shown beyond that.
+// Presentational. The completion card shows only for Shipped orders.
 export function ResellerOrderDetail({ order }: ResellerOrderDetailProps) {
   const countryDisplayName = order.country ? getCountryName(order.country) ?? order.country : null
 
@@ -110,10 +100,7 @@ export function ResellerOrderDetail({ order }: ResellerOrderDetailProps) {
               This address could not be automatically verified at the time of purchase.
             </p>
           )}
-          {/* address_recognized === null: recognition wasn't performed at
-              all — nothing shown, unchanged from the pre-migration
-              behavior, since absence of a check should never be implied
-              to mean anything about the address itself. */}
+          {/* null: recognition wasn't performed, so nothing is shown. */}
         </CardContent>
       </Card>
 

@@ -6,8 +6,7 @@ import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { getListingForEdit } from '../queries/get-listing-for-edit'
 import type { CreateListingResult } from '../types'
 
-// Bound with the target listingId and mediaId via .bind(null, listingId,
-// mediaId) at the call site.
+// Bound with listingId and mediaId via .bind() at the call site.
 export async function setCoverListingMedia(
   listingId: string,
   mediaId: string,
@@ -50,13 +49,8 @@ export async function setCoverListingMedia(
     }
   }
 
-  // The database enforces "at most one cover per listing" via a partial
-  // unique index — it is not reimplemented here. But that constraint
-  // means two rows can never both hold is_cover = true at once, so the
-  // existing cover must be cleared first; otherwise setting a new cover
-  // while the old one is still true would itself violate that same
-  // constraint. This is sequencing around the constraint, not replacing
-  // it — the database still has the final say (see error handling below).
+  // A partial unique index allows one cover per listing, so clear the
+  // current cover first; the database still has the final say.
   const { error: clearError } = await supabase
     .from('listing_media')
     .update({ is_cover: false })
@@ -75,8 +69,7 @@ export async function setCoverListingMedia(
     .select('id')
 
   if (setError) {
-    // Covers a conflicting-cover rejection from the database's own
-    // constraint (e.g. a concurrent request), surfaced generically.
+    // E.g. a concurrent request hit the one-cover constraint.
     return { success: false, error: 'The cover image could not be updated.' }
   }
 
@@ -87,13 +80,6 @@ export async function setCoverListingMedia(
     }
   }
 
-  // Refinement 5 (2026-08-28): the standalone /media route this used to
-  // also revalidate has been removed entirely — the Edit Listing page is
-  // now the only place this control renders (see ListingMediaManager).
-  // The cover is also surfaced on the supplier's own listings list and
-  // on order displays elsewhere in the app — those pages re-fetch on
-  // their own next load regardless, this just keeps the Edit page
-  // itself in sync immediately.
   revalidatePath(`/supplier/listings/${listingId}/edit`)
 
   return { success: true }

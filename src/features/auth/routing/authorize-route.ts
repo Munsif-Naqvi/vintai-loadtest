@@ -1,8 +1,6 @@
 import type { Profile } from '../types'
 
-// Pure business authorization policy: given a Profile and a pathname,
-// decide whether that route is allowed. No Supabase, no cookies, no
-// NextRequest/NextResponse, no redirects, no I/O.
+// Pure authorization policy: Profile + pathname -> decision. No I/O.
 
 export type RouteAuthorizationDecision =
   | { allowed: true }
@@ -27,10 +25,7 @@ export function authorizeRoute(
       return { allowed: false, reason: 'This route requires the Supplier role.' }
     }
 
-    // Supplier + NotApplied is an impossible business state (a Supplier is
-    // always assigned Pending at creation — see getPostAuthRoute()). Fail
-    // explicitly rather than treating it as Pending, Verified, or denied
-    // for an ordinary business reason.
+    // Impossible state (suppliers start as Pending): fail explicitly.
     if (profile.supplier_verification_status === 'NotApplied') {
       throw new Error(
         `Impossible state: Supplier with supplier_verification_status = NotApplied (profile id: ${profile.id})`
@@ -65,7 +60,6 @@ export function authorizeRoute(
         }
   }
 
-  // Outside this policy's scope (not /reseller/* or /supplier/*) — not
-  // evaluated, so not denied.
+  // Outside /reseller and /supplier: not this policy's concern.
   return { allowed: true }
 }

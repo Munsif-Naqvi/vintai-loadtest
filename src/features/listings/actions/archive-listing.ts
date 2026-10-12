@@ -5,12 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { CreateListingResult } from '../types'
 
-// Bound with the target listingId via .bind(null, listingId) at the call
-// site (see ArchiveListingButton), same pattern as updateListing/
-// publishListing.
-//
-// This is a lifecycle transition, not an edit: the update payload is
-// { status: 'Archived' } only — no other column is ever written here.
+// Bound with listingId via .bind(null, listingId) at the call site. Only
+// status is written.
 export async function archiveListing(
   listingId: string,
   _previousState: CreateListingResult | null,
@@ -26,9 +22,6 @@ export async function archiveListing(
     return { success: false, error: 'You must be signed in to archive a listing.' }
   }
 
-  // Reuses the existing profile query (getProfileById) rather than a new
-  // profile-fetching abstraction — same helper getCurrentUserProfile()
-  // itself delegates to.
   const profile = await getProfileById(supabase, user.id)
 
   if (!profile) {
@@ -46,11 +39,8 @@ export async function archiveListing(
     }
   }
 
-  // The transition condition (status in Draft/Published) is enforced
-  // directly in the mutation's WHERE clause alongside ownership, not
-  // checked beforehand and trusted. OutOfStock -> Archived and
-  // Archived -> Archived are excluded by this condition, not by a
-  // separate check. Only status is written.
+  // Ownership and status in (Draft, Published) are enforced in the WHERE
+  // clause, which also excludes OutOfStock and already-Archived listings.
   const { data, error } = await supabase
     .from('listings')
     .update({ status: 'Archived' })
@@ -64,9 +54,7 @@ export async function archiveListing(
   }
 
   if (!data || data.length === 0) {
-    // Covers: listing doesn't exist, belongs to another supplier, is
-    // already Archived, or is OutOfStock — all collapse to one message
-    // rather than leaking which case it was.
+    // Missing, not owned, Archived or OutOfStock: one message, no leaking which.
     return {
       success: false,
       error:
@@ -74,8 +62,6 @@ export async function archiveListing(
     }
   }
 
-  // Archiving happens inline on the listing surface (no redirect), so the
-  // page is revalidated to reflect the new status immediately.
   revalidatePath('/supplier/listings')
 
   return { success: true }

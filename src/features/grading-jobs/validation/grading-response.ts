@@ -1,10 +1,7 @@
 import { z } from 'zod'
 
-// Single source of truth for the AI observation contract's shape. The
-// grading domain type (GradingJob in ../types.ts) derives its
-// observed_grade/assessment_status/defects_found types from this file
-// rather than redeclaring them, so the persisted-row representation and
-// the AI response contract can't silently drift apart.
+// Single source of truth for the AI response contract; GradingJob's AI
+// field types derive from here.
 
 export const DEFECT_TYPES = [
   'stain',
@@ -18,10 +15,7 @@ export const DEFECT_TYPES = [
   'other',
 ] as const
 
-// Prompt v2: every defect carries the model's own severity judgement.
-// Severity describes the defect only — per the v2 contract it never
-// determines the grade on its own, so it is not used in the grade check
-// below.
+// Severity describes a defect only; it never determines the grade.
 export const DEFECT_SEVERITIES = ['minor', 'significant'] as const
 export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number]
 
@@ -50,19 +44,13 @@ const gradingResponseShape = z.object({
   uncertainty_reason: z.string().nullable(),
 })
 
-// Cross-field invariants from the contract (section 7):
+// Cross-field rules:
 //   assessable -> observed_grade in {A, B, C}, uncertainty_reason = null
 //   uncertain  -> observed_grade = null, uncertainty_reason != null
-// Plus the mechanical part of prompt v2's grade/defect consistency rules:
-//   A    -> defects_found empty
-//   B, C -> defects_found non-empty
-// B vs C is a wearability judgement the model makes from overall
-// condition (not from defect type or severity), so it is not checked
-// here. A violation fails the job rather than the grade being silently
-// corrected, so the model's output stays auditable as-is.
-// defects_found is intentionally NOT constrained by assessment_status —
-// the contract explicitly allows confirmed defects alongside an overall
-// uncertain result.
+//   A          -> no defects;  B, C -> at least one defect
+// B vs C is the model's wearability judgement and isn't checked. A
+// violation fails the job (never silently corrected). defects_found may
+// be non-empty on an uncertain result.
 export const gradingResponseSchema = gradingResponseShape.superRefine((data, ctx) => {
   if (data.assessment_status === 'assessable') {
     if (data.observed_grade === null) {

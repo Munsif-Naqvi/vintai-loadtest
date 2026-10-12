@@ -1,10 +1,6 @@
 import type { OrderStatus } from '../types'
 
-// Plain-language description of what each locked order state means for
-// a reseller. Single source of truth — not duplicated inline on the
-// detail page — so the five states are described consistently anywhere
-// this is used. Does not introduce or imply any new state; purely
-// descriptive text for the five states that already exist.
+// Reseller-facing description of each order status.
 export function getOrderStatusDescription(status: OrderStatus): string {
   switch (status) {
     case 'Pending':

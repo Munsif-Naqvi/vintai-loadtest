@@ -17,21 +17,12 @@ import type { OrderStatus } from '../types'
 interface CheckoutFormProps {
   orderId: string
   clientSecret: string
-  // Optional — fires once, exactly when this component's own
-  // authoritative polling (getOrderStatus) reaches Paid or
-  // Payment Failed. Added so a parent (CheckoutFlow) can react to the
-  // outcome — e.g. changing a "back" control from "back to shipping" to
-  // "back to listings" once payment genuinely completes — without this
-  // component losing ownership of its own polling/resolution logic, and
-  // without a second source of truth: the parent only ever learns what
-  // this component itself already determined from orders.status.
+  // Fires once when polling reaches Paid or Payment Failed, so the parent
+  // can react without a second source of truth.
   onResolved?: (status: 'Paid' | 'Payment Failed') => void
 }
 
-// NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is safe to expose to the browser —
-// it is Stripe's publishable key, not the secret key (STRIPE_SECRET_KEY
-// never leaves lib/stripe/client.ts, which is server-only). New env var
-// this milestone requires; not previously configured in this project.
+// Publishable key; safe in the browser (the secret key stays in lib/stripe/client.ts).
 let stripePromise: Promise<Stripe | null> | null = null
 function getStripePromise() {
   if (!stripePromise) {
@@ -52,20 +43,9 @@ type FlowState = 'idle' | 'authorizing' | 'confirming' | 'client_declined'
 
 const POLL_INTERVAL_MS = 2000
 
-// Restyled for Stage 4 (checkout UI migration): PaymentElement and the
-// confirming state now sit inside the shared Card primitive, and the
-// submit button uses the amber CTA variant (same treatment as Buy Now)
-// since this is the final purchase-commit action. The flow state
-// machine, polling logic, and onResolved contract below are unchanged.
-//
-// Manual-capture semantics (the core requirement this component exists
-// to satisfy): confirmPayment() succeeding only means the AUTHORIZATION
-// went through — it does NOT mean the order is paid. The actual
-// claim-then-capture sequence happens server-side, asynchronously, via
-// the webhook. This component never declares Paid/Payment Failed based
-// on confirmPayment()'s own result — only on polling the existing
-// orders.status (getOrderStatus), the same field the webhook itself
-// writes to. No second source of truth is introduced.
+// Manual capture: confirmPayment() succeeding only means the payment is
+// authorized, not paid. The webhook claims inventory and captures. Paid /
+// Payment Failed are only ever shown from polling orders.status.
 function PaymentForm({
   orderId,
   onResolved,
@@ -80,18 +60,10 @@ function PaymentForm({
   const [clientError, setClientError] = useState<string | null>(null)
   const [resolvedStatus, setResolvedStatus] = useState<OrderStatus | null>(null)
 
-  // Fires onResolved exactly once, the instant resolvedStatus first
-  // becomes terminal — not inside the polling interval's own callback,
-  // so a parent re-render/prop change can't cause a duplicate call.
   const hasNotifiedResolution = useRef(false)
 
-  // Fires onResolved exactly once, the instant resolvedStatus first
-  // becomes terminal. Guarded with a ref rather than relying on
-  // onResolved's own reference stability — a parent passing a fresh
-  // inline arrow function each render (the natural way to write this)
-  // would otherwise be able to re-trigger this effect on unrelated
-  // re-renders after resolution, even though calling it with the same
-  // terminal value again would be harmless in practice.
+  // Fires onResolved once; the ref guards against a parent passing a new
+  // inline callback each render.
   useEffect(() => {
     if (
       (resolvedStatus === 'Paid' || resolvedStatus === 'Payment Failed') &&
@@ -117,8 +89,7 @@ function PaymentForm({
       if (result.status === 'Paid' || result.status === 'Payment Failed') {
         setResolvedStatus(result.status)
       }
-      // Any other status (still Pending, or the not-reachable-from-here
-      // Fulfilled/Completed) — keep polling, nothing to show yet.
+      // Still pending: keep polling.
     }, POLL_INTERVAL_MS)
 
     return () => {
@@ -135,30 +106,21 @@ function PaymentForm({
     setClientError(null)
     setFlowState('authorizing')
 
-    // redirect: 'if_required' keeps the buyer on this page and returns a
-    // result object instead of navigating away — there is no separate
-    // return_url page in this minimal UI to redirect back to.
+    // Stay on this page (there's no return_url page).
     const { error, paymentIntent } = await stripe.confirmPayment({
       elements,
       redirect: 'if_required',
     })
 
     if (error) {
-      // A genuine client-side/synchronous failure (e.g. a declined test
-      // card) — shown directly, since no webhook will ever fire for a
-      // confirmation that never reached that point. Distinct from the
-      // "ambiguous" case: this is Stripe itself telling us clearly that
-      // authorization did not succeed.
+      // Stripe clearly declined (e.g. a declined card); no webhook will come.
       setClientError(error.message ?? 'Payment could not be authorized.')
       setFlowState('client_declined')
       return
     }
 
-    // Authorization succeeded (paymentIntent.status will be
-    // 'requires_capture' for a manual-capture PaymentIntent — this is
-    // expected, not an error). This does NOT mean the order is paid.
-    // Moving to 'confirming' starts polling the authoritative backend
-    // state instead of trusting this result as final.
+    // Authorized (status 'requires_capture' is expected), not paid yet:
+    // poll the backend for the real outcome.
     void paymentIntent
     setFlowState('confirming')
   }

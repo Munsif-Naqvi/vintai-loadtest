@@ -23,30 +23,12 @@ function SectionHead({ title }: { title: string }) {
   )
 }
 
-// Authentication and authorization for this route are already enforced by
-// the Proxy + authorizeRoute() before this page ever renders. This page
-// does not re-check role — it only reads the profile the Proxy already
-// confirmed access for.
-//
-// Reseller dashboard: structural/visual precedent is the supplier
-// dashboard (src/app/supplier/page.tsx) — same StatCard row + Recent
-// Orders card layout, adapted to reseller data. Unlike the supplier
-// dashboard, resellers have no verification gate (Profile has no
-// reseller_verification_status field — see features/auth/types.ts), so
-// there's no unverified branch here.
-//
-// Every value comes from the existing getResellerOrders() query (same
-// RLS-scoped read /reseller/orders already uses) plus pure derivations
-// over its result (reseller-dashboard.ts) — no new query, no join, no
-// new order state. "Suppliers who are currently live" is intentionally
-// not built here; that's deferred per this refinement's scope.
+// Auth is enforced by the proxy and authorizeRoute(). Everything derives
+// from getResellerOrders(); resellers have no verification gate.
 export default async function ResellerPage() {
   const profile = await getCurrentUserProfile()
 
-  // Defensive only: the Proxy guarantees an authorized Reseller profile
-  // reaches this point, so this isn't a second authorization policy —
-  // just a guard against rendering with no data if that invariant is
-  // ever violated.
+  // Defensive guard only; the proxy guarantees a reseller profile.
   if (!profile) {
     return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }

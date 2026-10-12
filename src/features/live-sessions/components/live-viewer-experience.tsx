@@ -25,42 +25,20 @@ interface LiveViewerExperienceProps {
   initialActivePresentation: ActivePresentation | null
   initialListingDetails: PublicListing | null
   playbackInfo: LivePlaybackInfo
-  // Resolved server-side by the watch page (getCurrentUserProfile), same
-  // pattern as the listing detail page — passed through unchanged to
-  // BuyNowForm below. Doesn't change while watching (a viewer isn't
-  // expected to sign in/out mid-stream); no reason to make this
-  // reactive.
+  // Resolved server-side; doesn't need to be reactive while watching.
   viewerRole: 'supplier' | 'reseller' | null
-  // Seeds local state below, kept live via postgres_changes (see the
-  // effects further down). Simplified design (2026-08-26): a listing
-  // that's been presented at least once simply isn't included in this
-  // list at all — no tag, no exclusion logic needed for "the currently
-  // active one" specifically, since it's already excluded by the exact
-  // same "has this been presented" rule the instant it becomes active.
+  // Kept live via postgres_changes below. Already excludes any listing
+  // presented in this session, including the active one.
   initialUpcomingListings: UpcomingListing[]
 }
 
-// The reactive core of the reseller-facing live viewer (Milestone E).
-// Two independent Realtime subscriptions, each using the mechanism
-// that's actually correct for what it's watching — see the migrations
-// and broadcast-session-ended.ts for the full reasoning on why these
-// differ:
-//
-//  1. Presentation changes — postgres_changes on public.presentations,
-//     filtered to this session. This table already has a public RLS
-//     policy (presentations_select_public), so postgres_changes
-//     respects it natively; the only thing needed was adding the table
-//     to the supabase_realtime publication (see migration).
-//  2. Session ending — Broadcast on the existing private
-//     'live-session:{id}' channel (the same one grading results use),
-//     NOT postgres_changes on live_sessions — that table's public RLS
-//     policy stops matching the exact instant a session ends, which
-//     would likely suppress the very change event meant to signal it.
-//
-// WebRtcPlayer is reused completely unmodified — the video connection
-// itself does not restart when the presentation changes (same broadcast,
-// same playbackUrl throughout); only the presentation/listing/grading
-// state around it updates.
+// Reseller live viewer. Two Realtime subscriptions:
+//  1. Presentation/selection changes use postgres_changes: the tables have
+//     public RLS policies and are in the supabase_realtime publication.
+//  2. Session end uses Broadcast on the private 'live-session:{id}'
+//     channel, because live_sessions' public RLS policy stops matching the
+//     moment a session ends and would suppress that change event.
+// WebRtcPlayer never restarts when the presentation changes.
 export function LiveViewerExperience({
   sessionId,
   initialActivePresentation,
@@ -80,9 +58,6 @@ export function LiveViewerExperience({
     initialUpcomingListings
   )
 
-  // Presentation changes — postgres_changes, not Broadcast. See the
-  // component-level comment above for why this table specifically can
-  // use the native RLS-respecting mechanism.
   useEffect(() => {
     const supabase = createClient()
 
@@ -99,12 +74,8 @@ export function LiveViewerExperience({
         (payload) => {
           const row = payload.new as { id?: string; listing_id?: string }
 
-          // Defensive: postgres_changes payloads are the actual table
-          // row, not something requiring the same forgery-resistant
-          // runtime validation as a Broadcast payload (RLS already
-          // guarantees this came from a real INSERT this caller is
-          // permitted to see) — but a bare presence/shape check still
-          // guards against an unexpected payload shape.
+          // RLS guarantees the row is real; this only guards against an
+          // unexpected payload shape.
           if (!row.id || !row.listing_id) {
             return
           }
@@ -114,11 +85,7 @@ export function LiveViewerExperience({
 
           getPresentedListingDetails(row.listing_id).then(setListingDetails)
 
-          // A presentation starting is exactly the moment a listing
-          // could drop out of the upcoming list for the first time —
-          // refreshed here too, not just on the selection-change
-          // subscription below, so this list never goes stale waiting
-          // on an unrelated selection edit.
+          // A new presentation can drop a listing from the upcoming list.
           getUpcomingListingsForLiveSessionAction(sessionId).then(setUpcomingListings)
         }
       )
@@ -129,12 +96,8 @@ export function LiveViewerExperience({
     }
   }, [sessionId])
 
-  // Selection changes — postgres_changes on
-  // live_session_selected_listings, same mechanism and same reasoning
-  // as the presentations subscription above (public RLS + publication
-  // membership makes this safe and correct). A full refetch on either
-  // event, not an incremental patch — see
-  // getUpcomingListingsForLiveSessionAction's own comment for why.
+  // Full refetch on change rather than an incremental patch (see
+  // getUpcomingListingsForLiveSessionAction).
   useEffect(() => {
     const supabase = createClient()
 
@@ -171,7 +134,7 @@ export function LiveViewerExperience({
     }
   }, [sessionId])
 
-  // Session ending — Broadcast, on the existing private channel.
+  // Session ending: Broadcast on the private channel.
   useEffect(() => {
     const supabase = createClient()
     const channel = supabase.channel(`live-session:${sessionId}`, {
@@ -193,17 +156,6 @@ export function LiveViewerExperience({
     }
   }, [sessionId])
 
-  // Restyled (Stage 9 — Live Viewer UI migration) to match the
-  // wireframe's stream-wrap layout (video column + sidebar). Every
-  // condition/branch above and below is unchanged from before this
-  // migration — sessionEnded, playbackInfo.status, activePresentation/
-  // listingDetails, and upcomingListings.length all drive exactly the
-  // same decisions they did before; only the markup each branch renders
-  // is new. WebRtcPlayer itself is untouched (imported and invoked
-  // exactly as before) — the LIVE viewer-count badge and the AI
-  // grading overlay are absolutely positioned by *wrapping* it in a
-  // relative container, not by editing anything inside it, so streaming
-  // internals stay completely out of scope for this migration.
   if (sessionEnded) {
     return (
       <Card className="items-center gap-2 border-dashed py-10 text-center">
@@ -219,16 +171,9 @@ export function LiveViewerExperience({
     <div className="grid gap-3.5 lg:grid-cols-[1fr_336px] lg:items-start">
       <div className="flex flex-col gap-2">
         {playbackInfo.status === 'ready' && (
-          // Deliberately NOT a fixed-aspect, overflow-hidden box: WebRtcPlayer
-          // itself renders both the video AND its own status/Mute/Reconnect
-          // controls row beneath it (see that component), and clipping this
-          // wrapper to the video's own aspect ratio would cut those controls
-          // off — including Reconnect, which is how a viewer recovers from
-          // connection_lost. This wrapper only needs `relative` so the
-          // viewer-count badge and grading overlay (both absolutely
-          // positioned, anchored to the top) land on the video itself, which
-          // sits at the top of WebRtcPlayer's own layout — nothing here
-          // changes WebRtcPlayer's internal markup, sizing, or behavior.
+          // Not a fixed-aspect clipped box: WebRtcPlayer renders its own
+          // controls (including Reconnect) below the video, and clipping
+          // would hide them. `relative` only anchors the overlays.
           <div className="relative w-full overflow-hidden rounded-xl">
             <WebRtcPlayer
               playbackUrl={playbackInfo.webRtcPlaybackUrl}
@@ -280,15 +225,7 @@ export function LiveViewerExperience({
           </Card>
         )}
 
-        {/* Optional feature — only renders anything if the supplier has
-            selected at least one listing not yet presented. Simplified
-            design (2026-08-26): upcomingListings already excludes
-            anything ever presented in this session — including
-            whatever's currently active, which gets its presentations
-            row the instant it becomes active — so no filtering happens
-            here at render time at all. "Upcoming" is an accurate name
-            again specifically because this list only ever contains
-            things genuinely not yet shown. */}
+        {/* Renders only if there are selected listings not yet presented. */}
         <UpcomingListingsViewer listings={upcomingListings} />
       </div>
     </div>

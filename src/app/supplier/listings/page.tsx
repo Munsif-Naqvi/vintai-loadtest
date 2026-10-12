@@ -17,19 +17,7 @@ function EmptyIcon() {
   )
 }
 
-// Authentication and authorization for this route are already enforced by
-// the Proxy + authorizeRoute() before this page renders. This page only
-// reads data for the profile the Proxy already confirmed access for.
-//
-// Restyled for Stage 5 (supplier listings UI migration), using the
-// approved wireframe's listings-empty/listings-list screens as visual
-// reference. Rendered inside AppShell (see app/supplier/layout.tsx),
-// which already provides the page's outer <main>/max-width/padding —
-// this page returns a plain fragment rather than a second nested
-// <main>, matching the convention Stage 3 established for
-// (marketplace)/page.tsx. getMyListings and every lifecycle action
-// (Publish/Archive/Restore) are completely unchanged; only presentation
-// moved into SupplierListingRow.
+// Auth is enforced by the proxy and authorizeRoute().
 export default async function SupplierListingsPage() {
   const profile = await getCurrentUserProfile()
 
@@ -40,14 +28,8 @@ export default async function SupplierListingsPage() {
   const supabase = await createClient()
   const listings = await getMyListings(supabase, profile.id)
 
-  // Refinement 4 (2026-08-28): getMyListings itself still selects no
-  // media column (unchanged, per its own comment) — the cover is looked
-  // up separately here, same "build a listing_id -> public URL map once
-  // at the page level" pattern the marketplace page already established
-  // for getPublishedListingCovers, just via getListingCoversByIds so it
-  // also covers Draft/Archived listings (listing_media_select_own
-  // permits a supplier to see their own listings' media regardless of
-  // status).
+  // getMyListings has no media; covers come from getListingCoversByIds,
+  // which also covers Draft/Archived listings.
   const covers = await getListingCoversByIds(
     supabase,
     listings.map((listing) => listing.id)

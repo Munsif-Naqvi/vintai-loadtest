@@ -19,14 +19,7 @@ function MailIcon() {
   )
 }
 
-// Matches signUpSchema's actual enum (../validation/sign-up.ts:
-// USER_ROLES = ['supplier', 'reseller'], satisfies UserRole) — lowercase.
-// The pre-migration form submitted capitalized 'Supplier'/'Reseller'
-// (a real, pre-existing mismatch against this schema); this migration
-// corrects the value this form sends to match the schema exactly, while
-// leaving the schema, the Server Action, and validation completely
-// untouched. `name` is the capitalized display label shown in the UI —
-// distinct from `value`, which is what's actually submitted.
+// Lowercase values match signUpSchema's USER_ROLES; `name` is the display label.
 type FormRole = 'supplier' | 'reseller'
 
 const ROLE_OPTIONS: Array<{
@@ -59,67 +52,31 @@ const ROLE_OPTIONS: Array<{
   },
 ]
 
-// Connected to the signUp Server Action via useActionState, exactly as
-// before this migration — same signature, same single submission, same
-// FormData contract (displayName/email/password/role).
-//
-// Restyled into the wireframe's two-screen role-then-details flow. This
-// is the one genuinely structural change in this migration (everywhere
-// else is presentation-only): the wireframe dedicates its own screen to
-// role selection, with a distinct heading and a "Back" affordance, which
-// a single flat form can't reproduce. It is still exactly one <form>,
-// submitted exactly once, to the exact same signUp action — "step" is
-// local, presentation-only UI state that decides which screen is shown;
-// it never touches validation, submission, or the role value's own
-// semantics. Role selection (screen 1) renders outside the <form>
-// entirely; the chosen role is carried into screen 2 via a hidden input
-// so the single real submission still contains every field the action
-// has always expected.
+// Two screens (role, then details) but one <form> and one submission to
+// signUp. Role is chosen outside the form and carried in via a hidden
+// input; `step` is presentation state only.
 export function SignUpForm() {
-  // Refinement 7 (2026-08-28): now reads isPending (previously discarded)
-  // to show in-flight feedback on the details step's submit button and
-  // disable its fields while the one real submission is in progress —
-  // signUp's own validation, error handling, and success/email-
-  // verification result are completely untouched.
   const [state, formAction, isPending] = useActionState<AuthResult | null, FormData>(
     signUp,
     null
   )
   const [step, setStep] = useState<'role' | 'details'>('role')
-  // 'supplier' matches the previous flat form's own defaultChecked radio
-  // (that radio's value was capitalized 'Supplier' — see the note on
-  // FormRole above for why this one is lowercase instead).
   const [role, setRole] = useState<FormRole>('supplier')
-  // Tracked only for display/resend on the confirm-email step below —
-  // the Email field's real submission still goes through the form's own
-  // native name="email" input exactly as before; this is a separate,
-  // additive mirror of the same value, not a change to how the field
-  // itself submits.
+  // Mirror of the email field for the confirm-email screen; the form
+  // still submits its own name="email" input.
   const [email, setEmail] = useState('')
   const selectedRoleOption = ROLE_OPTIONS.find((option) => option.value === role)
   const confirmHeadingRef = useRef<HTMLHeadingElement>(null)
 
-  // Moves focus to the confirm-email screen's heading once it appears,
-  // so an assistive-technology user is told the state changed rather
-  // than left focused on a submit button that no longer exists in the
-  // DOM. No redirect is issued here or anywhere else in this file:
-  // signUp() itself has never redirected, and this migration does not
-  // add one — the existing post-auth routing in signIn() remains the
-  // only place that decides a destination, once the user actually
-  // authenticates.
+  // Move focus to the confirm-email heading so screen readers announce
+  // the change. signUp() never redirects.
   useEffect(() => {
     if (state?.success === true) {
       confirmHeadingRef.current?.focus()
     }
   }, [state])
 
-  // Shown the moment signUp() succeeds — presentation-only, over the
-  // exact same AuthResult the pre-existing form already received and,
-  // before this change, simply never displayed (state.success === true
-  // had no branch at all). Checked ahead of `step` (rather than as a
-  // third `step` value kept in sync via an effect) so it's derived
-  // directly from the action's own result during render, not
-  // resynchronized after the fact.
+  // Derived from the action result during render, not synced via an effect.
   if (state?.success === true) {
     const { requiresEmailVerification } = state
 
@@ -288,12 +245,7 @@ export function SignUpForm() {
           <p role="alert" className="text-destructive text-sm">
             {state.error}
           </p>
-          {/* Refinement 8 (2026-08-28): shown only for the specific
-              existing-account case signUp() now reports (see that
-              action's own comment) — a prominent, actionable way out,
-              without saying anything about which role the existing
-              account has. Every other sign-up error still renders as
-              just the plain message above, unchanged. */}
+          {/* Only for the existing-account case; doesn't reveal that account's role. */}
           {state.accountExists && (
             <Link href="/sign-in" className={buttonVariants({ variant: 'outline', className: 'w-full' })}>
               Sign in instead

@@ -14,20 +14,8 @@ function AlertIcon() {
   )
 }
 
-// Refinement 7 (2026-08-28): feeds Next.js's own error.tsx route-segment
-// boundary convention, same pattern as every other *ErrorState in this
-// codebase (e.g. CheckoutErrorState, ListingDetailErrorState) — pure
-// presentation, no data fetching, no domain logic.
-//
-// This boundary only ever catches a genuinely UNEXPECTED, uncaught
-// exception (e.g. a network-level throw from supabase.auth.signInWithPassword
-// itself, before signIn()'s own try/catch even begins, or a render
-// crash) — it is NOT where an intentional/validated sign-in failure
-// (wrong password, unverified account, etc.) appears. Those already
-// return a normal AuthResult and render inline inside SignInForm's own
-// `state.error` alert, exactly as before this refinement; this boundary
-// never sees them at all, so that distinction is preserved rather than
-// collapsed into one generic error screen.
+// error.tsx boundary for unexpected exceptions only. Normal sign-in
+// failures (wrong password, etc.) render inline in SignInForm.
 export function SignInErrorState({ onRetry }: SignInErrorStateProps) {
   return (
     <EmptyState

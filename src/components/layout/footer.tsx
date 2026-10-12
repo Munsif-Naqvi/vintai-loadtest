@@ -1,10 +1,6 @@
 import Link from "next/link"
 
-// Global footer — same bg-sidebar dark treatment as the header, so the
-// shell reads as one system top and bottom. Deliberately minimal: a
-// brand mark and a single Policies link, matching this stage's own
-// scope (a Policies page needs a footer entry point, not a full site
-// footer with sections this product doesn't have yet).
+// Same dark treatment as the header. Deliberately minimal.
 export function Footer() {
   return (
     <footer className="bg-sidebar">

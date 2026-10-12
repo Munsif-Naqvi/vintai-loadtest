@@ -19,17 +19,8 @@ function PlaceholderThumbIcon() {
   )
 }
 
-// Maps the wireframe's .order-row onto the real SupplierOrderView shape
-// getSupplierOrders() already returns. Refinement 4 (2026-08-28): the
-// cover-photo gap noted here previously is now closed for this row (and
-// for the dashboard's recent-orders row, per that component's own
-// comment) — coverUrl is looked up separately by the page via
-// getListingCoversByIds, keyed by order.listing_id, since
-// getSupplierOrders itself still selects no media join. Falls back to
-// the same placeholder icon only when the listing genuinely has no
-// cover. Reuses OrderStatusPill (Stage 2) and ShipOrderButton (unchanged
-// action/logic, only its own presentational props were extended) rather
-// than reimplementing either.
+// coverUrl is looked up by the page (getSupplierOrders has no media
+// join); falls back to a placeholder icon.
 export function SupplierOrderRow({ order, coverUrl }: SupplierOrderRowProps) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 sm:gap-4 sm:px-5">

@@ -6,17 +6,10 @@ import { getActivePresentation } from '@/features/presentations/queries/get-pres
 import { publishToLiveSessionChannel } from '../realtime/publish-to-live-session-channel'
 import type { StartLiveGradingJobResult } from '../types'
 
-// Sibling of createGradingJob.ts (actions/create-grading-job.ts), which
-// remains untouched and still backs the standalone /supplier/grading/
-// [gradingJobId] route. This action exists specifically for the new
-// inline live-grading workflow (Milestone D): it calls the exact same
-// create_grading_job() RPC — no changes to that function, no new
-// database objects — but returns the created job's id instead of
-// redirecting, so the calling component can open an inline capture
-// panel without navigating away from the live broadcast page.
-//
-// Bound with the target liveSessionId via .bind(null, liveSessionId) at
-// the call site, matching createGradingJob's own convention.
+// Inline live-grading: calls create_grading_job() and returns the job id
+// (rather than redirecting) so the live page can open the capture panel
+// without navigating. Bound with liveSessionId via .bind(null,
+// liveSessionId) at the call site.
 export async function startLiveGradingJob(
   liveSessionId: string,
   _previousState: StartLiveGradingJobResult | null,
@@ -49,12 +42,8 @@ export async function startLiveGradingJob(
     }
   }
  
-  // Resolved here (reusing the existing getActivePresentation query,
-  // unchanged) both to know what to check for duplicates against below,
-  // and because create_grading_job() itself independently re-resolves
-  // and re-verifies the same thing server-side — this is not trusted as
-  // the actual authorization, only used for the duplicate-prevention
-  // check that follows.
+  // Used only for the duplicate check below; create_grading_job()
+  // re-resolves and verifies the presentation itself.
   const activePresentation = await getActivePresentation(supabase, liveSessionId)
  
   if (!activePresentation) {
@@ -64,12 +53,9 @@ export async function startLiveGradingJob(
     }
   }
  
-  // Early, friendly duplicate check: an active (Pending/Processing) job
-  // for this presentation blocks a new one. Cancelled/Completed/Failed
-  // jobs don't. Since 20261011120100_grading_job_cancellation.sql this is
-  // no longer the only guard — create_grading_job() re-checks it and the
-  // grading_jobs_one_active_per_presentation unique index makes it
-  // race-proof — so this mainly avoids an RPC round trip.
+  // Friendly early check for an active (Pending/Processing) job. The RPC
+  // and the grading_jobs_one_active_per_presentation unique index are the
+  // real guards; this just saves a round trip.
   const { data: existingActiveJobs } = await supabase
     .from('grading_jobs')
     .select('id')
@@ -109,12 +95,7 @@ export async function startLiveGradingJob(
     return { success: false, error: 'Grading could not be started.' }
   }
  
-  // Optional viewer affordance ("grading may show an appropriate
-  // 'grading in progress' state if useful" — reseller live-viewer
-  // integration milestone). Non-fatal and separate from the job-creation
-  // result above: a failure to notify viewers must never affect the
-  // supplier's own successful grading-start response, since the job
-  // itself is already correctly created regardless.
+  // Tell viewers grading started. Non-fatal: the job already exists.
   try {
     await publishToLiveSessionChannel(supabase, liveSessionId, 'grading_started', {
       presentationId: activePresentation.id,

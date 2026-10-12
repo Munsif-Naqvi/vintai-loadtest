@@ -10,11 +10,7 @@ interface UserMenuProps {
   roleLabel: string
 }
 
-// Reuses the existing logout() Server Action directly — the same
-// underlying sign-out logic LogoutButton already uses, just without
-// LogoutButton's own styling (a full standalone button), which doesn't
-// fit a dropdown menu item's visual context. No sign-out logic is
-// duplicated here; this only calls the existing action.
+// Calls the logout() action directly (LogoutButton's styling doesn't fit a menu).
 function SignOutMenuItem() {
   async function handleSignOut(): Promise<void> {
     await logout()
@@ -39,10 +35,8 @@ function getInitials(name: string | null, fallback: string): string {
   return initials.toUpperCase()
 }
 
-// A small, isolated Client Component — the smallest piece of the shell
-// that genuinely needs interactive state (open/closed) and outside-
-// click/Escape-to-close behavior. The rest of the shell around it stays
-// a Server Component.
+// The only interactive piece of the shell (open state, outside click,
+// Escape); the rest stays a Server Component.
 export function UserMenu({ displayName, roleLabel }: UserMenuProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)

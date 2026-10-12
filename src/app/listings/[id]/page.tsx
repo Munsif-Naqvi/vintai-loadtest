@@ -11,15 +11,7 @@ interface ListingDetailPageProps {
   params: Promise<{ id: string }>
 }
 
-// Public route: not under /supplier/* or /reseller/*, so the Proxy's
-// authentication boundary does not apply here. The listing content
-// itself still renders identically regardless of who's visiting — the
-// viewer identity fetched below exists only to decide what Buy Now
-// shows, not to gate access to the listing page itself. Completely
-// unchanged reasoning from before this migration.
-//
-// Kept thin — getPublishedListingById/getListingMedia are completely
-// unchanged, same public-column selection, same RLS backstop.
+// Public route. The viewer's identity only decides what Buy Now shows.
 export default async function ListingDetailPage({ params }: ListingDetailPageProps) {
   const { id } = await params
 
@@ -28,10 +20,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
 
   const viewerProfile = await getCurrentUserProfile()
 
-  // A missing, Draft, or Archived listing resolves to null here and the
-  // same generic not-found page — nothing distinguishes "doesn't exist"
-  // from "exists but isn't public." OutOfStock listings DO resolve
-  // successfully, unchanged from before this migration.
+  // Missing, Draft and Archived all 404 the same way; OutOfStock resolves.
   if (!listing) {
     notFound()
   }

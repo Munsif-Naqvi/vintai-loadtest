@@ -14,9 +14,6 @@ function AlertIcon() {
   )
 }
 
-// Feeds Next.js's own error.tsx route-segment boundary convention, same
-// pattern as OrdersErrorState (Stage 2) — pure presentation, no data
-// fetching, no domain logic.
 export function ListingsErrorState({ onRetry }: ListingsErrorStateProps) {
   return (
     <EmptyState

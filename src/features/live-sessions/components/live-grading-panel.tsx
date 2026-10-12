@@ -16,12 +16,8 @@ import type {
 import { getVerificationTone, type VerificationTone } from '@/features/grading-jobs/hooks/verification-tone'
 import type { BrowserBroadcasterHandle } from './browser-broadcaster'
 
-// Only the two shades this panel actually uses (a colored chip/card
-// surface, and standalone colored text) — not a generic "give me any
-// CSS for a tone" API. The reseller viewer overlay (dark video surface)
-// intentionally keeps its own, differently-colored class strings for
-// the same tones; see getVerificationTone's own comment for why that's
-// deliberate, not an inconsistency to fix.
+// The reseller overlay intentionally uses its own classes for the same
+// tones (see getVerificationTone).
 const TONE_CLASSES: Record<VerificationTone, { surface: string; text: string }> = {
   success: { surface: 'bg-success-muted text-success', text: 'text-success' },
   destructive: { surface: 'bg-destructive-muted text-destructive', text: 'text-destructive' },
@@ -36,12 +32,7 @@ interface LiveGradingPanelProps {
 
 const TOTAL_IMAGES = 3
 
-// Exact shot set specified for this milestone — deliberately different
-// wording from the standalone GradingCaptureCamera's SHOT_LABELS (which
-// predates this milestone and is untouched). Kept as a plain array of
-// {label, instruction} rather than reusing the older component's shape,
-// since the instruction text itself is part of this milestone's explicit
-// spec, not a cosmetic label.
+// Intentionally different wording from GradingCaptureCamera's SHOT_LABELS.
 const SHOTS = [
   { label: 'Full Front', instruction: 'Show the entire front of the garment clearly.' },
   {
@@ -51,34 +42,21 @@ const SHOTS = [
   { label: 'Full Back', instruction: 'Turn the garment around and show the entire back clearly.' },
 ] as const
 
-// Inline counterpart to GradingCaptureCamera (Milestone D): opens the
-// same 3-shot inspection workflow, but as a panel layered on top of the
-// existing live broadcast page rather than a navigation to
-// /supplier/grading/[gradingJobId]. The broadcaster (BrowserBroadcaster)
-// stays mounted and streaming for this panel's entire lifetime — this
-// component never navigates, and captures frames via the broadcaster's
-// own imperative captureFrame() handle instead of opening a second
-// camera session.
-//
-// Reuses the existing captureGradingJobMedia Server Action completely
-// unmodified — same validation, upload, grading_job_media RPC, and (on
-// the 3rd image) processGradingJob() invocation as the standalone route.
-// No second AI-processing path exists anywhere in this component.
-//
-// Explicit submission (2026-10-11): the 3rd frame is held locally after
-// capture and only uploaded — which is what triggers grading — when the
-// supplier taps "Start Analysis". Same pattern as GradingCaptureCamera.
+// Inline counterpart to GradingCaptureCamera, layered over the live
+// broadcast page. Never navigates: frames come from the broadcaster's
+// captureFrame() handle so the stream keeps running, and uploads go
+// through the same captureGradingJobMedia action. The 3rd frame is held
+// locally until "Start Analysis" is tapped, which triggers grading.
 export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: LiveGradingPanelProps) {
   const [isInspecting, setIsInspecting] = useState(false)
   const [gradingJobId, setGradingJobId] = useState<string | null>(null)
   const [capturedCount, setCapturedCount] = useState(0)
   const [gradingResult, setGradingResult] = useState<GradingJobResult | null>(null)
   const [captureError, setCaptureError] = useState<string | null>(null)
-  // The 3rd shot, captured but not yet uploaded — see the comment above.
+  // The 3rd shot, captured but not yet uploaded.
   const [pendingFinalImage, setPendingFinalImage] = useState<File | null>(null)
   const [isCancelling, startCancelTransition] = useTransition()
-  // Shown on the start screen after the panel closes because of a
-  // cancellation, so the supplier knows what happened to the last job.
+  // Shown after a cancellation closes the panel.
   const [closedNotice, setClosedNotice] = useState<string | null>(null)
 
   const startGradingForThisSession = startLiveGradingJob.bind(null, sessionId)
@@ -94,11 +72,8 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     CaptureGradingMediaResult | null,
     FormData
   >(
-    // A no-op fallback is required because useActionState needs an
-    // action on every render, even before gradingJobId exists (the
-    // "Grade Item" button hasn't been pressed yet). This path is never
-    // actually reachable: the capture UI (and therefore any way to
-    // trigger this action) only renders once gradingJobId is set.
+    // useActionState needs an action on every render; this fallback is
+    // unreachable because the capture UI only renders once gradingJobId is set.
     captureForThisJob ?? (async (state: CaptureGradingMediaResult | null) => state),
     null
   )
@@ -114,14 +89,6 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     })
   }
 
-  // Reacts to a successful start — opens the inline capture UI without
-  // any navigation. presentationId is taken from the prop (the
-  // Presentation active at the moment "Grade Item" was pressed), not
-  // re-read from startState, though the two are expected to match; the
-  // prop is the one actually used for Realtime scoping display below,
-  // since it's what this component was rendered against. Matches
-  // GradingCaptureCamera's own useEffect-on-action-state pattern rather
-  // than updating state during render.
   useEffect(() => {
     if (startState?.success) {
       setIsInspecting(true)
@@ -158,8 +125,7 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
 
     const file = new File([frame], 'capture.jpg', { type: 'image/jpeg' })
 
-    // The 3rd shot is never uploaded on capture — it waits for an
-    // explicit "Start Analysis" tap (handleStartAnalysis).
+    // The 3rd shot waits for an explicit "Start Analysis" tap.
     if (capturedCount === TOTAL_IMAGES - 1) {
       setPendingFinalImage(file)
       return
@@ -169,8 +135,6 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
   }
 
   function handleStartAnalysis() {
-    // Guarded as well as disabled: never submit without all three shots,
-    // and never twice while a submission is in flight.
     if (!isReadyToSubmit || !pendingFinalImage || isCapturing) {
       return
     }
@@ -182,11 +146,8 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     const formData = new FormData()
     formData.set('file', file)
 
-    // Manual invocation (not a native <form>), same reasoning as
-    // GradingCaptureCamera: the frame has to be captured from the
-    // broadcaster's video element first, so this can't be a plain
-    // <form action>. startTransition is required for isCapturing to
-    // update correctly.
+    // Not a <form action>: the frame must be captured from the video
+    // first. startTransition keeps isCapturing accurate.
     startTransition(() => {
       captureFormAction(formData)
     })
@@ -201,14 +162,10 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     setPendingFinalImage(null)
   }
 
-  // Cancel persists the cancellation (cancel_grading_job()) before
-  // closing the panel — previously it only reset local state, leaving
-  // the job Pending, which then blocked every new attempt for this
-  // presentation. The panel only closes once the server confirms; on any
-  // other failure it stays open with the error so nothing is falsely
-  // reported as cancelled. Disabled while a capture/analysis request is
-  // in flight: Next.js runs a client's Server Actions one at a time, so
-  // a cancel tapped then would only run after analysis had finished.
+  // Waits for the server to confirm the cancellation before closing, so a
+  // Pending job can't block later attempts and nothing is falsely shown as
+  // cancelled. Disabled during a request: Server Actions run one at a
+  // time, so a cancel would only land after analysis finished.
   function handleCancel() {
     if (!gradingJobId || isCapturing || isCancelling) {
       return
@@ -229,13 +186,6 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     })
   }
 
-  // Restyled (Stage 10 — Supplier Live Workspace migration) to match the
-  // wireframe's grading panel: photo-step indicators, a grade chip for
-  // the result, and mobile-sized touch targets throughout. Every branch
-  // condition (isInspecting/isComplete/gradingResult/captureError/
-  // isStarting/isCapturing) and every handler (handleStartGrading,
-  // handleCapture, handleClose) is unchanged from before this migration
-  // — only the returned markup differs.
   if (!isInspecting) {
     return (
       <div className="flex flex-col items-start gap-1.5">
@@ -255,7 +205,6 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
       </div>
     )
   }
-
 
   return (
     <div className="flex flex-col gap-3" data-presentation-id={presentationId}>
@@ -332,10 +281,7 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
 
       {isComplete && (
         <div className="flex flex-col gap-3">
-          {/* Every value below is read from the persisted grading_jobs
-              row (via captureGradingJobMedia's returned `grading`),
-              never recomputed here — matching the standalone capture
-              page's own convention exactly. */}
+          {/* Values come from the persisted grading_jobs row, never recomputed. */}
           {gradingResult ? (
             <GradingResultSummary result={gradingResult} />
           ) : (
@@ -374,11 +320,7 @@ function GradingResultSummary({ result }: { result: GradingJobResult }) {
 
   const isMatch = result.verification_result === 'Match'
   const isMismatch = result.verification_result === 'Mismatch'
-  // Null-verification_result never actually occurs once status is
-  // 'Completed' (processGradingJob() always sets both together) — the
-  // fallback to 'Uncertain' here only preserves the exact same styling
-  // isMatch/isMismatch both being false already produced before this
-  // change, for a value this typed field's status invariant rules out.
+  // Completed jobs always have a verification_result; the fallback only satisfies the type.
   const tone = getVerificationTone(result.verification_result ?? 'Uncertain')
   const toneClasses = TONE_CLASSES[tone]
 

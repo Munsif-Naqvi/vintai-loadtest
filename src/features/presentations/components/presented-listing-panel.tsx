@@ -6,20 +6,11 @@ import type { PublicListing } from "@/features/listings/types"
 interface PresentedListingPanelProps {
   listing: PublicListing
   viewerRole: "supplier" | "reseller" | null
-  // Checkout Navigation & App Shell refinement: threaded straight
-  // through to BuyNowForm so a purchase started here carries "came from
-  // this live session" context into checkout, letting its Back link
-  // return here instead of assuming Listing Detail.
+  // Passed to BuyNowForm so checkout's Back link returns to this session.
   sessionId: string
 }
 
-// Maps the wireframe's item-card-top/pricing-section/buy-section onto
-// the exact same listing data + BuyNowForm the pre-migration viewer
-// already used — no new fields, no new purchase logic. BuyNowForm is
-// reused completely unmodified: it already handles Sold Out (available
-// quantity < 1), sign-in prompts, and the supplier-viewing-as-reseller
-// case entirely on its own; this panel doesn't duplicate any of that
-// branching.
+// BuyNowForm handles Sold Out, sign-in prompts and non-reseller viewers.
 export function PresentedListingPanel({ listing, viewerRole, sessionId }: PresentedListingPanelProps) {
   const isOutOfStock = listing.available_quantity < 1
 

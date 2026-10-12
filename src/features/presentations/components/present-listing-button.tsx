@@ -23,9 +23,6 @@ export function PresentListingButton({
     FormData
   >(presentThisListing, null)
 
-  // Restyled (Stage 10 — Supplier Live Workspace migration): compact
-  // sizing to fit a mobile switch-presentation row/chip. presentListing,
-  // isActive/isPending gating, and the error message are all unchanged.
   return (
     <div className="flex flex-col items-end gap-1">
       <form action={formAction}>

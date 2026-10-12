@@ -8,17 +8,8 @@ interface LiveNowCardProps {
   viewerCount: number | null
 }
 
-// Maps the wireframe's .dash-live-card (dark, brand surface) onto real
-// data: session/presentingListingTitle/viewerCount are exactly what
-// app/supplier/page.tsx already derives from getMyLiveSessions +
-// getActivePresentation + getLiveSessionViewerCount (Pre-Stage 6) — this
-// component adds no query of its own, purely presentation.
-//
-// The wireframe only shows this card's Live state — it has no "nothing
-// live right now" example anywhere in the dashboard screen. The
-// not-live branch below is an adaptation, not a reproduction: same dark
-// card shape/tone for visual consistency, with a "Go live" entry point
-// instead of a resume link, since there's no session to resume.
+// Presentational only; data comes from app/supplier/page.tsx. When
+// nothing is live it shows a "Go live" entry point instead.
 export function LiveNowCard({ session, presentingListingTitle, viewerCount }: LiveNowCardProps) {
   if (!session) {
     return (

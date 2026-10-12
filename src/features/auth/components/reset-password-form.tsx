@@ -16,16 +16,9 @@ function CheckIcon() {
   )
 }
 
-// Connected to the resetPassword Server Action via useActionState,
-// mirroring SignInForm/SignUpForm's exact architecture. Rendered only
-// when the reset-password page has already confirmed there's a live
-// recovery session — this form's own `invalidSession` branch below only
-// covers that session expiring between page load and submission.
-//
-// No redirect() is issued anywhere here: resetPassword() intentionally
-// signs the user out on success rather than leaving them authenticated,
-// so the success state below is a plain confirmation with a link to Sign
-// In, never an automatic handoff into a dashboard.
+// Rendered only once the page has confirmed a recovery session;
+// `invalidSession` covers it expiring before submit. On success the user
+// is signed out and pointed to Sign In.
 export function ResetPasswordForm() {
   const [state, formAction, isPending] = useActionState<ResetPasswordResult | null, FormData>(
     resetPassword,

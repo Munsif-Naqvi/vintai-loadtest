@@ -16,15 +16,10 @@ const STEPS = [
   },
 ] as const
 
-// Static marketing copy, signed-out only. "Track it from Paid through to
-// Completed" deliberately matches the real order lifecycle
-// (Pending -> Paid -> Shipped -> Completed, or Pending -> Payment
-// Failed) — there is no Cancelled state, so the copy never implies one.
+// Copy matches the real order lifecycle (there's no Cancelled state).
 export function HowItWorks() {
   return (
-    // id="how" + scroll-mt-* — the nav's new "How it works" item links
-    // to /#how; scroll-mt keeps the section clear of the sticky header
-    // (content:h-13 = 52px) when the browser jumps to the anchor.
+    // Target of the nav's /#how link; scroll-mt clears the sticky header.
     <section id="how" className="flex flex-col gap-4 scroll-mt-20">
       <div>
         <h2 className="text-xl font-bold">Three steps, no faff</h2>

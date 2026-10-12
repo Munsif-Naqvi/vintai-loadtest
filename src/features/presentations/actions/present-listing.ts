@@ -5,17 +5,10 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { CreateLiveSessionResult } from '@/features/live-sessions/types'
 
-// Bound with the target liveSessionId and listingId via
-// .bind(null, liveSessionId, listingId) at the call site.
-//
-// The role/verification checks below are the same friendly, early
-// rejection every other lifecycle action performs before attempting a
-// mutation. The actual atomicity and ownership/status enforcement for the
-// switch itself lives in the present_listing() Postgres function (see
-// migrations) — ending the current active Presentation and creating the
-// new one happen inside that single function call, which is what makes
-// the switch atomic. This action does not perform two separate Supabase
-// calls to end-then-create.
+// Bound with liveSessionId and listingId via .bind() at the call site.
+// The checks below are an early, friendly rejection; present_listing()
+// ends the current presentation and starts the new one atomically and
+// enforces ownership and status.
 export async function presentListing(
   liveSessionId: string,
   listingId: string,
@@ -55,10 +48,7 @@ export async function presentListing(
   })
  
   if (error) {
-    // present_listing() raises for: session not owned/not found, session
-    // not Live, listing not owned/not found/not currently presentable
-    // (Draft/Archived). All collapse to one generic message rather than
-    // surfacing the raw exception text.
+    // Not owned, not Live, or listing not presentable: one generic message.
     return {
       success: false,
       error:

@@ -14,16 +14,8 @@ interface EditListingPageProps {
   params: Promise<{ listingId: string }>
 }
 
-// Authentication and authorization for this route are already enforced by
-// the Proxy + authorizeRoute() before this page renders. Ownership of the
-// specific listing is enforced by getListingForEdit()'s query itself
-// (id + supplier_id), not by trusting the route param.
-//
-// Restyled for Stage 5 (supplier listings UI migration), using the
-// approved wireframe's listing-edit screen as visual reference. Rendered
-// inside AppShell, which already provides the page's outer <main>/
-// max-width/padding — this page returns a plain narrow container
-// rather than a second nested <main>. getListingForEdit is unchanged.
+// The proxy handles auth; getListingForEdit's query (id + supplier_id)
+// enforces ownership of the listing.
 export default async function EditListingPage({ params }: EditListingPageProps) {
   const { listingId } = await params
 
@@ -52,11 +44,6 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
     )
   }
 
-  // Refinement 4 (2026-08-28): media is now managed inline on this page
-  // (see ListingMediaManager below) instead of only via the separate
-  // "Manage photos" link — same getListingMedia query and public-URL
-  // resolution the standalone /media page already used, reused here
-  // unmodified, not a new fetch pattern.
   const media = await getListingMedia(supabase, listingId)
   const mediaWithUrls = media.map((item) => ({
     item,
@@ -84,15 +71,7 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
 
       <Card className="py-5">
         <CardContent className="flex flex-col gap-3">
-          {/* Refinement 5 (2026-08-28): the copy below is meant to make
-              this section legible on its own, without a separate
-              standalone page's own heading/intro to lean on any more —
-              same requirement ListingMediaManager's own count/Cover
-              badge/Set-as-cover/Delete controls already satisfy for
-              "which image is the cover" and "how to add, remove, or
-              change the cover"; "replace" is add-then-delete (or
-              delete-then-add) using those same two existing controls,
-              not a new third action. */}
+          {/* "Replace" = add then delete, using the existing controls. */}
           <div className="flex flex-col gap-1">
             <h2 className="text-sm font-semibold">Photos</h2>
             <p className="text-muted-foreground text-xs">

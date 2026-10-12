@@ -5,14 +5,9 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { ShipOrderResult, ShippedOrderOutcome } from '../types'
 
-// The actual authorization/ownership enforcement is entirely inside
-// fulfill_order() (SECURITY DEFINER, checking auth.uid() against
-// listings.supplier_id) — this action's own role-check is a fast-fail
-// UX nicety, not the security boundary, same relationship every other
-// action in this project has with its underlying RPC.
-//
-// Bound with the target orderId via .bind(null, orderId) at the call
-// site, matching endLiveSession's own convention exactly.
+// fulfill_order() (SECURITY DEFINER) is the real ownership check; the
+// role check here is a fast fail. Bound with orderId via .bind() at the
+// call site.
 export async function shipOrder(
   orderId: string,
   _previousState: ShipOrderResult | null,
@@ -49,8 +44,7 @@ export async function shipOrder(
     | undefined
 
   if (!outcome || outcome === 'not_found') {
-    // Deliberately generic — matches the RPC's own refusal to confirm
-    // whether the order exists at all to an unauthorized caller.
+    // Generic: never confirms whether the order exists.
     return {
       success: false,
       error: 'This order does not exist, or does not belong to one of your listings.',

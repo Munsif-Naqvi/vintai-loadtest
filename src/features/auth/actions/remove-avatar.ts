@@ -6,10 +6,7 @@ import type { ProfileUpdateResult } from '../types'
 
 const STORAGE_BUCKET = 'avatars'
 
-// Storage object first, then the profile column — mirrors
-// deleteListingMedia's exact ordering rationale: if Storage removal
-// fails, avatar_url is left pointing at a file that still exists rather
-// than a now-broken reference, so the removal can be safely retried.
+// Storage first: if that fails avatar_url stays valid and removal can be retried.
 export async function removeAvatar(
   _previousState: ProfileUpdateResult | null,
   _formData: FormData

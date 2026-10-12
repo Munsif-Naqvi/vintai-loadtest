@@ -1,10 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { GradingJobResult } from '../types'
 
-// Reads the persisted result only — verification_result/verification_reason
-// are read back exactly as processGradingJob() wrote them, never
-// recomputed here. Relies on the existing grading_jobs_select_own RLS
-// policy (no public branch), same reasoning as getOwnedGradingJob().
+// Persisted result, never recomputed. Scoped by grading_jobs_select_own RLS.
 export async function getGradingJobResult(
   supabase: SupabaseClient,
   gradingJobId: string

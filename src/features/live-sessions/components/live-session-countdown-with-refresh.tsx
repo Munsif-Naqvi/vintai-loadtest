@@ -8,13 +8,8 @@ interface LiveSessionCountdownWithRefreshProps {
   startedAt: string
 }
 
-// Thin wrapper solely to supply onExpired — the present page itself is
-// a Server Component and can't call useRouter() directly. router.refresh()
-// re-fetches the Server Component's data, which will now correctly show
-// session.status !== 'Live' and fall into the page's existing "not Live"
-// branch — reusing that existing state rather than building a separate
-// "expired" view, per the spec's own instruction not to create a second
-// parallel concept of duration-ended.
+// Client wrapper so the Server Component page can refresh on expiry and
+// fall into its existing "not Live" branch.
 export function LiveSessionCountdownWithRefresh({
   sessionId,
   startedAt,

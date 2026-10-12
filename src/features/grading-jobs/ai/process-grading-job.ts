@@ -6,14 +6,9 @@ import {
   CURRENT_GRADING_PROMPT_VERSION,
 } from '../ai/prompts/prompt-version'
 
-// This is not a Server Action and is not wired to any UI in this
-// milestone — it's an internal processing entry point, meant to be
-// invoked by trusted backend code (a future worker/route/cron), not
-// directly by a client. It therefore uses the service-role client
-// throughout: grading_jobs has no client UPDATE/INSERT policy at all
-// (see the original RLS migration — "workflow progression is handled by
-// the backend using the service role"), and there is no "current user"
-// during processing to scope an authenticated client to.
+// Internal entry point for trusted backend code, not a Server Action.
+// Uses the service role throughout: grading_jobs has no client write
+// policies and there's no current user during processing.
 
 const STORAGE_BUCKET = 'grading-job-media'
 const SIGNED_URL_EXPIRY_SECONDS = 300
@@ -36,12 +31,8 @@ interface LoadedGradingJob {
 export async function processGradingJob(
   gradingJobId: string
 ): Promise<ProcessGradingJobResult> {
-  // Fail fast on missing configuration, before touching the database at
-  // all — a missing key means no job can succeed, so there's no reason
-  // to spend DB round trips (or, worse, transition the job to Processing)
-  // before discovering that. process.env is read once here rather than
-  // at module load, so importing this file doesn't itself throw if the
-  // env var isn't set yet in some other context (e.g. type-checking).
+  // Fail fast before touching the DB. Read here, not at module load, so
+  // importing this file never throws.
   const openaiApiKey = process.env.OPENAI_API_KEY
 
   if (!openaiApiKey || openaiApiKey.trim().length === 0) {
@@ -56,8 +47,7 @@ export async function processGradingJob(
   const supabase = createServiceRoleClient()
 
   async function markFailed(fromStatus: string, reason: string) {
-    // Constrained by fromStatus so this can never overwrite a job that
-    // has already moved on to some other state by the time this runs.
+    // Constrained by fromStatus so a job that has moved on is never overwritten.
     await supabase
       .from('grading_jobs')
       .update({ status: 'Failed', failure_reason: reason })
@@ -67,12 +57,8 @@ export async function processGradingJob(
     return { success: false as const, gradingJobId, reason }
   }
 
-  // A supplier can cancel a job while it's Pending or Processing
-  // (cancel_grading_job()). Every transition below is conditional on the
-  // status this invocation expects, so a cancelled job is never moved
-  // back to Processing/Completed/Failed — the update just affects no
-  // rows. This only distinguishes that case so the caller gets an
-  // accurate reason, rather than a generic "could not be persisted".
+  // Every transition is conditional on the expected status, so a job
+  // cancelled mid-flight just matches no rows. This only reports why.
   async function wasCancelled() {
     const { data } = await supabase
       .from('grading_jobs')
@@ -88,9 +74,7 @@ export async function processGradingJob(
     reason: 'Grading job was cancelled.',
   }
 
-  // ---------------------------------------------------------------------
   // 1. Load the grading job
-  // ---------------------------------------------------------------------
   const { data: job, error: jobError } = await supabase
     .from('grading_jobs')
     .select('id, status, presentation_id')
@@ -98,13 +82,11 @@ export async function processGradingJob(
     .single<LoadedGradingJob>()
 
   if (jobError || !job) {
-    // Nothing to mark Failed — the row doesn't exist.
     return { success: false, gradingJobId, reason: 'Grading job not found.' }
   }
 
   if (job.status !== 'Pending') {
-    // "Fail clearly rather than changing its state unexpectedly" — an
-    // already Processing/Completed/Failed job is left exactly as-is.
+    // Only Pending jobs are processed; anything else is left untouched.
     return {
       success: false,
       gradingJobId,
@@ -112,13 +94,8 @@ export async function processGradingJob(
     }
   }
 
-  // ---------------------------------------------------------------------
-  // 2. Resolve context: presentation -> listing, for the claimed grade.
-  //    This is trusted backend code, not a client-facing action, so
-  //    there is no auth.uid()-based ownership check here the way
-  //    present_listing()/create_grading_job() needed one — this
-  //    function is not reachable by an end user's request at all.
-  // ---------------------------------------------------------------------
+  // 2. Resolve presentation -> listing for the claimed grade. Trusted
+  //    backend code, so no auth.uid() ownership check.
   const { data: presentation, error: presentationError } = await supabase
     .from('presentations')
     .select('id, listing_id')
@@ -139,14 +116,8 @@ export async function processGradingJob(
     return markFailed('Pending', 'Associated listing could not be loaded.')
   }
 
-  // The claimed grade is used only for the verification comparison in
-  // step 7, below. It is never included in any prompt/message sent to
-  // the model. Explicitly validated (not just type-cast) so an
-  // unexpected value here fails the job loudly rather than silently
-  // deriving a verification_result against a bad claimed grade — the
-  // listings.declared_grade column is NOT NULL + enum-constrained at the
-  // database level, so this should be unreachable in practice, but this
-  // function does not trust that invariant blindly.
+  // Used only for the step 7 comparison; never sent to the model.
+  // Validated rather than cast so a bad value fails the job loudly.
   const rawClaimedGrade = listing.declared_grade
 
   if (rawClaimedGrade !== 'A' && rawClaimedGrade !== 'B' && rawClaimedGrade !== 'C') {
@@ -155,12 +126,8 @@ export async function processGradingJob(
 
   const claimedGrade = rawClaimedGrade
 
-  // ---------------------------------------------------------------------
-  // 3. Resolve the three inspection images, in image_number order, per
-  //    the flow diagram (images are loaded BEFORE the job is marked
-  //    Processing — a job missing its images fails out of Pending,
-  //    never acquiring a started_at).
-  // ---------------------------------------------------------------------
+  // 3. Load the three images (before marking Processing, so a job missing
+  //    images fails out of Pending).
   const { data: media, error: mediaError } = await supabase
     .from('grading_job_media')
     .select('image_number, storage_path')
@@ -178,11 +145,7 @@ export async function processGradingJob(
     )
   }
 
-  // Signed URLs, not public URLs: the grading-job-media bucket has no
-  // public-read policy, and this milestone does not add one. The
-  // service-role client can generate a signed URL for any object in the
-  // bucket regardless of RLS, which is the minimal mechanism needed here
-  // — not a new storage abstraction.
+  // Signed URLs: the bucket has no public-read policy.
   const imageUrls: string[] = []
   for (const item of media) {
     const { data: signed, error: signError } = await supabase.storage
@@ -196,11 +159,7 @@ export async function processGradingJob(
     imageUrls.push(signed.signedUrl)
   }
 
-  // ---------------------------------------------------------------------
-  // 4. Mark the job Processing. Still guarded by .eq('status', 'Pending')
-  //    as a final atomic check, not just relying on the earlier read —
-  //    the same defense-in-depth pattern used by the RPCs in 4.6/4.7.
-  // ---------------------------------------------------------------------
+  // 4. Mark Processing, guarded by status = 'Pending' as the atomic check.
   const startedAt = new Date().toISOString()
 
   const { data: markedProcessing, error: markProcessingError } = await supabase
@@ -221,12 +180,8 @@ export async function processGradingJob(
     }
   }
 
-  // ---------------------------------------------------------------------
-  // 5. Call the vision model. Only the prompt + three images are sent —
-  //    no claimed grade, no listing id, no supplier/buyer information,
-  //    no presentation metadata. Temperature 0 for deterministic output,
-  //    per "deterministic generation settings appropriate for this task."
-  // ---------------------------------------------------------------------
+  // 5. Call the vision model with only the prompt and images: no claimed
+  //    grade, ids or user data. Temperature 0 for deterministic output.
   let completion
   try {
     const openai = new OpenAI({ apiKey: openaiApiKey })
@@ -262,11 +217,8 @@ export async function processGradingJob(
     return markFailed('Processing', 'The vision model returned no content.')
   }
 
-  // ---------------------------------------------------------------------
-  // 6. Parse and validate. The model response is untrusted external
-  //    data — nothing from it is persisted until it passes
-  //    gradingResponseSchema in full.
-  // ---------------------------------------------------------------------
+  // 6. Validate. Nothing from the model is persisted unless it passes
+  //    gradingResponseSchema.
   let rawParsed: unknown
   try {
     rawParsed = JSON.parse(content)
@@ -288,11 +240,8 @@ export async function processGradingJob(
 
   const result = validated.data
 
-  // ---------------------------------------------------------------------
-  // 7. Derive verification_result. The application owns this — the model
-  //    is never asked to compare against the claimed grade, and never
-  //    sees it.
-  // ---------------------------------------------------------------------
+  // 7. Derive verification_result. The app does the comparison; the model
+  //    never sees the claimed grade.
   let verificationResult: 'Match' | 'Mismatch' | 'Uncertain'
   let verificationReason: string
 
@@ -307,12 +256,7 @@ export async function processGradingJob(
     verificationReason = `Observed grade ${result.observed_grade} does not match the declared grade ${claimedGrade}.`
   }
 
-  // ---------------------------------------------------------------------
-  // 8. Persist the result and complete the job in one update. Guarded by
-  //    .eq('status', 'Processing') so this can never mark a job
-  //    Completed except from the exact Processing state this same
-  //    invocation just set.
-  // ---------------------------------------------------------------------
+  // 8. Persist and complete in one update, guarded by status = 'Processing'.
   const { data: completedRows, error: persistError } = await supabase
     .from('grading_jobs')
     .update({
@@ -335,9 +279,7 @@ export async function processGradingJob(
     .select('id')
 
   if (persistError || !completedRows || completedRows.length === 0) {
-    // Cancelled while the model request was in flight: the AI response
-    // can't be interrupted, so it's discarded here — the job stays
-    // Cancelled.
+    // Cancelled while the model ran: discard the response.
     if (await wasCancelled()) {
       return CANCELLED_RESULT
     }

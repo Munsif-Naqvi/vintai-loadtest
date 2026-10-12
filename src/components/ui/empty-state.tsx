@@ -7,12 +7,6 @@ interface EmptyStateProps extends React.ComponentProps<"div"> {
   action?: React.ReactNode
 }
 
-// Genuinely content-free — every piece of copy, the icon, and the
-// action button are supplied by whichever feature renders this (e.g.
-// "No live sessions right now" vs "You haven't placed any orders yet"
-// are both just callers passing different props into the same
-// component). This file has no knowledge of live sessions, orders, or
-// any other domain concept.
 function EmptyState({ icon, title, description, action, className, ...props }: EmptyStateProps) {
   return (
     <div

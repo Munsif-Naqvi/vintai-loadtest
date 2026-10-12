@@ -2,12 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/utils/utils"
 
-// Deliberately generic tone names (neutral/success/warning/info/
-// destructive/outline) — never "draft," "published," "verified,"
-// "paid," etc. Per Stage 1A's explicit boundary requirement, this
-// component has no idea what a listing, order, or supplier is; a
-// feature component (e.g. a future ListingStatusBadge) is responsible
-// for mapping its own domain state onto one of these tones.
+// Generic tones only; feature components map their states onto these.
 const badgeVariants = cva(
   "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap [&_svg]:size-3 [&_svg]:pointer-events-none",
   {

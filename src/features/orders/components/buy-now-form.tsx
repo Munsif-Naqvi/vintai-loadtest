@@ -10,43 +10,20 @@ import { formatPrice } from '@/lib/currency'
 interface BuyNowFormProps {
   listingId: string
   availableQuantity: number
-  // Same GBP unit price shown elsewhere on the listing (formatPrice);
-  // needed here to keep the total live as quantity changes.
+  // Keeps the total live as quantity changes.
   unitPrice: number
-  // Resolved server-side by the caller (getCurrentUserProfile), same as
-  // before — null means not signed in.
+  // null means not signed in.
   viewerRole: 'supplier' | 'reseller' | null
-  // Checkout Navigation & App Shell refinement: which surface Buy Now
-  // was clicked from — required (not defaulted) so every call site
-  // states its context explicitly rather than one silently inheriting
-  // the other's assumption. Encoded into the checkout URL as `from` (an
-  // explicit small value, not a raw stored URL — see CheckoutFlow's own
-  // comment), which is all CheckoutFlow needs to reconstruct the right
-  // Back destination.
+  // Required so each call site states its context. Passed to checkout as
+  // `from` so Back returns to the right place.
   source: 'listing' | 'live'
-  // Required when source === 'live' (the live watch page always has its
-  // own sessionId in scope); irrelevant otherwise.
+  // Required when source === 'live'.
   sessionId?: string
 }
 
-// UX simplification (2026-08-22, post-launch feedback): previously,
-// clicking Buy Now revealed a quantity selector plus a SECOND button
-// ("Continue to Checkout") that had to be clicked again — a genuine
-// two-click flow disguised as one. Buy Now stays a single action: for
-// an eligible reseller, clicking it navigates directly to the checkout
-// page. The quantity stepper below (added once quantity > 1 was
-// confirmed to be supported end-to-end by initiatePurchase and the
-// inventory-claim RPC) doesn't reintroduce that second click — it's
-// just a value picked before the one Buy Now click, not a second step.
-// For a non-eligible viewer, the appropriate message renders
-// immediately on page load — no click needed to reveal it either, since
-// the viewer's role is already known server-side by the time this
-// component renders at all.
-//
-// Restyled for Stage 3 (marketplace/listing-detail migration) to match
-// the approved wireframe's amber CTA treatment — every branch
-// condition and the availableQuantity check below are unchanged from
-// before that stage.
+// One click: Buy Now goes straight to checkout with the chosen quantity.
+// Ineligible viewers see their message immediately, since the role is
+// known server-side.
 export function BuyNowForm({
   listingId,
   availableQuantity,
@@ -105,14 +82,10 @@ export function BuyNowForm({
     )
   }
 
-  // viewerRole === 'reseller'. Clamp defensively — availableQuantity can
-  // only shrink between renders (stock selling out), never something
-  // the stepper itself should be able to push out of range.
+  // Clamp: stock can drop between renders.
   const clampedQuantity = Math.min(Math.max(quantity, 1), availableQuantity)
 
-  // Only 'live' needs sessionId carried along — 'listing' already has
-  // everything CheckoutFlow needs to return to it via listingId, which
-  // is already part of the checkout URL's own path.
+  // Only 'live' needs sessionId; listingId is already in the checkout path.
   const checkoutParams = new URLSearchParams({ quantity: String(clampedQuantity) })
   if (source === 'live' && sessionId) {
     checkoutParams.set('from', 'live')
@@ -137,8 +110,7 @@ export function BuyNowForm({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Only one item in stock: nothing to choose, so no stepper — a
-          single-option control is unnecessary interaction. */}
+      {/* No stepper when only one item is in stock. */}
       {availableQuantity > 1 && (
         <div className="flex items-center justify-between gap-3">
           <span id="buy-now-quantity-label" className="text-sm font-medium">

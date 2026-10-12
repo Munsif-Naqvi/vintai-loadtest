@@ -12,51 +12,17 @@ import { ListingMediaManager } from './listing-media-manager'
 import { LISTING_CATEGORIES } from '../validation/create-listing'
 import type { CreateListingResult, ListingMedia } from '../types'
 
-// Mirrors CheckoutFlow's own local styling constant (Stage 4) — there is
-// no components/ui/select.tsx primitive in this project, so the native
-// <select>/<textarea> below are hand-styled to match Input's own class
-// string rather than introducing a new shared primitive for this stage.
+// No Select primitive yet, so native fields copy Input's styling.
 const NATIVE_FIELD_CLASS =
   'w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-sm'
 
-// Connected to the createListing Server Action via useActionState,
-// mirroring SignUpForm/SignInForm's architecture. createListing's
-// signature already matches (previousState, formData) => Promise<Result>,
-// so it's passed directly with no adapter needed.
-//
-// Refinement 6 (2026-08-28): New Listing is now a single, complete
-// two-part flow on this one page/component — no navigation to Edit or
-// to any other route in between, and no separate "Add Listing" step:
-//
-//   Part 1 (below, while !createdListingId): the listing's details, plus
-//   the wireframe's "Save as draft"/"Publish" pair as the two submit
-//   buttons of the SAME <form> — createListing now accepts and validates
-//   the chosen status itself (see that action's own comment: a strict
-//   Draft/Published allowlist, with the same Verified-supplier gate
-//   publishListing already enforces for Published), so the listing is
-//   created with its FINAL status in this one action call, not created
-//   as Draft and separately transitioned afterward.
-//
-//   Part 2 (below, once createdListingId is set): the exact same
-//   ListingMediaManager Edit already uses, reused completely unmodified,
-//   inline on this page — a listing_media row's storage path is keyed by
-//   listing_id (see the listing_media migration), so a photo genuinely
-//   cannot be attached before Part 1's insert exists; this is the
-//   earliest point images can become real. Because this is a client
-//   component with no listingId in this route's own URL, it can't lean
-//   on Next.js's usual revalidatePath-driven Server Component refetch
-//   the way Edit does — ListingMediaManager's onMutated callback (new in
-//   this refinement, optional, Edit doesn't pass it and is unaffected)
-//   triggers getListingMediaWithUrls, a thin read wrapper around the
-//   exact same getListingMedia query Edit's own page already uses, so
-//   this component's local media state reflects each upload/cover/
-//   delete immediately without a page navigation.
-//
-// A "Done" button ends the flow by redirecting to the existing Listings
-// page — the only redirect in this component; there is no automatic
-// redirect straight out of Part 1, since Part 2 (optional, but part of
-// the SAME flow, not a separate required step) still needs somewhere to
-// render.
+// Two parts on one page:
+// 1. Details. "Save as draft" and "Publish" submit the same form, and
+//    createListing creates the listing with that final status.
+// 2. Photos, once the listing exists (storage paths are keyed by
+//    listing_id). ListingMediaManager's onMutated refetches media via
+//    getListingMediaWithUrls, since there's no route revalidation here.
+// "Done" redirects to the Listings page.
 export function CreateListingForm() {
   const router = useRouter()
   const [state, formAction, isPending] = useActionState<CreateListingResult | null, FormData>(
@@ -65,10 +31,7 @@ export function CreateListingForm() {
   )
   const [media, setMedia] = useState<{ item: ListingMedia; publicUrl: string }[]>([])
   const [isRefreshingMedia, startMediaRefresh] = useTransition()
-  // Purely cosmetic — both submit buttons already share isPending for
-  // actual disabling, so a double-submit can't happen either way; this
-  // just remembers which one was clicked so only that one's label
-  // changes to "Saving…"/"Publishing…" instead of both at once.
+  // Cosmetic: only the clicked button shows "Saving…"/"Publishing…".
   const [clickedStatus, setClickedStatus] = useState<'Draft' | 'Published' | null>(null)
 
   const createdListingId = state?.success === true ? state.listingId : undefined
@@ -211,10 +174,7 @@ export function CreateListingForm() {
               />
             </Field>
 
-            {/* The clicked button's own name/value pair (native HTML
-                form-submission behavior) is what tells createListing
-                which status was chosen — no hidden input, no extra
-                client state needed just to carry this one value. */}
+            {/* The clicked button's name/value tells createListing the status. */}
             <div className="flex gap-3">
               <Button
                 type="submit"

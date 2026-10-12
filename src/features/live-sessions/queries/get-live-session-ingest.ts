@@ -9,16 +9,9 @@ interface LoadedSession {
   cloudflare_stream_id: string | null
 }
 
-// Fixes a real gap: ingest credentials were previously only ever visible
-// once, inline on the Start button's own result, and lost the moment the
-// supplier navigated elsewhere (nothing was persisted). Cloudflare
-// actually returns the same rtmps/rtmp object, including the stream key,
-// on every GET — not just at creation — so this lets a verified supplier
-// re-fetch their own session's credentials at any time, not only in the
-// instant after clicking Start.
-//
-// Bound with the target sessionId via .bind(null, sessionId) at the call
-// site, same pattern as the other lifecycle actions.
+// Lets a verified supplier re-fetch their session's ingest credentials at
+// any time; Cloudflare returns them on every GET, not just at creation.
+// Bound with sessionId via .bind(null, sessionId) at the call site.
 export async function getLiveSessionIngest(
   sessionId: string,
   _previousState: LiveIngestResult | null,
@@ -51,11 +44,8 @@ export async function getLiveSessionIngest(
     }
   }
 
-  // Explicit ownership check via query condition, same reasoning as
-  // startLiveSession.ts — live_sessions has a public-read policy for
-  // Live sessions, so this must not rely on row visibility alone. Only a
-  // currently Live session with an associated Cloudflare input is
-  // eligible — an Ended/Expired/Scheduled session has nothing to fetch.
+  // Explicit ownership check (public RLS would match any Live session).
+  // Only a Live session with a Cloudflare input has credentials.
   const { data: session, error } = await supabase
     .from('live_sessions')
     .select('cloudflare_stream_id')

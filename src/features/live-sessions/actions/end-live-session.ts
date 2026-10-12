@@ -7,17 +7,11 @@ import { deleteLiveInput } from '@/lib/cloudflare/stream'
 import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 import type { EndLiveSessionResult } from '../types'
 
-// Mirrors startLiveSession.ts's structure. Bound with the target
-// sessionId via .bind(null, sessionId) at the call site.
+// Bound with sessionId via .bind(null, sessionId) at the call site.
 //
-// The DB transition (Live -> Ended, and closing any active Presentation)
-// happens first via the existing end_live_session() RPC, unchanged. Only
-// after that succeeds does this action attempt to stop the associated
-// Cloudflare live input — Cloudflare and Postgres cannot share a
-// transaction, and the DB state is authoritative for the rest of the
-// application, so a Cloudflare-side cleanup failure does not undo or
-// hide the fact that the session is correctly Ended; it's surfaced as a
-// warning instead of silently swallowed.
+// end_live_session() ends the session and any active presentation
+// atomically. Cloudflare cleanup runs only after that; its failure is
+// returned as a warning and never undoes the Ended state.
 export async function endLiveSession(
   sessionId: string,
   _previousState: EndLiveSessionResult | null,
@@ -50,9 +44,8 @@ export async function endLiveSession(
     }
   }
 
-  // Ownership, current status, AND closing any active Presentation are
-  // all handled atomically inside this one function call — see
-  // end_live_session() in the migrations. Unchanged by this milestone.
+  // Ownership, status and closing the active presentation are handled
+  // atomically in end_live_session().
   const { data, error } = await supabase.rpc('end_live_session', {
     p_live_session_id: sessionId,
   })
@@ -64,9 +57,7 @@ export async function endLiveSession(
   const ended = Array.isArray(data) ? data[0]?.ended : false
 
   if (!ended) {
-    // Covers: session doesn't exist, belongs to another supplier, or
-    // isn't currently Live — all collapse to one message rather than
-    // leaking which case it was.
+    // Missing, not owned, or not Live: one message, no leaking which.
     return {
       success: false,
       error:
@@ -74,24 +65,15 @@ export async function endLiveSession(
     }
   }
 
-  // Notify any viewers currently watching, via Realtime Broadcast
-  // (Milestone E) — see broadcast-session-ended.ts for why Broadcast
-  // rather than postgres_changes here specifically. Non-fatal and
-  // logged rather than silently swallowed, matching the lesson learned
-  // from the equivalent grading-result broadcast (an unlogged failure
-  // there was invisible for a full test cycle).
+  // Notify viewers (see broadcast-session-ended.ts). Non-fatal, but logged.
   try {
     await broadcastSessionEnded(sessionId)
   } catch (error) {
     console.error(`Failed to broadcast session-ended for session ${sessionId}:`, error)
   }
 
-  // The session is now authoritatively Ended in the database regardless
-  // of what happens below. Fetch cloudflare_stream_id (owner-scoped read
-  // — live_sessions_select_own covers this regardless of status) to
-  // attempt Cloudflare-side cleanup. A session that went Live before
-  // this milestone existed will have cloudflare_stream_id = null, which
-  // is handled as a no-op, not an error.
+  // Ended regardless of what follows. Sessions without a
+  // cloudflare_stream_id skip cleanup.
   let cloudflareCleanupWarning: string | undefined
 
   const { data: session } = await supabase
@@ -107,9 +89,6 @@ export async function endLiveSession(
     try {
       await deleteLiveInput(cloudflareStreamId)
     } catch {
-      // Deliberately not escalated further in this milestone (no
-      // retry/queue infra). The session is correctly Ended regardless;
-      // this is reported, not hidden, but does not block success.
       cloudflareCleanupWarning =
         'The session ended, but the live broadcast could not be fully stopped on the streaming provider. It may need manual cleanup.'
       console.error(

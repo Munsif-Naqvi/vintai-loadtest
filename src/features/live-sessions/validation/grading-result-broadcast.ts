@@ -1,16 +1,9 @@
 import { z } from 'zod'
 import { DEFECT_TYPES, DEFECT_SEVERITIES } from '@/features/grading-jobs/validation/grading-response'
 
-// Runtime validation for LiveGradingResultViewer's incoming Broadcast
-// payload (security review, 2026-08-16) — a plain `as` type assertion
-// provided no protection against a malformed or maliciously well-formed
-// payload. This is deliberately lean: it checks that the payload looks
-// like real GradingJobResult data (correct field types/enums) so nothing
-// is rendered from a shape we don't recognize, but it does not
-// re-enforce the AI response contract's cross-field invariants
-// (assessable/uncertain — see grading-response.ts) — those were already
-// enforced server-side before this data was ever persisted; re-checking
-// them here would be redundant, not additional safety.
+// Validates incoming grading_result broadcasts so nothing renders from
+// an unrecognized shape. Checks field types/enums only; the AI
+// contract's cross-field rules were enforced before the data was saved.
 const gradingResultBroadcastResultSchema = z.object({
   status: z.enum(['Pending', 'Processing', 'Completed', 'Failed', 'Cancelled']),
   observed_grade: z.enum(['A', 'B', 'C']).nullable(),

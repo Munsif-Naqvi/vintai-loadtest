@@ -8,13 +8,8 @@ import type { LiveSession } from "../types"
 
 const START_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
 
-// UI-only convenience check mirroring the Server Action's real rule —
-// this decides whether to render the Start button, it does not enforce
-// anything. startLiveSession() independently re-checks status, ownership,
-// and this same window in its own database mutation regardless of what
-// this function returns. Moved here unchanged from the page file it used
-// to live in — same logic, same constant, just relocated alongside the
-// row that actually uses it.
+// UI-only: decides whether to show Start. startLiveSession() enforces
+// the real rule.
 function isEligibleToStart(session: Pick<LiveSession, "status" | "scheduled_start_at">) {
   if (session.status !== "Scheduled") {
     return false
@@ -28,21 +23,9 @@ interface SupplierLiveSessionRowProps {
   session: LiveSession
 }
 
-// Feature-owned row for the supplier's own live-session list — same
-// visual unit SupplierListingRow/SupplierOrderRow already establish for
-// their respective tables. Every action (Present, Start, End, View
-// Broadcast Details) and its visibility condition is unchanged from the
-// pre-migration page: Present/End/View Broadcast Details still require
-// status === 'Live', Start still uses the same isEligibleToStart() grace
-// window. Only presentation moved here.
-//
-// Clickable rows (2026-10-11): for a Live session — the only status the
-// workspace can be presented from, the same rule the Present action has
-// always used — the details + status area is a single link to that
-// session's workspace, and Present is the green primary action pointing
-// at the same URL. The action buttons sit beside the link, never inside
-// it, so there's no nested interactive content. Scheduled/Ended/Expired
-// rows stay plain text: they aren't presentable, so they aren't links.
+// Live sessions link to their workspace (the only presentable status);
+// action buttons sit beside the link, never inside it. Other statuses
+// render as plain text.
 export function SupplierLiveSessionRow({ session }: SupplierLiveSessionRowProps) {
   const isPresentable = session.status === "Live"
   const workspaceHref = `/supplier/live-sessions/${session.id}/present`

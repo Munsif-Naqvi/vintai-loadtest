@@ -30,40 +30,18 @@ function SectionHead({ title }: { title: string }) {
   )
 }
 
-// Authentication and authorization for this route are already enforced by
-// the Proxy + authorizeRoute() before this page ever renders. This page
-// does not re-check role or verification status — it only reads the
-// profile the Proxy already confirmed access for.
-//
-// Stage 6 (supplier dashboard UI migration): restyles the page onto the
-// approved wireframe's dashboard screen. Every data value comes from the
-// exact same queries/actions and derivation helpers Pre-Stage 6 already
-// wired up (getMyListings, getMyLiveSessions, getSupplierOrders,
-// getSupplierMonthlyGmv, getActivePresentation, getLiveSessionViewerCount,
-// getListingStats, getOrdersAwaitingShipment/getRecentOrders,
-// getCurrentLiveSession/getUpcomingLiveSessions) — unchanged, no new
-// query or duplicated data access was added for this stage; only the
-// presentation layer (this file's JSX, plus the new feature-owned card
-// components it composes) changed. Rendered inside AppShell, which
-// already provides the page's outer <main>/max-width/padding — this page
-// returns a plain container rather than a second nested <main>, matching
-// the convention Stage 3/5 established elsewhere.
+// The proxy and authorizeRoute() already enforce access; this page
+// doesn't re-check role or verification.
 export default async function SupplierPage() {
   const profile = await getCurrentUserProfile()
 
-  // Defensive only: the Proxy guarantees an authorized Supplier profile
-  // reaches this point, so this isn't a second authorization policy —
-  // just a guard against rendering with no data if that invariant is
-  // ever violated.
+  // Defensive guard only; the proxy guarantees a supplier profile.
   if (!profile) {
     return <p className="text-muted-foreground text-sm">Unable to load your profile.</p>
   }
 
-  // Every fetch below is gated on Verified status, mirroring the exact
-  // condition the pre-existing GMV fetch already used — a supplier who
-  // isn't Verified can't publish listings, go live, or receive orders
-  // (see authorization.md), so none of this data is fetched for one at
-  // all, same as before this stage.
+  // Unverified suppliers can't publish, go live or receive orders, so
+  // nothing is fetched for them.
   const isVerified = profile.supplier_verification_status === 'Verified'
   const monthRange = getCurrentMonthRange()
 

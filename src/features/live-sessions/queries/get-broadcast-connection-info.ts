@@ -9,15 +9,9 @@ interface LoadedSession {
   cloudflare_stream_id: string | null
 }
 
-// Same ownership pattern as getLiveSessionIngest.ts, deliberately
-// duplicated rather than reused, because the two actions return
-// different-shaped results by design: this one gives the browser
-// broadcaster only what it needs (the WHIP publish URL), never the
-// RTMPS/RTMP credentials — "the minimum browser-safe information
-// required to establish the broadcast."
-//
-// Called directly (not bound as a form action) — the browser broadcaster
-// invokes this on mount/on-demand, not via a submitted form.
+// Like getLiveSessionIngest but returns only the WHIP URL, never RTMP
+// credentials. Called directly by the browser broadcaster, not as a
+// form action.
 export async function getBroadcastConnectionInfo(
   sessionId: string
 ): Promise<BroadcastConnectionInfo> {
@@ -48,11 +42,8 @@ export async function getBroadcastConnectionInfo(
     }
   }
 
-  // Explicit ownership check via query condition, not inferred from row
-  // visibility alone — live_sessions has a public-read policy for Live
-  // sessions, so this must not rely on row visibility alone. The client
-  // never supplies a Cloudflare stream ID; it is resolved here from the
-  // session the caller has already been proven to own.
+  // Explicit ownership check (public RLS would match any Live session).
+  // The stream id is resolved here, never supplied by the client.
   const { data: session, error } = await supabase
     .from('live_sessions')
     .select('cloudflare_stream_id')

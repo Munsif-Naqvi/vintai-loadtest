@@ -8,9 +8,7 @@ const TICKS = [
   "Verified suppliers only",
 ] as const
 
-// Static marketing copy, signed-out only. No cart/queue/reservation/
-// bidding language anywhere here, matching the domain's fixed-price
-// Buy Now model.
+// No cart/queue/bidding language: purchases are fixed-price Buy Now.
 export function ResellerPitch() {
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card">

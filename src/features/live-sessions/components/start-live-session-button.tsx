@@ -9,17 +9,9 @@ interface StartLiveSessionButtonProps {
   sessionId: string
 }
 
-// Mirrors PublishListingButton's bind pattern. UI visibility (whether this
-// button is even rendered) is decided by the caller — this component does
-// not itself re-check eligibility, since that would be a second,
-// UI-layer authorization mechanism. The Server Action is what actually
-// enforces every rule regardless of whether this button was shown.
-//
-// On success, the ingest URL/key are shown exactly once — they are
-// returned by the action but never persisted, so this is the only
-// opportunity to display them. Minimal display only, per this
-// milestone's "no fancy broadcasting UI" scope — just the two values a
-// supplier needs to paste into a broadcaster (e.g. OBS).
+// Callers decide visibility; the Server Action enforces the rules. On
+// success, shows the ingest URL/key for an external broadcaster (e.g.
+// OBS).
 export function StartLiveSessionButton({ sessionId }: StartLiveSessionButtonProps) {
   const startThisSession = startLiveSession.bind(null, sessionId)
 

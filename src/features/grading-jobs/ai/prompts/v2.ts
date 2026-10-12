@@ -1,12 +1,6 @@
-// Versioned prompt artifact. This file's export is the exact text sent to
-// the model for prompt version 'v2' — see prompt-version.ts for the
-// version registry/lookup. v2 is the A/B/C grading contract, graded on
-// overall condition and wearability (2026-10-09). This text replaced the
-// first A/B/C draft of v2 in place, by product decision. Do not edit this
-// file's text in place again to change grading behavior; add a new
-// version and register it instead, so existing grading_jobs rows remain
-// attributable to the exact prompt that produced them via
-// grading_jobs.prompt_version.
+// Exact prompt text for version 'v2' (A/B/C grading on overall condition
+// and wearability). Don't edit in place: add a new version and register
+// it in prompt-version.ts, so grading_jobs.prompt_version stays accurate.
 
 export const GRADING_PROMPT_V2 = `You are inspecting three photographs of a single physical clothing item submitted by a wholesale supplier.
 

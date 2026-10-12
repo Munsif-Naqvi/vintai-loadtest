@@ -6,19 +6,10 @@ interface SwitchPresentationPanelProps {
   sessionId: string
   listings: Listing[]
   activeListingId: string | null
-  // Preserves the pre-migration page's two distinct empty-state messages
-  // (no listings at all vs. some listings but none presentable) — the
-  // caller already knows which applies (allListings.length === 0) and
-  // this panel has no reason to re-derive it.
+  // The caller knows which empty state applies (no listings vs none presentable).
   emptyMessage?: string
 }
 
-// Feature-owned restyle of the ad-hoc listing picker that already lived
-// inline in present/page.tsx — same `listings` (presentableListings,
-// computed server-side exactly as before), same PresentListingButton
-// per row (its own presentListing() call/gating untouched), same
-// activeListingId comparison. This purely reorganizes the existing
-// markup into the wireframe's "Switch presentation" panel shape.
 export function SwitchPresentationPanel({
   sessionId,
   listings,

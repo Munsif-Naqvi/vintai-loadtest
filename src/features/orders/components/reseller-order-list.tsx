@@ -29,24 +29,8 @@ function ReceiptIcon() {
   );
 }
 
-// Composes Stage 1A primitives (Card, EmptyState) with this feature's
-// own domain knowledge (OrderStatusPill, formatPrice, order fields).
-// Receives already-fetched data as a plain prop — no query, no Server
-// Action, no Supabase reference of any kind lives in this file. The
-// supplier's business name is NOT shown here (unlike the approved
-// wireframe's "DenimKing Manchester" line) — the current orders query
-// selects orders.* only, with no join to the owning listing/supplier,
-// so that field genuinely isn't available yet. Adding a join purely to
-// match this one piece of wireframe content would be a real data-layer
-// change, which this migration's own scope explicitly excludes ("do
-// not add new functionality," "preserve existing queries unless
-// absolutely necessary"). Reported as a found gap, not silently
-// invented or silently dropped without mention.
-//
-// Refinement 4 (2026-08-28): coverUrlByListingId is a separate lookup
-// built by the page (see that file's own comment) — same treatment as
-// the cover image gap noted above, closed the same way, via
-// getListingCoversByIds rather than widening this query.
+// Presentational only. No supplier name: the orders query has no
+// supplier join. Covers come from a separate page-level lookup.
 export function ResellerOrderList({
   orders,
   coverUrlByListingId,

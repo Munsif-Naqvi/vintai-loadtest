@@ -5,14 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { updateDisplayNameSchema } from '../validation/update-display-name'
 import type { ProfileUpdateResult } from '../types'
 
-// Authorization: the existing users_update_own RLS policy
-// (using (auth.uid() = id) with check (auth.uid() = id)) already fully
-// protects this — a plain authenticated client cannot update any row but
-// its own, regardless of what this function does. The explicit
-// .eq('id', user.id) below is defense-in-depth, matching this project's
-// established convention elsewhere, not the actual security boundary.
-// display_name is never used for authorization anywhere in this project
-// and this function doesn't change that — it's a profile field only.
+// users_update_own RLS is the real protection; .eq('id', user.id) is
+// defense in depth. display_name is never used for authorization.
 export async function updateDisplayName(
   _previousState: ProfileUpdateResult | null,
   formData: FormData

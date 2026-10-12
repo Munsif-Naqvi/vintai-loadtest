@@ -7,18 +7,12 @@ import type { CreateListingResult } from '../types'
 
 interface ArchiveListingButtonProps {
   listingId: string
-  // Presentational only, defaulting to the compact row treatment used
-  // on the list page — the edit page reuses this same component/action
-  // with a full-width destructive treatment instead of adding a second
-  // archive implementation.
+  // Compact by default (list rows); the edit page uses 'destructive'.
   variant?: 'outline' | 'destructive'
   size?: 'sm' | 'default'
   className?: string
 }
 
-// Mirrors PublishListingButton's bind pattern: archiveListing needs the
-// target listingId ahead of the (previousState, formData) shape
-// useActionState requires, so it's partially applied via .bind().
 export function ArchiveListingButton({
   listingId,
   variant = 'outline',

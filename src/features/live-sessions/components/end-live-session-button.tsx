@@ -8,22 +8,15 @@ import type { EndLiveSessionResult } from '../types'
 
 interface EndLiveSessionButtonProps {
   sessionId: string
-  // Added for the Supplier Live Workspace migration (Stage 10), so the
-  // workspace can render this as a compact destructive icon control
-  // docked over the video, matching the wireframe — every existing
-  // caller (the supplier's Live Sessions list) omits these and keeps
-  // rendering the exact same outline/sm text button as before this
-  // migration. The endLiveSession action/confirmation flow itself is
-  // completely unchanged.
+  // Lets the workspace render a compact icon control; other callers keep
+  // the default text button.
   variant?: VariantProps<typeof buttonVariants>['variant']
   size?: VariantProps<typeof buttonVariants>['size']
   label?: React.ReactNode
 }
 
-// Mirrors StartLiveSessionButton's bind pattern. UI visibility is decided
-// by the caller (only rendered for status === 'Live'); this component
-// does not re-check eligibility itself — the Server Action's database
-// mutation is the actual enforcement point regardless.
+// Callers only render this for Live sessions; the Server Action enforces
+// the real rules.
 export function EndLiveSessionButton({
   sessionId,
   variant = 'outline',
@@ -51,9 +44,7 @@ export function EndLiveSessionButton({
         </p>
       )}
 
-      {/* The session IS Ended at this point regardless — this is a
-          non-blocking warning about Cloudflare-side cleanup, not an
-          error about the ending itself. */}
+      {/* The session is Ended either way; this only reports Cloudflare cleanup. */}
       {state?.success === true && state.cloudflareCleanupWarning && (
         <p role="status" className="text-xs text-amber-600">
           {state.cloudflareCleanupWarning}

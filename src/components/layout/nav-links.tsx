@@ -15,21 +15,9 @@ interface NavLinksProps {
   items: NavItem[]
 }
 
-// Active-state matching handles nested routes correctly: /supplier/orders
-// is active for /supplier/orders/[orderId], and /supplier/listings is
-// active for /supplier/listings/[id]/edit, per this stage's explicit
-// requirement. Uses a prefix match, not exact-match, with one deliberate
-// exception: a bare "/" item only matches "/" exactly — otherwise every
-// other route would also match it as a prefix, which is never the
-// intended behavior for a home/root link.
-//
-// This is presentation only — usePathname() is a purely client-side
-// read of the current URL, not an authorization decision of any kind.
-// The route itself remains protected by the existing Proxy +
-// authorizeRoute(), completely independently of what this component
-// highlights. Active state is communicated with BOTH a background
-// treatment AND aria-current="page" — never color alone, per this
-// stage's accessibility requirement.
+// Prefix match so nested routes stay active; "/" matches only exactly.
+// Presentation only, not authorization. Active state uses both styling
+// and aria-current="page".
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") {
     return pathname === "/"
@@ -45,17 +33,8 @@ function MenuIcon() {
   )
 }
 
-// Below the `content` breakpoint (860px — the same one AppShell's header
-// already switches on for its own wrap/nowrap behavior), the desktop row
-// of links no longer has room and previously just wrapped onto a second
-// header row. This is a compact disclosure trigger + dropdown panel
-// instead: same destinations, same NavItem[] data, no new nav
-// architecture — just a different presentation of the same list below
-// the breakpoint. Mirrors UserMenu's own hand-rolled open/outside-click/
-// Escape pattern (this codebase's existing convention for a small
-// dropdown — no unrelated menu/popover library introduced) rather than
-// duplicating that logic into a shared hook, since UserMenu itself is
-// out of this refinement's scope.
+// Below the `content` breakpoint (860px) the links collapse into a
+// dropdown, using the same open/outside-click/Escape pattern as UserMenu.
 export function NavLinks({ items }: NavLinksProps) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -84,9 +63,7 @@ export function NavLinks({ items }: NavLinksProps) {
 
   return (
     <>
-      {/* Desktop: unchanged row of links, just now explicitly scoped to
-          the `content` breakpoint and up instead of always rendering
-          and wrapping below it. */}
+      {/* Desktop: row of links from the `content` breakpoint up. */}
       <nav aria-label="Main" className="hidden items-center gap-1 content:flex">
         {items.map((item) => {
           const active = isActive(pathname, item.href)
@@ -108,10 +85,8 @@ export function NavLinks({ items }: NavLinksProps) {
         })}
       </nav>
 
-      {/* Mobile: a single compact trigger replaces the link row below
-          the `content` breakpoint. The panel is absolutely positioned
-          (like UserMenu's dropdown) so opening it never pushes page
-          content down. */}
+      {/* Mobile: one trigger; the panel is absolutely positioned so it
+          doesn't push content down. */}
       <div ref={containerRef} className="relative content:hidden">
         <button
           type="button"

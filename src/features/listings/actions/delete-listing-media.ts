@@ -8,8 +8,7 @@ import type { CreateListingResult } from '../types'
 
 const STORAGE_BUCKET = 'listing-media'
 
-// Bound with the target listingId and mediaId via .bind(null, listingId,
-// mediaId) at the call site.
+// Bound with listingId and mediaId via .bind() at the call site.
 export async function deleteListingMedia(
   listingId: string,
   mediaId: string,
@@ -66,9 +65,7 @@ export async function deleteListingMedia(
     }
   }
 
-  // Storage object first, then the row — if Storage removal fails, the
-  // row is left intact rather than deleting a reference to a file that
-  // may still exist, so the deletion can be safely retried.
+  // Storage first: if that fails the row stays, so the delete can be retried.
   const { error: storageError } = await supabase.storage
     .from(STORAGE_BUCKET)
     .remove([media.storage_path])
@@ -87,12 +84,7 @@ export async function deleteListingMedia(
     return { success: false, error: 'The image could not be deleted.' }
   }
 
-  // If the deleted image was the cover, no new cover is selected here —
-  // the listing may temporarily have no cover image, by design.
-  //
-  // Refinement 5 (2026-08-28): the standalone /media route this used to
-  // also revalidate has been removed entirely — the Edit Listing page is
-  // now the only place this control renders (see ListingMediaManager).
+  // Deleting the cover leaves the listing without one, by design.
   revalidatePath(`/supplier/listings/${listingId}/edit`)
 
   return { success: true }

@@ -25,15 +25,7 @@ function AlertIcon() {
   )
 }
 
-// Supplier Live Workspace (Stage 10 UI migration). Every data-fetching
-// call below is unchanged from before this migration — getOwnedLiveSession,
-// getMyListings, getActivePresentation all still exist, still run the
-// same queries, still enforce the same ownership/eligibility. Only how
-// the fetched data is composed into UI changed: SupplierLiveWorkspace
-// now owns the broadcast + control layout (see that component for the
-// viewer-preview removal and mobile-first layout notes). The selection
-// query itself did later change — see getSelectedListingsForLiveSession's
-// own comment (Refinement 2, 2026-08-28).
+// Supplier Live Workspace page.
 export default async function PresentListingPage({ params }: PresentPageProps) {
   const { sessionId } = await params
 
@@ -67,23 +59,10 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
     )
   }
 
-  // Pre-selection (Upcoming Listings) is deliberately available
-  // regardless of session status — a session can be Scheduled up to 12
-  // hours before going live, and a supplier may want to curate/adjust
-  // their selection well before then, or even publish a new listing in
-  // the meantime. Fetched here, before the Live/non-Live branch below,
-  // for exactly that reason — everything else on this page (broadcast
-  // controls, grading, actually presenting) genuinely does require Live
-  // and stays gated on it.
-  //
-  // getSelectedListingsForLiveSession, not getUpcomingListingsForLiveSession
-  // (Refinement 2, 2026-08-28): this panel is the supplier's OWN view of
-  // their selection, so it must keep showing a listing after it's been
-  // presented — otherwise it silently reappears as "available to add"
-  // and clicking Add fails (the underlying selection row was never
-  // removed). Viewers still get the presented-hiding behavior via
-  // getUpcomingListingsForLiveSession elsewhere (the watch page); that
-  // query is untouched here.
+  // Fetched before the Live check: suppliers can curate upcoming listings
+  // while Scheduled. Uses getSelectedListingsForLiveSession (the full
+  // selection, including presented items) rather than the viewer query,
+  // so a presented listing doesn't reappear as "available to add".
   const [allListings, upcomingListings] = await Promise.all([
     getMyListings(supabase, profile.id),
     session.status === 'Ended'
@@ -91,10 +70,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       : getSelectedListingsForLiveSession(supabase, sessionId),
   ])
 
-  // Widened (2026-08-27) to match live_session_selected_listings_insert_own's
-  // own RLS condition, which now also allows OutOfStock — same
-  // Published/OutOfStock eligibility already used by the existing ad-hoc
-  // presenting picker further down and by present_listing() itself.
+  // Published or OutOfStock, matching the selection RLS and present_listing().
   const presentableListings = allListings.filter(
     (listing) => listing.status === 'Published' || listing.status === 'OutOfStock'
   )
@@ -134,11 +110,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           )}
         </div>
 
-        {/* Available while Scheduled specifically so a supplier can
-            curate their selection well ahead of going live, including
-            after publishing something new in the meantime — see the
-            comment above. Not shown at all once the session has Ended,
-            since nothing more will ever be presented. */}
+        {/* Curation is available while Scheduled; hidden once Ended. */}
         {session.status === 'Scheduled' && (
           <UpcomingListingsManager
             liveSessionId={sessionId}
@@ -152,12 +124,6 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
 
   const activePresentation = await getActivePresentation(supabase, sessionId)
 
-  // Bug fix (2026-08-19): present_listing() previously only checked
-  // ownership, not status, so a Draft/Archived listing could be
-  // presented even though no viewer could ever see it. presentableListings
-  // (computed above, now shared with the pre-selection filter above too)
-  // is exactly what's actually presentable here — unchanged from before
-  // this migration.
   const activeListing = activePresentation
     ? (presentableListings.find((listing) => listing.id === activePresentation.listing_id) ?? null)
     : null

@@ -1,13 +1,6 @@
 import Link from 'next/link'
 import { CreateLiveSessionForm } from '@/features/live-sessions/components/create-live-session-form'
 
-// Restyled to match the already-migrated /supplier/listings/new page
-// (back-link + narrow-column form). Rendered inside AppShell, which
-// already provides the page's outer <main>/max-width/padding — this page
-// returns a plain narrow container rather than a second nested <main>
-// (the old nested <main className="min-h-screen ..."> pattern is
-// removed here). CreateLiveSessionForm's own fields/validation/action
-// are unchanged.
 export default function NewLiveSessionPage() {
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4">

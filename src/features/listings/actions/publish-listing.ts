@@ -5,11 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { CreateListingResult } from '../types'
 
-// Bound with the target listingId via .bind(null, listingId) at the call
-// site (see PublishListingButton), same pattern as updateListing.
-//
-// This is a lifecycle transition, not an edit: the update payload is
-// { status: 'Published' } only — no other column is ever written here.
+// Bound with listingId via .bind(null, listingId) at the call site. Only
+// status is written.
 export async function publishListing(
   listingId: string,
   _previousState: CreateListingResult | null,
@@ -25,9 +22,6 @@ export async function publishListing(
     return { success: false, error: 'You must be signed in to publish a listing.' }
   }
 
-  // Reuses the existing profile query (getProfileById) rather than a new
-  // profile-fetching abstraction — same helper getCurrentUserProfile()
-  // itself delegates to.
   const profile = await getProfileById(supabase, user.id)
 
   if (!profile) {
@@ -45,9 +39,7 @@ export async function publishListing(
     }
   }
 
-  // The transition condition (status = Draft) is enforced directly in the
-  // mutation's WHERE clause alongside ownership, not checked separately
-  // beforehand and then trusted. Only status is written.
+  // Ownership and status = Draft are enforced in the WHERE clause.
   const { data, error } = await supabase
     .from('listings')
     .update({ status: 'Published' })
@@ -61,9 +53,7 @@ export async function publishListing(
   }
 
   if (!data || data.length === 0) {
-    // Covers: listing doesn't exist, belongs to another supplier, or
-    // isn't currently Draft — all collapse to one message rather than
-    // leaking which case it was.
+    // Missing, not owned, or not Draft: one message, no leaking which.
     return {
       success: false,
       error:
@@ -71,8 +61,6 @@ export async function publishListing(
     }
   }
 
-  // Publishing happens inline on the listing surface (no redirect), so
-  // the page is revalidated to reflect the new status immediately.
   revalidatePath('/supplier/listings')
 
   return { success: true }

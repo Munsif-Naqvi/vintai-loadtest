@@ -1,8 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton"
 
-// Mirrors the shape of the loaded watch page (video column + sidebar
-// panel), so nothing jumps/reflows once real data and the WebRtcPlayer
-// connection arrive.
+// Matches the watch page layout so nothing reflows on load.
 export function LiveViewerSkeleton() {
   return (
     <div className="grid gap-3.5 lg:grid-cols-[1fr_336px]">

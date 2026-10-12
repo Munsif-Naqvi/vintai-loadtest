@@ -7,20 +7,9 @@ export interface OwnedGradingJob {
   presentation_id: string
 }
 
-// grading_jobs_select_own has no public-read branch (unlike
-// live_sessions/listings, which have both an owner policy and a public
-// policy). A successful read here therefore already proves the caller
-// owns this grading job, via the chain
-// grading_job -> presentation -> live_session -> supplier_id — no
-// separate explicit ownership condition is needed in this query the way
-// present_listing()/create_grading_job() needed one for tables that also
-// have public visibility.
-//
-// live_session_id is pulled through the embedded presentations relation
-// (grading_jobs.presentation_id -> presentations.id -> live_session_id)
-// so the caller (the grading page) can link back to the present page
-// without a second query. presentations' own RLS (presentations_select_own)
-// still applies to this embedded read.
+// grading_jobs has no public-read policy, so a successful read proves
+// ownership. live_session_id comes through the embedded presentation so
+// the page can link back without a second query.
 export async function getOwnedGradingJob(
   supabase: SupabaseClient,
   gradingJobId: string

@@ -19,16 +19,9 @@ function AlertIcon() {
   )
 }
 
-// Reached only via the reset-password link Supabase emails from
-// forgotPassword()'s resetPasswordForEmail() call, through
-// /auth/callback's code exchange (see that route). This page does not
-// itself verify the recovery link — it reads what /auth/callback already
-// established: either a `?error=` it appended after a failed exchange
-// (an invalid, expired, or already-used code), or, on success, the
-// recovery session Supabase set as cookies. Checking auth.getUser() here
-// (rather than trusting the absence of `?error=` alone) also catches
-// someone landing on this URL directly without ever going through the
-// recovery link at all.
+// Reached from the reset email via /auth/callback. Shows the error that
+// route appended, or checks for the recovery session it set.
+// auth.getUser() also catches direct visits without a recovery link.
 export default async function ResetPasswordPage({ searchParams }: ResetPasswordPageProps) {
   const { error } = await searchParams
 

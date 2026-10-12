@@ -22,21 +22,9 @@ function FailureIcon() {
   )
 }
 
-// Exact wording specified for this milestone. The backend/webhook is
-// authoritative — this component only ever renders a status already
-// confirmed by the database, never something inferred client-side.
-//
-// Restyled for Stage 4 (checkout UI migration) to use the shared
-// Card primitive and the success/destructive design tokens (matching
-// OrderStatusPill's established tone mapping) instead of a hardcoded
-// emerald-600. The status prop and both exact copy strings are
-// unchanged — presentation only.
-//
-// Note: 'Payment Failed' covers both a genuine card decline AND losing
-// the inventory race to a faster buyer (see payments.md) — the order
-// row itself carries no field distinguishing the two reasons, so this
-// component cannot show a more specific message for the inventory case
-// without fabricating data that doesn't exist.
+// Shows a status already confirmed by the database. 'Payment Failed'
+// covers both a decline and a lost inventory race; the order doesn't
+// record which, so there's no more specific message.
 export function OrderResultDisplay({ status }: OrderResultDisplayProps) {
   const isPaid = status === "Paid"
 

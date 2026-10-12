@@ -24,21 +24,10 @@ function EmptyIcon() {
   )
 }
 
-// Maps the wireframe's filter-row + table-card onto the orders already
-// fetched by the page (getSupplierOrders, unchanged) — filtering here is
-// a pure, client-side display filter over that already-fetched array,
-// not a new query. "Awaiting shipment" reuses the exact same
-// getOrdersAwaitingShipment() derivation the dashboard already uses
-// (Pre-Stage 6/Stage 6) rather than a second definition of what that
-// means. Orders in Pending/Payment Failed status (which the wireframe's
-// three named chips don't cover) are still fully visible under "All" —
-// nothing is hidden, only the named quick filters don't match them.
-//
-// The wireframe's own empty-state copy ("Once a reseller buys during
-// one of your live sessions...") conflicts with the real domain: a
-// reseller can buy a listing directly off the marketplace with no live
-// session involved at all (see docs/orders.md). Adapted below rather
-// than reproduced verbatim.
+// Client-side filtering of the fetched orders. "Awaiting shipment" uses
+// the dashboard's getOrdersAwaitingShipment(). Pending / Payment Failed
+// orders appear under "All". Empty-state copy doesn't assume a live
+// session, since marketplace purchases are possible too.
 export function SupplierOrdersList({ orders, coverUrlByListingId }: SupplierOrdersListProps) {
   const [filter, setFilter] = useState<Filter>('All')
 

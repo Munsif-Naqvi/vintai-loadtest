@@ -5,16 +5,10 @@ interface SelectionRow {
   created_at?: string
 }
 
-// Shared by getUpcomingListingsForLiveSession (which filters
-// already-presented listings out entirely, for viewers) and
-// getSelectedListingsForLiveSession (which surfaces the same fact as a
-// `presented` flag instead, for the supplier's own Upcoming Listings
-// panel — Refinement 3's "Presented" badge). One place computing
-// "has this listing been presented since ITS CURRENT selection row was
-// created" — not just "has it ever been presented in this session" —
-// so both consumers agree, and Refinement 2's remove/re-add reset
-// (a fresh selection row postdates any earlier presentation) keeps
-// working the same way for both.
+// "Presented since this listing's current selection row was created",
+// so a removed and re-added listing starts fresh. Shared by
+// getUpcomingListingsForLiveSession (filters these out for viewers) and
+// getSelectedListingsForLiveSession (the supplier's "Presented" badge).
 export async function getAlreadyPresentedThisSelection(
   supabase: SupabaseClient,
   liveSessionId: string,
@@ -44,9 +38,7 @@ export async function getAlreadyPresentedThisSelection(
 
   for (const selection of selections) {
     const presentedAt = latestPresentedAt.get(selection.listing_id)
-    // No created_at on the selection row (shouldn't happen against the
-    // real schema — it's NOT NULL — but falls back to "always counts as
-    // presented" rather than risk showing something already shown).
+    // created_at is NOT NULL; if missing anyway, treat it as presented.
     result.set(
       selection.listing_id,
       presentedAt !== undefined && presentedAt >= (selection.created_at ?? '')

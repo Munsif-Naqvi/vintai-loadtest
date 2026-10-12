@@ -11,31 +11,16 @@ import { VIEWER_HEARTBEAT_INTERVAL_MS } from '../hooks/viewer-presence-constants
 
 interface WebRtcPlayerProps {
   playbackUrl: string
-  // Explicit opt-in. WebRtcPlayer is also rendered on the supplier's
-  // own present page as a self-preview of their own broadcast — without
-  // this being opt-in, that preview connection would incorrectly
-  // register as a viewer, inflating the count by one every time a
-  // supplier watches their own stream. Only the reseller-facing usage
-  // (LiveViewerExperience) passes both of these; the supplier's preview
-  // usage passes neither and this whole subsystem stays completely
-  // inert there.
+  // Opt-in: the supplier's self-preview passes neither prop so it doesn't
+  // count itself as a viewer.
   liveSessionId?: string
   countAsViewer?: boolean
 }
 
 type PlaybackState = 'connecting' | 'live' | 'connection_lost' | 'error'
 
-// WHEP (WebRTC-HTTP Egress Protocol) — the playback/subscribing
-// counterpart to the WHIP publish flow already built in
-// BrowserBroadcaster. Confirmed necessary via live testing (2026-08-13):
-// direct HLS manifest playback (hls.js against .../manifest/video.m3u8)
-// does not work for WHIP/WebRTC-ingested live inputs on this account —
-// the manifest endpoint returns an empty 204 indefinitely even for a
-// confirmed-healthy, actively-flowing broadcast. WHEP playback is the
-// mechanism actually proven to work for this ingest path.
-// stun.cloudflare.com was never independently confirmed reachable — if
-// it was contributing to the slow connection times, Google's public STUN
-// server is a long-established, independently reliable fallback.
+// WHEP playback. HLS manifest playback doesn't work for WHIP-ingested
+// inputs on this account (manifest returns 204 indefinitely).
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: 'stun:stun.l.google.com:19302' },
@@ -50,25 +35,14 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
   const [retryIndex, setRetryIndex] = useState(0)
   const [manualRetryToken, setManualRetryToken] = useState(0)
 
-  // Viewer presence — persists across the WHOLE component lifetime, not
-  // reset per connect-effect run. This distinction matters: retryIndex/
-  // manualRetryToken changing re-runs the connect effect below (and
-  // therefore re-runs ITS cleanup, which closes the old
-  // RTCPeerConnection) on every retry — but a retry is a reconnect, not
-  // the viewer leaving. Refs here (rather than effect-local state) are
-  // what let a reconnect reuse the SAME viewer token instead of
-  // registering a fresh one and inflating the count for what's really
-  // one continuous viewer having a network blip. Only the outer,
-  // empty-dependency effect further down (true unmount) clears these.
+  // Presence refs live for the whole component lifetime, not per connect
+  // run, so a retry/reconnect reuses the same viewer token instead of
+  // inflating the count. Only the unmount effect below clears them.
   const viewerTokenRef = useRef<string | null>(null)
   const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  // Temporary diagnostic logging — remove once mobile playback quality
-  // is confirmed acceptable. Polls the actual inbound video stats
-  // (resolution, framerate, packet loss) being RECEIVED here, for direct
-  // comparison against the broadcaster's outbound stats — tells us
-  // whether quality loss is happening at the source or in transit/on
-  // the receiving end.
+  // Temporary diagnostic logging: remove once mobile playback quality is
+  // confirmed acceptable.
   function startInboundStatsLogging(pc: RTCPeerConnection) {
     const interval = setInterval(async () => {
       if (pc.connectionState !== 'connected') {
@@ -95,12 +69,8 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
   useEffect(() => {
     let cancelled = false
 
-    // Auxiliary only — every operation here is independently
-    // fire-and-forget; nothing in this function can throw in a way that
-    // affects the surrounding playback connection. Registers exactly
-    // once per component lifetime (guarded by viewerTokenRef already
-    // being set) — a reconnect calling this again is a no-op past that
-    // guard, which is the whole point.
+    // Fire-and-forget; must never affect playback. Registers once per
+    // component lifetime (guarded by viewerTokenRef).
     async function startViewerPresenceIfNeeded() {
       if (!countAsViewer || !liveSessionId || viewerTokenRef.current) {
         return
@@ -119,11 +89,8 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
       }
       heartbeatIntervalRef.current = setInterval(async () => {
         const stillPresent = await heartbeatLiveSessionViewer(token, sessionId)
-        // A heartbeat reporting the token is gone (expired server-side,
-        // e.g. after an unusually long connection_lost period) is
-        // self-healed by simply clearing the ref — the next successful
-        // 'connected' transition will register a fresh token. Never
-        // surfaced to the viewer; this is purely internal bookkeeping.
+        // Token expired server-side: clear it so the next 'connected'
+        // transition registers a fresh one.
         if (!stillPresent && viewerTokenRef.current === token) {
           viewerTokenRef.current = null
           stopHeartbeat()
@@ -139,10 +106,7 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
     }
 
     function waitForIceGatheringComplete(pc: RTCPeerConnection): Promise<void> {
-      // Same bounded-wait fix as BrowserBroadcaster — see that file's
-      // comment for the full reasoning. Confirmed via live testing
-      // (2026-08-13) to be contributing to slow connection establishment
-      // on both the publish and playback sides.
+      // Bounded ICE gathering wait, same as BrowserBroadcaster.
       const ICE_GATHERING_TIMEOUT_MS = 2000
 
       if (pc.iceGatheringState === 'complete') {
@@ -177,9 +141,6 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
         const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
         pcRef.current = pc
 
-        // recvonly: this connection only receives media, it never
-        // publishes anything — the opposite of BrowserBroadcaster's
-        // sendonly setup.
         pc.addTransceiver('video', { direction: 'recvonly' })
         pc.addTransceiver('audio', { direction: 'recvonly' })
 
@@ -192,9 +153,7 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
             videoRef.current.srcObject = remoteStream
           }
 
-          // Temporary diagnostic logging — remove once audio is
-          // confirmed stable. Mirrors the same listeners added on the
-          // broadcaster's outgoing track, on the receiving side.
+          // Temporary diagnostic logging: remove once audio is confirmed stable.
           if (event.track.kind === 'audio') {
             const thisGeneration = ++audioTrackGeneration
 
@@ -212,16 +171,9 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
             event.track.addEventListener('ended', () => {
               console.warn('[WebRtcPlayer] remote audio track ENDED.')
 
-              // Confirmed via live testing (2026-08-13): an ended audio
-              // track can be followed by a fresh replacement track
-              // (self-healing) — but nothing guarantees that happens.
-              // Without this, a case where no replacement arrives (or
-              // arrives too late) leaves the viewer with permanently
-              // silent audio and zero indication anything is wrong.
-              // Give a replacement a window to show up (tracked via
-              // audioTrackGeneration incrementing on every new audio
-              // track); if none does, surface it as connection_lost so
-              // Reconnect is available instead of failing silently.
+              // A replacement track may or may not arrive. If none does
+              // within the window, surface connection_lost so Reconnect
+              // is offered instead of silently playing no audio.
               setTimeout(() => {
                 if (!cancelled && audioTrackGeneration === thisGeneration) {
                   console.warn(
@@ -245,16 +197,9 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
             startViewerPresenceIfNeeded()
           } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
             setState('connection_lost')
-            // Stop heartbeating a dead connection, but deliberately do
-            // NOT unregister/clear viewerTokenRef here — a reconnect
-            // (via the retry mechanism below, or the manual Reconnect
-            // button) may revive the same underlying viewing session,
-            // and reusing the existing token avoids inflating the count
-            // for what's really one viewer having a network blip. If
-            // the viewer genuinely doesn't come back, server-side
-            // expiration (not this event) is what removes them from the
-            // count — exactly the "never depend exclusively on the
-            // leave event" principle this feature is built around.
+            // Stop heartbeating but keep viewerTokenRef: a reconnect can
+            // reuse it. If the viewer never returns, server-side expiry
+            // removes them.
             stopHeartbeat()
           }
         }
@@ -279,9 +224,7 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
         if (cancelled) {
           return
         }
-        // Retries — the broadcaster may not have started yet, mirroring
-        // the same "load before broadcast starts" scenario handled
-        // elsewhere in this feature.
+        // The broadcaster may not have started yet, so retry.
         if (retryIndex < RETRY_DELAYS_MS.length) {
           setTimeout(() => {
             if (!cancelled) {
@@ -305,13 +248,9 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
     }
   }, [playbackUrl, retryIndex, manualRetryToken, countAsViewer, liveSessionId])
 
-  // True unmount only (empty dependency array) — this is deliberately a
-  // SEPARATE effect from the connect effect above, whose cleanup runs on
-  // every retry, not just when the viewer actually leaves the page.
-  // Attempts a best-effort unregister; per the spec, this is an
-  // optimization only, never the correctness mechanism — if it fails
-  // silently (tab killed, network gone), server-side expiration is what
-  // actually removes this viewer from the count.
+  // True unmount only (the connect effect's cleanup also runs on every
+  // retry). Unregister is best-effort; server-side expiry is the real
+  // mechanism.
   useEffect(() => {
     return () => {
       if (viewerTokenRef.current) {
@@ -322,19 +261,6 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
   }, [])
 
   const [isMuted, setIsMuted] = useState(true)
-
-
-  // (Dynamic per-stream resizing was tried and reverted here twice —
-  // see git history / prior session notes if curious. The "confirmed
-  // working" mobile-to-mobile test it was based on turned out to be a
-  // same-device test artifact (broadcaster and viewer open on the same
-  // phone, which just reflects OS-level display rotation, not real
-  // cross-device WebRTC dimension propagation) — never actually
-  // validated. A fixed container removes the need to trust that
-  // propagation at all. See the container comment below for the final
-  // reasoning.)
-
-
 
   function retryNow() {
     setRetryIndex(0)
@@ -350,30 +276,13 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Fixed 3:2 landscape frame, identical on every device — never
-          reshapes based on the incoming stream. Product decision
-          (2026-08-16), final: after multiple approaches (dynamic
-          resizing, canvas-based rotation compensation, landscape-biased
-          capture constraints) all failed to reliably produce correctly-
-          oriented landscape video from a physically-landscape-held
-          phone, orientation auto-correction was abandoned as a goal.
-          Supplier broadcasting in portrait is the confirmed, reliable,
-          expected posture; a landscape-held broadcast displaying
-          sideways is an accepted, deliberately unfixed tradeoff, not a
-          bug to chase further. object-cover (not object-contain) fills
-          this frame completely — no letterbox/pillarbox bars — cropping
-          the content as needed rather than shrinking it to fit. Changed
-          from 16:9 to 3:2 (2026-08-17) — a less aggressive crop on a
-          portrait source, per feedback on the 16:9 version cropping too
-          much of what the supplier is presenting. */}
+      {/* Fixed 3:2 frame on every device; it never reshapes to the stream.
+          Landscape-held broadcasts showing sideways is an accepted
+          tradeoff (orientation correction was abandoned). object-cover
+          crops rather than letterboxes. */}
       <div className="aspect-[3/2] w-full overflow-hidden rounded-md bg-black">
-        {/* Starts muted so autoplay is reliably permitted by the
-            browser without requiring a prior gesture — this is NOT the
-            local preview (that one is correctly muted permanently, to
-            avoid feedback from the supplier's own mic). This is the
-            remote stream; muting it silences real audio for the viewer,
-            so an explicit unmute control (a genuine click, which
-            browsers allow to enable audio) is provided below. */}
+        {/* Starts muted so autoplay is allowed; the unmute button below
+            provides the user gesture browsers require for audio. */}
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <video
           ref={videoRef}

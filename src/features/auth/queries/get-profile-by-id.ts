@@ -1,10 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Profile } from '../types'
 
-// Accepts an already-created Supabase client (server, or middleware's
-// request-scoped client) so this query has one implementation regardless
-// of execution context. No Next.js request/response APIs, no cookie
-// handling — just the query.
+// Takes a client so it works from both server code and middleware.
 export async function getProfileById(
   supabase: SupabaseClient,
   userId: string
