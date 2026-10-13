@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { createClient } from '../../../lib/supabase/server'
 import { selectListingForLiveSession, deselectListingForLiveSession } from '../actions/select-listing-for-live-session'
-import { getProfileById } from '../../auth/queries/get-profile-by-id';
-import { createLiveInput } from '../../../lib/cloudflare/stream';
-import { hasPublishedListing } from '../../listings/queries/has-published-listing';
 
 function makeSupabase(options: { userId?: string | null; insertError?: unknown; deleteError?: unknown } = {}) {
   const insertSpy = vi.fn().mockResolvedValue({ error: options.insertError ?? null })
@@ -35,13 +33,8 @@ function makeSupabase(options: { userId?: string | null; insertError?: unknown; 
   }
 }
 
-vi.spyOn(createClient, 'mockReset').mockImplementation(() => {})
-vi.spyOn(getProfileById, 'mockReset').mockReset()
-vi.spyOn(createLiveInput, 'mockReset').mockReset()
-vi.spyOn(hasPublishedListing, 'mockReset').mockReset()
-
 beforeEach(() => {
-  vi.spyOn(createClient, 'mockReset').mockReset()
+  vi.mocked(createClient).mockReset()
 })
 
 describe('selectListingForLiveSession', () => {
