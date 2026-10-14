@@ -6,8 +6,8 @@ import { getPublishedListings } from '@/features/listings/queries/get-published-
 import { getPublishedListingCovers } from '@/features/listings/queries/get-published-listing-covers'
 import { ListingGrid } from '@/features/listings/components/listing-grid'
 import {
-  getPublicLiveSessions,
-  getPublicUpcomingLiveSessions,
+  fetchPublicLiveSessions,
+  fetchPublicUpcomingLiveSessions,
 } from '@/features/live-sessions/queries/get-public-live-sessions'
 import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
 import { LiveDiscoverySections } from '@/features/live-sessions/components/live-discovery-sections'
@@ -21,32 +21,21 @@ const STORAGE_BUCKET = 'listing-media'
 const LISTINGS_PREVIEW_COUNT = 12
 const LIVE_SESSIONS_PREVIEW_COUNT = 3
 
-// Landing/discovery page for `/`. The full listings catalogue lives at
-// /listings and the full live/upcoming catalogue at /live (see those
-// pages' own comments) — this page only ever shows small previews of
-// each, pointing at their dedicated page via a clear CTA.
-//
-// Public route: not under /supplier/* or /reseller/*, so the Proxy's
-// authentication boundary does not apply here. It DOES now read the
-// current user's profile (via the same getCurrentUserProfile() AppShell
-// already uses) to decide which marketing bands to render — signed-out
-// visitors get the full hero/How it works/reseller-pitch experience,
-// signed-in visitors get a reduced, discovery-focused version. This is a
-// deliberate change from the page's previous session-independent
-// behavior. No new role/account behavior is introduced: a signed-in
-// supplier and a signed-in reseller see the same reduced page — only
-// signed-in-vs-signed-out is distinguished, matching what the approved
-// landing-page design calls for.
 export default async function HomePage() {
   const supabase = await createClient()
 
-  const [profile, listings, covers, liveSessions, upcomingSessions] = await Promise.all([
+  const [profile, listings, covers, liveResult, upcomingResult] = await Promise.all([
     getCurrentUserProfile(),
     getPublishedListings(supabase, LISTINGS_PREVIEW_COUNT),
     getPublishedListingCovers(supabase),
-    getPublicLiveSessions(supabase),
-    getPublicUpcomingLiveSessions(supabase),
+    fetchPublicLiveSessions(supabase),
+    fetchPublicUpcomingLiveSessions(supabase),
   ])
+
+  // A failed fetch renders exactly as before (nothing for that section);
+  // only a successful, empty fetch gets that section's empty state below.
+  const liveSessions = liveResult.ok ? liveResult.sessions : []
+  const upcomingSessions = upcomingResult.ok ? upcomingResult.sessions : []
 
   const isSignedOut = profile === null
 
@@ -59,12 +48,7 @@ export default async function HomePage() {
 
   const liveSessionsWithPresenting = await getLiveSessionsWithPresenting(supabase, liveSessionsPreview)
 
-  // listing_id -> public cover URL, same pattern /listings and /live both
-  // already use. getPublishedListingCovers isn't limited to the preview
-  // set — it's already a small, cheap bulk read (Published/OutOfStock
-  // cover rows, not full listing rows) with no per-listing query of its
-  // own, so restricting it further isn't worth a second query shape just
-  // for this page.
+ 
   const coverUrlByListingId = new Map(
     covers.map((cover) => [
       cover.listing_id,
@@ -72,21 +56,10 @@ export default async function HomePage() {
     ])
   )
 
-  const hasLiveOrUpcoming = liveSessionsPreview.length > 0 || upcomingSessionsPreview.length > 0
+  const hasLiveOrUpcoming = liveResult.ok || upcomingResult.ok
 
   return (
-    // AppShell renders <main> unconstrained on this page whenever
-    // there's no profile (see (marketplace)/layout.tsx's
-    // `fullBleedMain={!profile}`), specifically so HeroSection can be a
-    // genuinely unconstrained child of it and render truly full-bleed —
-    // no CSS/JS trick fighting a fixed-width ancestor from the outside
-    // (see that component's own comment on why those didn't hold up).
-    // Every other section on this page still needs the normal reading
-    // width, so when isSignedOut this wrapper re-applies the exact
-    // constraint <main> would otherwise have provided
-    // (mx-auto max-w-6xl px-4 py-6 content:px-6 content:py-7); when
-    // signed in, <main> already applies it, so the wrapper adds nothing
-    // extra (avoiding doubled padding).
+
     <>
       {isSignedOut && <HeroSection liveSessionCount={liveSessions.filter((session) => session.availability === 'live').length} />}
 
@@ -109,18 +82,17 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          {/* No empty state here on purpose (unlike /live's own "No one is
-              live right now" card): the CTA above already gets a reseller
-              to the dedicated page, which handles that empty state
-              properly — a landing page skipping this section entirely when
-              there's nothing to preview reads as cleaner than an empty
-              card whose own copy ("browse everything below") wouldn't even
-              match what's actually below on this page. */}
+          {/* Live and Upcoming are evaluated independently: each shows its
+              own compact empty state when its fetch succeeded with nothing
+              to preview (not /live's combined "No one is live right now"
+              card, whose "browse everything below" copy doesn't match this
+              page). A section whose fetch failed is left out, as before. */}
           {hasLiveOrUpcoming && (
             <LiveDiscoverySections
               liveSessions={liveSessionsWithPresenting}
               upcomingSessions={upcomingSessionsPreview}
               compact
+              sectionEmptyStates={{ live: liveResult.ok, upcoming: upcomingResult.ok }}
             />
           )}
         </section>
