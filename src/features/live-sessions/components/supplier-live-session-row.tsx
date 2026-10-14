@@ -5,6 +5,10 @@ import { StartLiveSessionButton } from "./start-live-session-button"
 import { EndLiveSessionButton } from "./end-live-session-button"
 import { ViewBroadcastDetailsButton } from "./view-broadcast-details-button"
 import type { LiveSession } from "../types"
+import { LocalDateTime } from "@/components/ui/local-date-time"
+
+// toLocaleDateString()'s default fields.
+const DATE_ONLY: Intl.DateTimeFormatOptions = { year: "numeric", month: "numeric", day: "numeric" }
 
 const START_GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
 
@@ -35,13 +39,13 @@ export function SupplierLiveSessionRow({ session }: SupplierLiveSessionRowProps)
       <div className="min-w-0 flex-1 basis-48">
         <p className="truncate text-sm font-semibold">{session.title}</p>
         <p className="text-muted-foreground truncate text-xs">
-          Scheduled for {new Date(session.scheduled_start_at).toLocaleString()}
+          Scheduled for <LocalDateTime value={session.scheduled_start_at} />
           {session.started_at && (
-            <> · Started {new Date(session.started_at).toLocaleString()}</>
+            <> · Started <LocalDateTime value={session.started_at} /></>
           )}
         </p>
         <p className="text-muted-foreground truncate text-xs">
-          Created {new Date(session.created_at).toLocaleDateString()}
+          Created <LocalDateTime value={session.created_at} options={DATE_ONLY} />
         </p>
       </div>
 

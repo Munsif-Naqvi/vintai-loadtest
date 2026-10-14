@@ -3,7 +3,7 @@ import { cn } from "@/utils/utils"
 interface EmptyStateProps extends React.ComponentProps<"div"> {
   icon?: React.ReactNode
   title: string
-  description?: string
+  description?: React.ReactNode
   action?: React.ReactNode
 }
 

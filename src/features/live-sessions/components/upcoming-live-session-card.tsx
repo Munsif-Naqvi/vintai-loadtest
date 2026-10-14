@@ -1,5 +1,6 @@
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { LocalDateTime } from "@/components/ui/local-date-time"
 
 interface UpcomingLiveSessionCardProps {
   title: string
@@ -14,11 +15,14 @@ export function UpcomingLiveSessionCard({ title, scheduledStartAt }: UpcomingLiv
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
         <div className="absolute top-2.5 left-2.5">
           <Badge tone="neutral" className="bg-black/55 text-white border-transparent">
-            {new Date(scheduledStartAt).toLocaleString(undefined, {
-              weekday: "short",
-              hour: "numeric",
-              minute: "2-digit",
-            })}
+            <LocalDateTime
+              value={scheduledStartAt}
+              options={{
+                weekday: "short",
+                hour: "numeric",
+                minute: "2-digit",
+              }}
+            />
           </Badge>
         </div>
       </div>
@@ -26,7 +30,7 @@ export function UpcomingLiveSessionCard({ title, scheduledStartAt }: UpcomingLiv
       <div className="flex flex-col gap-1 p-3.5">
         <p className="truncate text-sm font-semibold">{title}</p>
         <p className="text-muted-foreground truncate text-xs">
-          Scheduled for {new Date(scheduledStartAt).toLocaleString()}
+          Scheduled for <LocalDateTime value={scheduledStartAt} />
         </p>
       </div>
     </Card>
