@@ -9,10 +9,10 @@ const actualQueries = () =>
   vi.importActual<typeof PublicLiveSessionQueries>('../queries/get-public-live-sessions')
 
 const LIVE_EMPTY = 'No live sessions right now'
-const LIVE_EMPTY_COPY = 'Check back soon to watch suppliers present their vintage stock live.'
+const LIVE_EMPTY_COPY = 'Check back soon to watch suppliers present their vintage stock live. You can explore the listings below'
 const UPCOMING_EMPTY = 'No upcoming sessions'
 const UPCOMING_EMPTY_COPY =
-  'There are no scheduled live sessions at the moment. Check back for upcoming presentations.'
+  'There are no scheduled live sessions at the moment. You can browse the listings below.'
 const COMBINED_EMPTY = 'No one is live right now'
 
 const live = [{ id: 'l1', title: 'Denim bales', availability: 'live' as const, presenting: null }]
