@@ -16,6 +16,7 @@ export async function createLiveSession(
   const parsed = createLiveSessionSchema.safeParse({
     title: formData.get('title'),
     scheduled_start_at: formData.get('scheduled_start_at'),
+    scheduled_time_zone: formData.get('scheduled_time_zone'),
   })
 
   if (!parsed.success) {
@@ -58,6 +59,7 @@ export async function createLiveSession(
     supplier_id: user.id,
     title: parsed.data.title,
     scheduled_start_at: parsed.data.scheduled_start_at.toISOString(),
+    scheduled_time_zone: parsed.data.scheduled_time_zone,
     status: 'Scheduled',
   })
 

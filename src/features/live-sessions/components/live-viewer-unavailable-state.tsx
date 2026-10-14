@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { buttonVariants } from "@/components/ui/button"
+import { LocalDateTime } from "@/components/ui/local-date-time"
 
 interface LiveViewerUnavailableStateProps {
   reason: "scheduled" | "not_found"
@@ -38,7 +39,12 @@ export function LiveViewerUnavailableState({ reason, scheduledStartAt }: LiveVie
         <EmptyState
           icon={<ClockIcon />}
           title="This session hasn't gone live yet"
-          description={`Scheduled for ${new Date(scheduledStartAt).toLocaleString()}. Check back once the supplier starts broadcasting.`}
+          description={
+            <>
+              Scheduled for <LocalDateTime value={scheduledStartAt} />. Check back once the supplier starts
+              broadcasting.
+            </>
+          }
           action={
             <Link href="/live" className={buttonVariants({ variant: "secondary" })}>
               Back to Live

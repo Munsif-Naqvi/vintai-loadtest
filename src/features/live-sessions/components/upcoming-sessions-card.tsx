@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
 import type { LiveSession } from "../types"
+import { LocalDateTime } from "@/components/ui/local-date-time"
 
 interface UpcomingSessionsCardProps {
   sessions: LiveSession[]
@@ -27,7 +28,7 @@ export function UpcomingSessionsCard({ sessions }: UpcomingSessionsCardProps) {
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{session.title}</p>
             <p className="text-muted-foreground text-xs">
-              Scheduled for {new Date(session.scheduled_start_at).toLocaleString()}
+              Scheduled for <LocalDateTime value={session.scheduled_start_at} />
             </p>
           </div>
           <Link

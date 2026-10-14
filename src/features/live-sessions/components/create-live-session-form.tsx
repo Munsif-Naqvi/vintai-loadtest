@@ -1,14 +1,22 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/field'
 import { Card, CardContent } from '@/components/ui/card'
+import { getBrowserTimeZone } from '@/lib/datetime'
 import { createLiveSession } from '../actions/create-live-session'
 import type { CreateLiveSessionResult } from '../types'
 
+const subscribeToNothing = () => () => {}
+
 export function CreateLiveSessionForm() {
+  // The browser's IANA zone; null while server-rendering, where the host's
+  // zone would be the wrong one. The server action reads the datetime-local
+  // value in this zone, and rejects a submission without one.
+  const timeZone = useSyncExternalStore(subscribeToNothing, getBrowserTimeZone, () => null)
+
   const [state, formAction] = useActionState<CreateLiveSessionResult | null, FormData>(
     createLiveSession,
     null
@@ -23,7 +31,12 @@ export function CreateLiveSessionForm() {
               <Input id="title" name="title" type="text" required />
             </Field>
 
-            <Field label="Scheduled start" htmlFor="scheduled_start_at" required>
+            <Field
+              label="Scheduled start"
+              htmlFor="scheduled_start_at"
+              required
+              hint={timeZone ? `In your local time (${timeZone})` : undefined}
+            >
               <Input
                 id="scheduled_start_at"
                 name="scheduled_start_at"
@@ -31,6 +44,7 @@ export function CreateLiveSessionForm() {
                 required
               />
             </Field>
+            <input type="hidden" name="scheduled_time_zone" value={timeZone ?? ''} />
 
             <Button type="submit">Create Live Session</Button>
           </form>
