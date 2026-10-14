@@ -7,14 +7,23 @@ export async function getMyLiveSessions(
   supabase: SupabaseClient,
   supplierId: string
 ): Promise<LiveSession[]> {
+  return (await getMyLiveSessionsResult(supabase, supplierId)).sessions
+}
+
+// Same query, but reports a failed request separately so the Live Sessions
+// page doesn't present an error as "no sessions".
+export async function getMyLiveSessionsResult(
+  supabase: SupabaseClient,
+  supplierId: string
+): Promise<{ sessions: LiveSession[]; failed: boolean }> {
   const { data, error } = await supabase
     .from('live_sessions')
     .select('id, title, status, scheduled_start_at, started_at, created_at')
     .eq('supplier_id', supplierId)
     .order('scheduled_start_at', { ascending: false })
-  if (error) {
-    return []
+  if (error || !data) {
+    return { sessions: [], failed: true }
   }
 
-  return data as LiveSession[]
+  return { sessions: data as LiveSession[], failed: false }
 }

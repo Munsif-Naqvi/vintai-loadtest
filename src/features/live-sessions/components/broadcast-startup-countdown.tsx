@@ -138,8 +138,7 @@ export function BroadcastStartupCountdown({
         </p>
         <p id={`startup-extension-body-${sessionId}`} className="font-medium">
           Broadcasting hasn’t started. If it doesn’t start within {display}, this session will end.
-          Selecting “Extend by 2 minutes” adds 120 seconds to this deadline. You can extend only
-          once, and extending doesn’t start the broadcast.
+          Selecting “Extend by 2 minutes” adds 2 minutes to this deadline.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={handleExtend} disabled={isExtending}>
