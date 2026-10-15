@@ -17,6 +17,9 @@
 -- left untouched. Running it repeatedly is safe: once a row's status is
 -- 'Expired' it no longer matches status = 'Scheduled', so later runs are
 -- no-ops for that row.
+
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+
 select cron.schedule(
   'expire-stale-live-sessions',
   '0 * * * *', -- hourly, on the hour
