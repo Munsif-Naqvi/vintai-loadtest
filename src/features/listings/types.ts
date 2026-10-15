@@ -66,3 +66,39 @@ export interface PublicListingCover {
   listing_id: string
   storage_path: string
 }
+
+// One listing search hit, as returned by public.search_listings().
+// Only public fields; matchTier is 3 strong / 2 full-text / 1 typo, or 0
+// when there was no query (filter-only browse).
+export interface ListingSearchItem {
+  id: string
+  title: string
+  brand: string
+  category: string
+  price: number
+  declared_grade: ListingGrade
+  status: 'Published' | 'OutOfStock'
+  available_quantity: number
+  pieces_per_bale: number
+  created_at: string
+  supplier_display_name: string | null
+  match_tier: 0 | 1 | 2 | 3
+  relevance: number
+}
+
+export interface ListingSearchPage {
+  items: ListingSearchItem[]
+  // Matches for the query + filters across all pages (known even when the
+  // requested page is past the end).
+  total: number
+  limit: number
+  offset: number
+}
+
+// A failed search is never reported as zero matches: callers must handle
+// `ok: false` (e.g. show an error state) separately from an empty page.
+//   invalid_input  the input failed validation; the database was not called
+//   unavailable    the database call failed or returned an unexpected shape
+export type ListingSearchResult =
+  | { ok: true; data: ListingSearchPage }
+  | { ok: false; error: 'invalid_input' | 'unavailable' }
