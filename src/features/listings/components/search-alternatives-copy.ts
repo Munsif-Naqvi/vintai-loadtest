@@ -29,7 +29,7 @@ export function describeAlternatives(query: string, interpretation: SearchInterp
     const unmatched = interpretation.unmatchedTerms.join(' ')
     return {
       title: `No listings found for ${quote(query)}`,
-      description: `Nothing matched ${quote(unmatched)}. These listings match ${quote(relaxed)} only.`,
+      description: `Nothing matched ${quote(unmatched)}. These listings match ${quote(relaxed)}.`,
       heading: `Listings matching ${quote(relaxed)}`,
     }
   }
