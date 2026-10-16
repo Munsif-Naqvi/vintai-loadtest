@@ -1,36 +1,18 @@
 /*
-  Wireframe palette reference. Values marked "not yet mapped" have no
-  live token yet. Fonts: the app uses Geist (next/font); whether to
-  switch to the wireframe's system stack is still open.
+  VintAI palette (2026-10 redesign): white first, forest green to act,
+  gold to mark value, red only for live.
 
-  Brand greens (--g50 lightest -> --g900 darkest):
-    --g900  #0D1F16  darkest, text color
-    --g800  #1B3828  nav bar, dark cards        (-> --sidebar)
-    --g700  #244D37  hover states                (not yet mapped)
-    --g600  #2E6344  primary buttons, links       (-> --primary)
-    --g500  #3C7D58  mid accents                  (-> --ring)
-    --g400  #5A9E76  lighter accents              (not yet mapped)
-    --g200  #C0DCC9  subtle borders/fills         (not yet mapped)
-    --g100  #E4F2E9  light backgrounds            (not yet mapped)
-    --g50   #F2F7F3  page background              (not yet mapped)
-
-  Amber (secondary/CTA accent):
-    --amber       #E8960A  (-> --brand-amber)
-    --amber-mid   #D4860F  (not yet mapped)
-    --amber-pale  #FEF3DC  (not yet mapped)
-
-  Neutrals & text:
-    --white    #FFFFFF
-    --text-1   #0D1F16  primary text
-    --text-2   #445048  secondary                 (not yet mapped)
-    --text-3   #7A9085  tertiary/muted            (-> --muted-foreground)
-    --border   #DDE8E1                            (-> --border, --input)
-
-  Semantic/status:
-    Red (destructive):    #DC2626 / pale #FEE2E2  (-> --destructive*)
-    Blue (info):           #2563EB / pale #DBEAFE  (-> --info*)
-    Green (success):       #16A34A / pale #DCFCE7  (-> --success*)
-    Amber-warn (warning):  #CA8A04 / pale #FEF9C3  (-> --warning*)
+    Ink          #13201A  text, dark surfaces (hero, live cards)
+    Forest       #1E4D36  primary actions (Buy now, Sign up, Search)
+    Forest tint  #EEF4EF  Grade B chip, success-ish fills
+    Gold         #D4A43A  Grade A, price per piece, Only 1 left; a button
+                          colour only on dark surfaces
+    Gold ink     #8A6414  gold text on white (contrast >= 4.5:1)
+    Gold tint    #FBF4E2
+    Live red     #D92D20  live badges and "Watch live" only
+    Well         #F3F3EF  photo backgrounds, quiet fills
+    Linen        #F6F6F2  tiles and bands
+    Border       #E7E9E4
 */
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -41,9 +23,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-instrument-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-bricolage);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -81,10 +63,10 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* VintAI brand tokens, converted from the wireframe hex values to OKLCH.
-     brand-amber is a new token rather than reusing --accent, which
-     shadcn components use as a quiet hover tint. --destructive already
-     matched the wireframe red and is reused. */
+  /* VintAI brand tokens. brand-amber (also exposed as gold) is kept apart
+     from --accent, which shadcn components use as a quiet hover tint.
+     live is separate from destructive: red-for-live and red-for-error
+     are different meanings even if they look alike. */
   --color-brand-amber: var(--brand-amber);
   --color-brand-amber-foreground: var(--brand-amber-foreground);
   --color-success: var(--success);
@@ -94,61 +76,78 @@
   --color-info: var(--info);
   --color-info-muted: var(--info-muted);
   --color-destructive-muted: var(--destructive-muted);
+  --color-gold: var(--brand-amber);
+  --color-gold-foreground: var(--brand-amber-foreground);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-muted: var(--gold-muted);
+  --color-primary-muted: var(--primary-muted);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
+  --color-live-muted: var(--live-muted);
+  --color-well: var(--well);
+  --color-linen: var(--linen);
 
   /* The wireframe's two-column -> one-column breakpoint (no Tailwind default near it). */
   --breakpoint-content: 860px;
 }
 
 :root {
-  --background: oklch(97.2% 0.004 153.2);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  /* Brand green (wireframe --g600). */
-  --primary: oklch(0.454 0.077 155.9);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  /* wireframe --text-3 */
-  --muted-foreground: oklch(0.633 0.030 163.8);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --background: #ffffff;
+  --foreground: #13201a;
+  --card: #ffffff;
+  --card-foreground: #13201a;
+  --popover: #ffffff;
+  --popover-foreground: #13201a;
+  --primary: #1e4d36;
+  --primary-foreground: #ffffff;
+  --primary-muted: #eef4ef;
+  --secondary: #f3f3ef;
+  --secondary-foreground: #13201a;
+  --muted: #f3f3ef;
+  /* 5.3:1 on white, 4.8:1 on --muted. */
+  --muted-foreground: #5e6a63;
+  --accent: #f3f3ef;
+  --accent-foreground: #13201a;
   --destructive: oklch(0.577 0.245 27.325);
-  /* wireframe --border */
-  --border: oklch(0.921 0.015 158.2);
-  --input: oklch(0.921 0.015 158.2);
-  /* wireframe --g500 */
-  --ring: oklch(0.536 0.089 156.6);
+  --border: #e7e9e4;
+  --input: #daded8;
+  --ring: #3c7d58;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  /* App shell nav bar (wireframe --g800); these tokens were otherwise unused. */
-  --sidebar: oklch(0.312 0.046 158.1);
-  --sidebar-foreground: oklch(1 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --radius: 0.75rem;
+  /* The sidebar tokens are the dark surface (hero, live-session tiles,
+     the supplier live card). The header itself is now white. */
+  --sidebar: #13201a;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #1e4d36;
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: oklch(1 0 0 / 8%);
-  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.708 0 0);
 
-  /* Status colors pair a saturated text color with a pale background,
-     as the wireframe's badges do. Grades A/B use --success/--info. */
-  --brand-amber: oklch(0.739 0.158 70.4);
-  --brand-amber-foreground: oklch(0.312 0.046 158.1);
-  --success: oklch(0.627 0.170 149.2);
-  --success-muted: oklch(0.962 0.043 156.7);
-  --warning: oklch(0.681 0.142 75.8);
-  --warning-muted: oklch(0.973 0.069 103.2);
+  /* brand-amber is the gold accent (exposed as both brand-amber and gold). */
+  --brand-amber: #d4a43a;
+  --brand-amber-foreground: #13201a;
+  --gold-ink: #8a6414;
+  --gold-muted: #fbf4e2;
+  --live: #d92d20;
+  --live-foreground: #ffffff;
+  --live-muted: #fdecea;
+  --well: #f3f3ef;
+  --linen: #f6f6f2;
+
+  /* Status colours pair a saturated text colour with a pale background. */
+  --success: #1e4d36;
+  --success-muted: #eef4ef;
+  --warning: #7a5810;
+  --warning-muted: #fbf4e2;
   --info: oklch(0.546 0.215 262.9);
   --info-muted: oklch(0.932 0.032 255.6);
-  --destructive-muted: oklch(0.936 0.031 17.7);
+  --destructive-muted: #fdecea;
 }
 
 .dark {
@@ -197,6 +196,14 @@
   --info: oklch(0.65 0.18 262.9);
   --info-muted: oklch(0.28 0.06 255.6 / 40%);
   --destructive-muted: oklch(0.3 0.08 17.7 / 40%);
+  --primary-muted: oklch(0.28 0.05 156.7 / 40%);
+  --gold-ink: #e3c27a;
+  --gold-muted: oklch(0.3 0.05 85 / 40%);
+  --live: #f04438;
+  --live-foreground: #ffffff;
+  --live-muted: oklch(0.3 0.08 17.7 / 40%);
+  --well: oklch(0.205 0 0);
+  --linen: oklch(0.205 0 0);
 }
 
 @layer base {
@@ -208,6 +215,11 @@
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
   }
 }
 

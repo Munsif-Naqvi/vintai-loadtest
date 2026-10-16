@@ -12,7 +12,7 @@ export default function NewListingPage() {
       </Link>
 
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Create listing</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Create listing</h1>
         <p className="text-muted-foreground text-sm">
           Fill in the details, add photos, then save as a draft or publish right away.
         </p>

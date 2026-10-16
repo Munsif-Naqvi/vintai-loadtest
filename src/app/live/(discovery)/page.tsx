@@ -4,6 +4,7 @@ import {
   getPublicUpcomingLiveSessions,
 } from '@/features/live-sessions/queries/get-public-live-sessions'
 import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
+import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
 import { getPublishedListings } from '@/features/listings/queries/get-published-listings'
 import { getPublishedListingCovers } from '@/features/listings/queries/get-published-listing-covers'
 import { ListingGrid } from '@/features/listings/components/listing-grid'
@@ -23,7 +24,10 @@ export default async function LiveSessionsDiscoveryPage() {
     getPublishedListingCovers(supabase),
   ])
 
-  const liveSessionsWithPresenting = await getLiveSessionsWithPresenting(supabase, liveSessions)
+  const [liveSessionsWithPresenting, liveListingIds] = await Promise.all([
+    getLiveSessionsWithPresenting(supabase, liveSessions),
+    getLiveListingIdsForSessions(supabase, liveSessions),
+  ])
 
   const coverUrlByListingId = new Map(
     covers.map((cover) => [
@@ -35,7 +39,7 @@ export default async function LiveSessionsDiscoveryPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-bold">Live Now</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Live Now</h1>
         <p className="text-muted-foreground text-sm">
           What can I watch and buy right now?
         </p>
@@ -44,13 +48,8 @@ export default async function LiveSessionsDiscoveryPage() {
       <LiveDiscoverySections liveSessions={liveSessionsWithPresenting} upcomingSessions={upcomingSessions} />
 
       <section className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <span className="bg-muted-foreground h-3 w-1 rounded-full" />
-          <h2 className="text-muted-foreground text-xs font-bold tracking-wide uppercase">
-            Browse Listings
-          </h2>
-        </div>
-        <ListingGrid listings={listings} coverUrlByListingId={coverUrlByListingId} />
+        <h2 className="text-2xl font-bold content:text-3xl">Browse Listings</h2>
+        <ListingGrid listings={listings} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
       </section>
     </div>
   )

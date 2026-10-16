@@ -71,7 +71,7 @@ export default function PoliciesPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-bold">Policies & Marketplace Guide</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Policies & Marketplace Guide</h1>
         <p className="text-muted-foreground text-sm">
           How accounts, verification, purchasing, live sessions, and orders work on VintAI.
         </p>

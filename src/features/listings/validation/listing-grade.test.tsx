@@ -144,10 +144,11 @@ describe('ListingCard — declared grade badge', () => {
     return html.match(/<span data-slot="badge" class="([^"]*)"[^>]*>([^<]*)<\/span>/)
   }
 
+  // A gold (value), B forest, C neutral outline.
   it.each([
-    ['A', 'text-success'],
-    ['B', 'text-info'],
-    ['C', 'text-warning'],
+    ['A', 'text-gold-ink'],
+    ['B', 'text-success'],
+    ['C', 'border-border'],
   ] as const)('renders grade %s with its tone', (grade, toneClass) => {
     const match = badge(render(grade))
     expect(match?.[2]).toBe(grade)

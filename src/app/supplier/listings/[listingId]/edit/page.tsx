@@ -61,7 +61,7 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold">Edit listing</h1>
+          <h1 className="text-3xl font-extrabold content:text-4xl">Edit listing</h1>
           <ListingStatusBadge status={listing.status} />
         </div>
         <p className="text-muted-foreground text-sm">{listing.title}</p>

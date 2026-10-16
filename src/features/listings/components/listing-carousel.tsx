@@ -60,7 +60,7 @@ function readPosition(row: HTMLDivElement): CarouselPosition {
 }
 
 const arrowClass =
-  "text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex size-6 items-center justify-center rounded-md text-lg leading-none outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-30"
+  "text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full text-xl leading-none outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-30"
 
 // The homepage's mobile listing row: scrolls horizontally (scrollbar
 // hidden), with ‹ n / total › controls underneath. From `sm` up the row is
@@ -125,7 +125,7 @@ export function ListingCarousel({ total, label, children }: ListingCarouselProps
           >
             <span aria-hidden="true">‹</span>
           </button>
-          <p className="text-muted-foreground min-w-8 text-center text-xs tabular-nums" aria-live="polite">
+          <p className="text-muted-foreground min-w-10 text-center font-mono text-xs tabular-nums" aria-live="polite">
             <span className="sr-only">Showing listing </span>
             {position.index}
             <span aria-hidden="true"> / </span>

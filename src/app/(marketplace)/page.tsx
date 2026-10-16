@@ -10,6 +10,9 @@ import {
   fetchPublicUpcomingLiveSessions,
 } from '@/features/live-sessions/queries/get-public-live-sessions'
 import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
+import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
+import { getPublicBrands } from '@/features/listings/queries/get-public-brands'
+import { buildSearchHref } from '@/features/listings/validation/search-listings'
 import { LiveDiscoverySections } from '@/features/live-sessions/components/live-discovery-sections'
 import { buttonVariants } from '@/components/ui/button'
 import { ListingSearchBox } from '@/features/listings/components/listing-search-box'
@@ -20,15 +23,17 @@ import { SupplierBand } from '@/features/landing/components/supplier-band'
 
 const STORAGE_BUCKET = 'listing-media'
 const LIVE_SESSIONS_PREVIEW_COUNT = 3
+const HOMEPAGE_BRAND_COUNT = 10
 
 export default async function HomePage() {
   const supabase = await createClient()
 
-  const [profile, listingSections, liveResult, upcomingResult] = await Promise.all([
+  const [profile, listingSections, liveResult, upcomingResult, brandsResult] = await Promise.all([
     getCurrentUserProfile(),
     getHomepageListingSections(supabase),
     fetchPublicLiveSessions(supabase),
     fetchPublicUpcomingLiveSessions(supabase),
+    getPublicBrands(supabase, HOMEPAGE_BRAND_COUNT),
   ])
 
   // A failed fetch renders exactly as before (nothing for that section);
@@ -55,10 +60,16 @@ export default async function HomePage() {
     ),
   ]
 
-  const [liveSessionsWithPresenting, covers] = await Promise.all([
+  // Live listing ids come from every live session, not just the preview,
+  // so any presented listing in the rows below gets its "Live now" flag.
+  const [liveSessionsWithPresenting, covers, liveListingIds] = await Promise.all([
     getLiveSessionsWithPresenting(supabase, liveSessionsPreview),
     getListingCoversByIds(supabase, shownListingIds),
+    getLiveListingIdsForSessions(supabase, liveSessions),
   ])
+
+  // A failed brand lookup just hides the chips.
+  const brands = brandsResult.ok ? brandsResult.brands : []
 
   const coverUrlByListingId = new Map(
     covers.map((cover) => [
@@ -76,27 +87,46 @@ export default async function HomePage() {
 
       <div
         className={cn(
-          'flex flex-col gap-10',
-          isSignedOut && 'mx-auto w-full max-w-6xl px-4 py-6 content:px-6 content:py-7'
+          'flex flex-col gap-14 content:gap-16',
+          isSignedOut && 'mx-auto w-full max-w-6xl px-4 py-8 content:px-6 content:py-12'
         )}
       >
         {/* Same search box as /listings; submitting opens /listings?q=... */}
-        <section aria-labelledby="home-search-heading" className="flex flex-col gap-2">
-          <h2 id="home-search-heading" className="text-xl font-bold">
+        <section aria-labelledby="home-search-heading" className="flex flex-col gap-4">
+          <h2 id="home-search-heading" className="text-2xl font-bold content:text-3xl">
             Find stock
           </h2>
-          <ListingSearchBox size="large" />
+          <div className="max-w-3xl">
+            <ListingSearchBox size="large" />
+          </div>
+          {brands.length > 0 && (
+            <nav aria-label="Brands on VintAI" className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <p className="text-muted-foreground text-sm">Brands on VintAI</p>
+              <ul className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+                {brands.map((brand) => (
+                  <li key={brand.name} className="shrink-0">
+                    <Link
+                      href={buildSearchHref({ query: brand.name })}
+                      className="bg-muted hover:bg-primary-muted hover:text-primary flex h-10 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors"
+                    >
+                      {brand.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
         </section>
 
-        <section id="live" className="flex flex-col gap-3">
+        <section id="live" className="flex flex-col gap-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold">Live & Upcoming</h2>
-              <p className="text-muted-foreground text-sm">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-2xl font-bold content:text-3xl">Live & Upcoming</h2>
+              <p className="text-muted-foreground text-sm content:text-[15px]">
                 What's streaming right now, and what's coming up.
               </p>
             </div>
-            <Link href="/live" className={buttonVariants({ variant: 'outline' })}>
+            <Link href="/live" className={buttonVariants({ variant: 'outline', className: 'hidden sm:inline-flex' })}>
               See all live sessions
             </Link>
           </div>
@@ -114,13 +144,25 @@ export default async function HomePage() {
               sectionEmptyStates={{ live: liveResult.ok, upcoming: upcomingResult.ok }}
             />
           )}
+
+          <Link href="/live" className={buttonVariants({ variant: 'outline', size: 'lg', className: 'w-full sm:hidden' })}>
+            See all live sessions
+          </Link>
         </section>
 
-        <HomepageListingSections sections={listingSections} coverUrlByListingId={coverUrlByListingId} />
+        <HomepageListingSections
+          sections={listingSections}
+          coverUrlByListingId={coverUrlByListingId}
+          liveListingIds={liveListingIds}
+        />
 
         {isSignedOut && <HowItWorks />}
-        {isSignedOut && <ResellerPitch />}
-        {isSignedOut && <SupplierBand />}
+        {isSignedOut && (
+          <div className="flex flex-col gap-4">
+            <ResellerPitch />
+            <SupplierBand />
+          </div>
+        )}
       </div>
     </>
   )

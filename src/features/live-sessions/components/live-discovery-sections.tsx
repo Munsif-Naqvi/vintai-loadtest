@@ -74,9 +74,11 @@ export function LiveDiscoverySections({
   compact,
   sectionEmptyStates,
 }: LiveDiscoverySectionsProps) {
+  // Below sm each section is one swipeable row (cards ~80% wide, so the
+  // next one peeks in) instead of a tall stack; from sm up, a grid.
   const gridClassName = cn(
-    "grid gap-3.5",
-    compact ? "grid-cols-[repeat(auto-fill,minmax(240px,1fr))]" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+    "scrollbar-none -mx-4 flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 *:w-[80%] *:shrink-0 *:snap-start sm:mx-0 sm:grid sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:*:w-auto",
+    compact ? "sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" : "sm:grid-cols-2 lg:grid-cols-3"
   )
 
   if (!sectionEmptyStates && liveSessions.length === 0 && upcomingSessions.length === 0) {
@@ -93,14 +95,14 @@ export function LiveDiscoverySections({
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-7">
       {(liveSessions.length > 0 || sectionEmptyStates?.live) && (
         <section className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <span className="h-3 w-1 rounded-full bg-destructive" />
-            <h2 className="text-destructive text-xs font-bold tracking-wide uppercase">Live Now</h2>
+            <span aria-hidden="true" className="bg-live motion-safe:animate-pulse size-2 rounded-full" />
+            <h2 className="text-live font-sans text-xs font-bold tracking-wider uppercase">Live Now</h2>
             {liveSessions.length > 0 && (
-              <span className="text-muted-foreground bg-card border-border ml-auto rounded-full border px-2 py-0.5 text-xs">
+              <span className="text-muted-foreground bg-muted ml-auto rounded-full px-2.5 py-0.5 text-xs font-medium">
                 {liveSessions.length} {liveSessions.length === 1 ? "session" : "sessions"}
               </span>
             )}
@@ -129,10 +131,10 @@ export function LiveDiscoverySections({
       {(upcomingSessions.length > 0 || sectionEmptyStates?.upcoming) && (
         <section className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <span className="bg-muted-foreground h-3 w-1 rounded-full" />
-            <h2 className="text-muted-foreground text-xs font-bold tracking-wide uppercase">Upcoming</h2>
+            <span aria-hidden="true" className="bg-gold size-2 rounded-full" />
+            <h2 className="text-gold-ink font-sans text-xs font-bold tracking-wider uppercase">Upcoming</h2>
             {upcomingSessions.length > 0 && (
-              <span className="text-muted-foreground bg-card border-border ml-auto rounded-full border px-2 py-0.5 text-xs">
+              <span className="text-muted-foreground bg-muted ml-auto rounded-full px-2.5 py-0.5 text-xs font-medium">
                 {upcomingSessions.length} {upcomingSessions.length === 1 ? "session" : "sessions"}
               </span>
             )}

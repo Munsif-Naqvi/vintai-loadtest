@@ -14,7 +14,7 @@ export default async function SupplierRejectedPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-bold">Application Not Approved</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Application Not Approved</h1>
         <p className="text-muted-foreground text-sm">
           Hello, {profile.display_name ?? "Supplier"}.
         </p>

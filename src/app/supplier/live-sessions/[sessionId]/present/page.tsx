@@ -109,7 +109,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           >
             ← Back to Live Sessions
           </Link>
-          <h1 className="text-xl font-bold">{session.title}</h1>
+          <h1 className="text-3xl font-extrabold content:text-4xl">{session.title}</h1>
           {session.status === 'Expired' ? (
             <>
               <p className="text-sm font-medium">{EXPIRY_MESSAGES[deriveExpiryReason(session)].title}</p>

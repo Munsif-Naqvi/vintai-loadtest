@@ -20,7 +20,7 @@ export function LiveViewerCountBadge({ liveSessionId, className }: LiveViewerCou
   return (
     <span
       className={cn(
-        'rounded-md bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white',
+        'rounded-md bg-black/55 px-2 py-0.5 font-mono text-[11px] font-medium text-white',
         className
       )}
     >

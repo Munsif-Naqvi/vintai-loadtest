@@ -16,7 +16,7 @@ function Field({ label, htmlFor, required, hint, error, children, className, ...
     <div data-slot="field" className={cn("flex flex-col gap-1.5", className)} {...props}>
       <Label htmlFor={htmlFor}>
         {label}
-        {required && <span className="text-brand-amber ml-0.5">*</span>}
+        {required && <span className="text-gold-ink ml-0.5">*</span>}
       </Label>
       {children}
       {error ? (

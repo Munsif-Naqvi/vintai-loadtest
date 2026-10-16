@@ -27,6 +27,8 @@ interface SupplierProfileProps {
   coverUrlByListingId: Map<string, string>
   // /listings filtered to this supplier (same order as shown here).
   viewAllHref: string
+  // Listings presented in a live session right now ("Live now" flag).
+  liveListingIds?: ReadonlySet<string>
 }
 
 function SectionError({ children }: { children: React.ReactNode }) {
@@ -71,7 +73,14 @@ function SessionArea({ sessions }: { sessions: SupplierProfileSessions }) {
 
 // /suppliers/[id]: the supplier's public name and avatar, their live (or
 // next upcoming) session, then a selection of their public listings.
-export function SupplierProfile({ supplier, sessions, listings, coverUrlByListingId, viewAllHref }: SupplierProfileProps) {
+export function SupplierProfile({
+  supplier,
+  sessions,
+  listings,
+  coverUrlByListingId,
+  viewAllHref,
+  liveListingIds,
+}: SupplierProfileProps) {
   const name = supplierDisplayName(supplier.display_name)
   const sessionHeading = sessions.ok && !sessions.live && sessions.upcoming ? "Upcoming session" : "Live session"
 
@@ -80,7 +89,7 @@ export function SupplierProfile({ supplier, sessions, listings, coverUrlByListin
       <div className="flex items-center gap-4">
         <SupplierAvatar displayName={supplier.display_name} avatarUrl={supplier.avatar_url} size="large" />
         <div className="flex min-w-0 flex-col items-start gap-1.5">
-          <h1 className="max-w-full truncate text-xl font-bold">{name}</h1>
+          <h1 className="max-w-full truncate text-3xl font-extrabold content:text-4xl">{name}</h1>
           {sessions.ok && <SupplierStatusBadge live={sessions.live} upcoming={sessions.upcoming} />}
         </div>
       </div>
@@ -102,8 +111,8 @@ export function SupplierProfile({ supplier, sessions, listings, coverUrlByListin
           <EmptyState title="No listings yet" description={`${name} has no published listings right now.`} />
         ) : (
           <>
-            <ListingGrid listings={listings.items} coverUrlByListingId={coverUrlByListingId} />
-            <Link href={viewAllHref} className={cn(buttonVariants(), "self-center px-3.5 text-[0.8rem] font-semibold")}>
+            <ListingGrid listings={listings.items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
+            <Link href={viewAllHref} className={cn(buttonVariants({ variant: "ink", size: "lg" }), "w-full sm:w-auto sm:self-center")}>
               View all {listings.total} {listings.total === 1 ? "listing" : "listings"}
             </Link>
           </>

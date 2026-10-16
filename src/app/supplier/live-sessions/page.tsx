@@ -34,7 +34,7 @@ export default async function SupplierLiveSessionsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold">Live Sessions</h1>
+          <h1 className="text-3xl font-extrabold content:text-4xl">Live Sessions</h1>
           <p className="text-muted-foreground text-sm">
             Manage your scheduled and past live sessions.
           </p>

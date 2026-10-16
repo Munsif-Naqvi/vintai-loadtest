@@ -49,7 +49,7 @@ export default async function CheckoutEntryPage({
               reseller account using a different email address.
             </p>
           </div>
-          <Link href="/sign-up" className={buttonVariants({ variant: 'amber', className: 'w-full' })}>
+          <Link href="/sign-up" className={buttonVariants({ variant: 'default', size: 'lg', className: 'w-full' })}>
             Sign up as a reseller
           </Link>
           <Link
@@ -71,7 +71,7 @@ export default async function CheckoutEntryPage({
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-6">
-      <h1 className="text-xl font-bold">Checkout</h1>
+      <h1 className="text-3xl font-extrabold content:text-4xl">Checkout</h1>
 
       <CheckoutFlow
         listingId={listing.id}

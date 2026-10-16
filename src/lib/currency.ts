@@ -21,3 +21,9 @@ export function formatPrice(amount: number): string {
 export function toStripeAmount(amountInPounds: number): number {
   return Math.round(amountInPounds * 100)
 }
+// Bale price spread across its pieces (e.g. £420 / 40 = "£10.50"). Display
+// only: nothing is ever charged per piece.
+export function formatPricePerPiece(balePrice: number, piecesPerBale: number): string | null {
+  if (!Number.isFinite(piecesPerBale) || piecesPerBale <= 0) return null
+  return formatter.format(balePrice / piecesPerBale)
+}

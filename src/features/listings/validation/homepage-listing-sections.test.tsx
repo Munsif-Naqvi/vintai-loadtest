@@ -286,7 +286,7 @@ describe('HomepageListingSections: rendering', () => {
     expect(html).toContain('flex gap-3 overflow-hidden sm:grid')
     expect(html.match(/hidden sm:flex/g)).toHaveLength(3)
     // The /listings skeleton is unchanged.
-    expect(renderToStaticMarkup(<ListingGridSkeleton />)).toContain('grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4')
+    expect(renderToStaticMarkup(<ListingGridSkeleton />)).toContain('grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4')
   })
 })
 
@@ -326,14 +326,11 @@ describe('Mobile carousel controls and View All button', () => {
     expect(out).not.toContain('Previous New Arrivals listing')
   })
 
-  it('View All is a compact, centred, primary (green) button, not full width', () => {
+  it('View All is the black (ink) button: full width on phones, centred from sm up', () => {
     const link = html().match(/<a [^>]*href="\/listings\?sort=newest">View All New Arrivals<\/a>/)![0]
-    expect(link).toContain('bg-primary text-primary-foreground')
-    expect(link).toContain('self-center')
-    expect(link).toContain('h-8')
-    expect(link).toContain('px-3.5')
-    expect(link).not.toContain('px-2.5') // merged away, not duplicated
-    expect(link).not.toContain('w-full')
+    expect(link).toContain('bg-foreground text-background')
+    expect(link).toContain('w-full sm:w-auto sm:self-center')
+    expect(link).toContain('h-12')
   })
 
   it('position = the first card more than half in view, 1-based', () => {

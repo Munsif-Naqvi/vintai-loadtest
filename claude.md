@@ -35,7 +35,7 @@ live-sessions/ actions, queries, validation, components, realtime
 grading-jobs/ actions, queries, validation, components, ai
 orders/ actions, queries, validation, components, data
 components/
-ui/ generic, feature-agnostic primitives (Button, Card, Badge, StatusPill, Dialog, EmptyState, Skeleton, Field, Input, Label)
+ui/ generic, feature-agnostic primitives (Button, Card, Badge, StatusPill, StatCard, Dialog, EmptyState, Skeleton, Field, Input, Label)
 layout/ shared app shell (AppShell, nav, user menu) — knows role/route, nothing domain-specific
 lib/ cross-cutting infra: currency.ts, stripe/, google/, cloudflare/, supabase/
 utils/utils.ts the cn() className helper (note: NOT @/lib/utils)
@@ -53,7 +53,7 @@ Exactly two, chosen once at signup, **permanently fixed** — an account is neve
 
 ## Domain Entities & Relationships
 
-- **`listings`** — owned by a supplier (`supplier_id`). `price` is `numeric(12,2)` GBP. `declared_grade` is **`'A' | 'B'` only** — no C/D exists in the domain, regardless of what any older design artifact shows.
+- **`listings`** — owned by a supplier (`supplier_id`). `price` is `numeric(12,2)` GBP. `declared_grade` is **`'A' | 'B' | 'C'`** (Grade C was added in `20261008160450_adding_grade_c.sql`; there is no D). Definitions match the AI grading prompt: A good condition, B imperfect but wearable, C poor condition.
 - **`live_sessions`** — owned by a supplier. Has an optional pre-selected set of "upcoming" listings (`live_session_selected_listings`) and ephemeral, auto-expiring viewer presence (`live_session_viewers`).
 - **`presentations`** — links a `live_session` to a `listing` currently (or previously) being shown. A supplier can present the same listing more than once in a session.
 - **`grading_jobs`** — belongs to a `presentation`. Separate from `verification_result` (`Match`/`Mismatch`/`Uncertain` + a numeric confidence), which is only meaningful once the job itself is `Completed`.
@@ -82,7 +82,7 @@ Exactly two, chosen once at signup, **permanently fixed** — an account is neve
 - GBP-only — no exchange rates, no currency field, no multi-currency scaffolding.
 - No cart, reservation, queue, or wishlist — fixed-price Buy Now only.
 - No chat feature — explicitly rejected; do not reintroduce it.
-- Grades are A/B only.
+- Grades are A/B/C only.
 - Order/shipping snapshots are immutable historical records.
 - Atomic-conditional-`UPDATE` pattern for all state-transition RPCs.
 - `components/ui/*` stays domain-agnostic; `cn()` lives at `@/utils/utils`; `Button` has no `asChild`.

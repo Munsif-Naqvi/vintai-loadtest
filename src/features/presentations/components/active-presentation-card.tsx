@@ -34,7 +34,7 @@ export function ActivePresentationCard({ listing }: ActivePresentationCardProps)
   return (
     <Card className="gap-0 overflow-hidden py-0">
       <div className="bg-brand-amber/10 border-brand-amber border-b-2 px-4 py-3.5">
-        <p className="text-brand-amber mb-1 text-[10px] font-extrabold tracking-wide uppercase">
+        <p className="text-gold-ink mb-1 text-[10px] font-extrabold tracking-wide uppercase">
           Currently presenting
         </p>
         <p className="text-base font-extrabold">{listing.title}</p>

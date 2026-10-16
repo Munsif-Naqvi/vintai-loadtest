@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { getCurrentUserProfile } from "@/features/auth/server/get-current-user-profile"
-import { NavLinks, type NavItem } from "./nav-links"
+import { buttonVariants } from "@/components/ui/button"
+import { Logo } from "./logo"
+import { MobileNavMenu, NavLinks, type NavItem } from "./nav-links"
 import { UserMenu } from "./user-menu"
 import { Footer } from "./footer"
 
@@ -18,7 +20,7 @@ const SUPPLIER_NAV_ITEMS: NavItem[] = [
 
 const RESELLER_NAV_ITEMS: NavItem[] = [
   { href: "/reseller", label: "Dashboard" },
-  { href: "/live", label: "Live" },
+  { href: "/live", label: "Live", liveDot: true },
   { href: "/listings", label: "Listings" },
   { href: "/suppliers", label: "Suppliers" },
   { href: "/reseller/orders", label: "My Orders" },
@@ -27,7 +29,7 @@ const RESELLER_NAV_ITEMS: NavItem[] = [
 
 // Signed-out nav. "Apply as Supplier" goes to /sign-up, where role is chosen.
 const PUBLIC_NAV_ITEMS: NavItem[] = [
-  { href: "/live", label: "Live" },
+  { href: "/live", label: "Live", liveDot: true },
   { href: "/listings", label: "Listings" },
   { href: "/suppliers", label: "Suppliers" },
   { href: "/#how", label: "How it works" },
@@ -57,47 +59,49 @@ export async function AppShell({ children, fullBleedMain = false }: AppShellProp
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="bg-sidebar sticky top-0 z-40">
-        {/* Fixed header height (not padding-derived): the landing hero's
-            min-height subtracts exactly 48px / 52px. */}
-        <div className="mx-auto flex h-12 max-w-6xl flex-nowrap items-center gap-x-3 px-4 content:h-13 content:gap-x-5 content:px-6">
+      <header className="bg-background sticky top-0 z-40 border-b border-border">
+        {/* Fixed header height (not padding-derived): 56px below lg, 64px
+            from lg. The landing hero and the sign-in/sign-up pages
+            subtract exactly these numbers. */}
+        <div className="relative mx-auto flex h-14 max-w-6xl flex-nowrap items-center gap-x-2 pr-2 pl-4 content:px-6 lg:h-16 lg:gap-x-8">
           {/* The logo always links to / for every role. */}
-          <Link
-            href="/"
-            className="text-sidebar-foreground shrink-0 text-lg font-extrabold tracking-tight"
-          >
-            Vint<span className="text-brand-amber">AI</span>
+          <Link href="/" className="shrink-0 text-[22px] lg:text-2xl" aria-label="VintAI home">
+            <Logo />
           </Link>
 
-          <div className="bg-sidebar-border hidden h-4.5 w-px shrink-0 content:block" />
           <NavLinks items={navItems} />
 
           <div className="flex-1" />
 
           {profile ? (
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-3">
               {/* Static label, not a switch: accounts have exactly one role. */}
-              <span className="bg-sidebar-accent text-sidebar-foreground/80 rounded-full px-2.5 py-1 text-xs font-semibold capitalize">
+              <span
+                className={
+                  profile.role === "supplier"
+                    ? "bg-gold-muted text-gold-ink hidden rounded-full px-2.5 py-1 text-xs font-semibold capitalize sm:inline"
+                    : "bg-muted text-muted-foreground hidden rounded-full px-2.5 py-1 text-xs font-semibold capitalize sm:inline"
+                }
+              >
                 {profile.role}
               </span>
               <UserMenu displayName={profile.display_name} roleLabel={profile.role} />
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <Link
                 href="/sign-in"
-                className="text-sidebar-foreground/70 hover:text-sidebar-foreground rounded-md px-3 py-1.5 text-sm font-semibold"
+                className="text-foreground hover:bg-muted flex h-11 items-center rounded-full px-3 text-sm font-semibold"
               >
                 Sign in
               </Link>
-              <Link
-                href="/sign-up"
-                className="bg-brand-amber text-brand-amber-foreground rounded-md px-3.5 py-1.5 text-sm font-bold"
-              >
+              <Link href="/sign-up" className={buttonVariants({ size: "sm", className: "h-9 px-4 lg:h-10 lg:px-5 lg:text-sm" })}>
                 Sign up
               </Link>
             </div>
           )}
+
+          <MobileNavMenu items={navItems} />
         </div>
       </header>
 

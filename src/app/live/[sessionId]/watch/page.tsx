@@ -90,9 +90,19 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">{session.title}</h1>
-        <p className="text-muted-foreground text-sm">{AVAILABILITY_SUBTITLES[availability]}</p>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2.5">
+          {availability === 'live' && (
+            <span className="bg-live text-live-foreground inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold tracking-wide">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-white motion-safe:animate-pulse" />
+              LIVE
+            </span>
+          )}
+          <h1 className="min-w-0 truncate text-2xl font-extrabold content:text-3xl">{session.title}</h1>
+        </div>
+        {availability !== 'live' && (
+          <p className="text-muted-foreground text-sm">{AVAILABILITY_SUBTITLES[availability]}</p>
+        )}
       </div>
 
       <LiveViewerExperience

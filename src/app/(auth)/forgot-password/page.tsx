@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Logo } from '@/components/layout/logo'
 import { Card, CardContent } from '@/components/ui/card'
 import { ForgotPasswordForm } from '@/features/auth/components/forgot-password-form'
 
@@ -8,9 +9,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4 py-12">
       <div className="flex flex-col items-center gap-1.5">
-        <p className="text-xl font-extrabold tracking-tight">
-          Vint<span className="text-brand-amber">AI</span>
-        </p>
+        <Logo className="text-2xl" />
         <p className="text-muted-foreground text-center text-xs">
           Live wholesale vintage marketplace, UK & Europe
         </p>
