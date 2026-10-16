@@ -150,3 +150,26 @@ export interface ListingSuggestionsResponse {
   scope: 'direct' | 'alternatives'
   interpretation: SearchInterpretation | null
 }
+
+// One "similar item", as returned by public.similar_listings(): the same
+// public fields as a search hit, with the similarity score in place of
+// the search match fields.
+export type SimilarListingItem = Omit<ListingSearchItem, 'match_tier' | 'relevance'> & {
+  similarity: number
+}
+
+export interface SimilarListingsPage {
+  // The listing the results are similar to; null when the requested id is
+  // missing, malformed or not a public listing (then items is empty).
+  reference: { id: string; title: string } | null
+  items: SimilarListingItem[]
+  // Qualifying matches across all pages.
+  total: number
+  limit: number
+  offset: number
+}
+
+// As ListingSearchResult: a failure is never reported as "no similar items".
+export type SimilarListingsResult =
+  | { ok: true; data: SimilarListingsPage }
+  | { ok: false; error: 'invalid_input' | 'unavailable' }

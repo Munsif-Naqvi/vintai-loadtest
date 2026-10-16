@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { LISTING_GRADES } from '../validation/create-listing'
+import { publicListingItemSchema } from './public-listing-item-schema'
 import { listingSearchInputSchema, type ListingSearchInput } from '../validation/search-listings'
 import type { ListingSearchResult } from '../types'
 
@@ -26,20 +26,8 @@ export function buildSearchListingsArgs(input: ListingSearchInput) {
   }
 }
 
-// The function's documented response. Unknown keys are stripped, so even
-// if the function later returns more, only these fields leave this module.
-const searchItemSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  brand: z.string(),
-  category: z.string(),
-  price: z.number(),
-  declared_grade: z.enum(LISTING_GRADES),
-  status: z.enum(['Published', 'OutOfStock']),
-  available_quantity: z.number().int(),
-  pieces_per_bale: z.number().int(),
-  created_at: z.string(),
-  supplier_display_name: z.string().nullable(),
+// The function's documented response.
+const searchItemSchema = publicListingItemSchema.extend({
   match_tier: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
   relevance: z.number(),
 })

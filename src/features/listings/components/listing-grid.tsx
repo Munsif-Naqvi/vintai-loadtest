@@ -19,6 +19,8 @@ interface ListingGridProps {
   carouselLabel?: string
   // Listings presented in a live session right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
+  // Carousel only: grid columns from `lg` up (default 4).
+  desktopColumns?: 3 | 4
 }
 
 function BoxIcon() {
@@ -37,6 +39,7 @@ export function ListingGrid({
   mobileCarouselLimit,
   carouselLabel = "Listings",
   liveListingIds,
+  desktopColumns,
 }: ListingGridProps) {
   if (listings.length === 0) {
     return (
@@ -52,7 +55,11 @@ export function ListingGrid({
     // Cards are ~44% wide on phones so the next one peeks in, signalling
     // the row scrolls. The row scrolls itself; the page never does.
     return (
-      <ListingCarousel total={Math.min(listings.length, mobileCarouselLimit)} label={carouselLabel}>
+      <ListingCarousel
+        total={Math.min(listings.length, mobileCarouselLimit)}
+        label={carouselLabel}
+        desktopColumns={desktopColumns}
+      >
         {listings.map((listing, index) => (
           <div
             key={listing.id}

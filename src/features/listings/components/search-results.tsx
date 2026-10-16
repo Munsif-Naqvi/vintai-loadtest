@@ -14,7 +14,7 @@ interface SearchResultsProps {
   liveListingIds?: ReadonlySet<string>
 }
 
-function SearchIcon() {
+export function SearchIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
       <circle cx="10" cy="10" r="6" />
@@ -23,7 +23,7 @@ function SearchIcon() {
   )
 }
 
-function AlertIcon() {
+export function AlertIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M11 3l9 16H2L11 3z" />
@@ -41,14 +41,26 @@ function clearFiltersHref(state: ListingSearchUrlState) {
   return buildSearchHref({ query: state.query, sort: state.sort })
 }
 
-function SearchPagination({ state, page, total, limit }: { state: ListingSearchUrlState; page: number; total: number; limit: number }) {
+// Previous / Next for any paginated results; `hrefForPage` keeps the
+// rest of the URL state.
+export function ResultsPagination({
+  page,
+  total,
+  limit,
+  hrefForPage,
+}: {
+  page: number
+  total: number
+  limit: number
+  hrefForPage: (page: number) => string
+}) {
   const lastPage = Math.ceil(total / limit)
   if (lastPage <= 1) return null
 
   return (
     <nav aria-label="Search results pages" className="flex items-center justify-between gap-3 pt-2">
       {page > 1 ? (
-        <Link href={buildSearchHref(state, page - 1)} rel="prev" className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <Link href={hrefForPage(page - 1)} rel="prev" className={buttonVariants({ variant: "outline", size: "sm" })}>
           Previous
         </Link>
       ) : (
@@ -58,13 +70,19 @@ function SearchPagination({ state, page, total, limit }: { state: ListingSearchU
         Page {page} of {lastPage}
       </p>
       {page < lastPage ? (
-        <Link href={buildSearchHref(state, page + 1)} rel="next" className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <Link href={hrefForPage(page + 1)} rel="next" className={buttonVariants({ variant: "outline", size: "sm" })}>
           Next
         </Link>
       ) : (
         <span />
       )}
     </nav>
+  )
+}
+
+function SearchPagination({ state, page, total, limit }: { state: ListingSearchUrlState; page: number; total: number; limit: number }) {
+  return (
+    <ResultsPagination page={page} total={total} limit={limit} hrefForPage={(target) => buildSearchHref(state, target)} />
   )
 }
 

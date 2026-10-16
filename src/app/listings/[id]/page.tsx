@@ -1,10 +1,15 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
+import { getPublishedListingWithSupplier } from '@/features/listings/queries/get-published-listing-by-id'
 import { getListingMedia } from '@/features/listings/queries/get-listing-media'
+import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
+import { getMoreFromSupplier } from '@/features/listings/queries/get-more-from-supplier'
+import { getSimilarListings } from '@/features/listings/queries/get-similar-listings'
+import { LISTING_PAGE_SECTION_LIMIT } from '@/features/listings/validation/similar-listings'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { ListingDetail } from '@/features/listings/components/listing-detail'
-import { getLiveSessionPresentingListing } from '@/features/live-sessions/queries/get-live-listings'
+import { RelatedListings } from '@/features/listings/components/related-listings'
+import { getLiveSessionsByListing } from '@/features/live-sessions/queries/get-live-listings'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -17,25 +22,40 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
   const { id } = await params
 
   const supabase = await createClient()
-  const listing = await getPublishedListingById(supabase, id)
-
-  const viewerProfile = await getCurrentUserProfile()
+  const [found, viewerProfile] = await Promise.all([
+    getPublishedListingWithSupplier(supabase, id),
+    getCurrentUserProfile(),
+  ])
 
   // Missing, Draft and Archived all 404 the same way; OutOfStock resolves.
-  if (!listing) {
+  if (!found) {
     notFound()
   }
+  const { listing, supplierId } = found
 
-  const [media, liveSession] = await Promise.all([
+  // A fixed number of bounded queries, all in parallel. "More from this
+  // supplier" and "Similar items" are extras: a failure just leaves the
+  // section out.
+  const [media, liveSessionsByListing, moreFromSupplier, similar] = await Promise.all([
     getListingMedia(supabase, id),
-    getLiveSessionPresentingListing(supabase, id),
+    getLiveSessionsByListing(supabase),
+    getMoreFromSupplier(supabase, { supplierId, excludeListingId: listing.id, limit: LISTING_PAGE_SECTION_LIMIT }),
+    getSimilarListings(supabase, listing.id, { limit: LISTING_PAGE_SECTION_LIMIT }),
   ])
+
+  const moreFromSupplierListings = moreFromSupplier.ok ? moreFromSupplier.listings : []
+  const similarListings = similar.ok ? similar.data.items : []
+
+  // One cover lookup for every card in both sections.
+  const relatedIds = [...new Set([...moreFromSupplierListings, ...similarListings].map((item) => item.id))]
+  const relatedCovers = await getListingCoversByIds(supabase, relatedIds)
+  const publicUrl = (path: string) => supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl
+  const coverUrlByListingId = new Map(relatedCovers.map((cover) => [cover.listing_id, publicUrl(cover.storage_path)]))
 
   const mediaWithUrls = media.map((item) => ({
     id: item.id,
     isCover: item.is_cover,
-    publicUrl: supabase.storage.from(STORAGE_BUCKET).getPublicUrl(item.storage_path).data
-      .publicUrl,
+    publicUrl: publicUrl(item.storage_path),
   }))
 
   const cover = mediaWithUrls.find((item) => item.isCover) ?? mediaWithUrls[0] ?? null
@@ -47,7 +67,17 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       cover={cover}
       secondaryImages={secondaryImages}
       viewerRole={viewerProfile?.role ?? null}
-      liveSession={liveSession}
+      liveSession={liveSessionsByListing.get(listing.id) ?? null}
+      related={
+        <RelatedListings
+          listingId={listing.id}
+          supplier={{ id: supplierId, displayName: listing.supplier_display_name }}
+          moreFromSupplier={moreFromSupplierListings}
+          similar={similarListings}
+          coverUrlByListingId={coverUrlByListingId}
+          liveListingIds={new Set(liveSessionsByListing.keys())}
+        />
+      }
     />
   )
 }
