@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatPrice } from "@/lib/currency";
 import { OrderStatusPill } from "./order-status-pill";
@@ -8,6 +9,10 @@ import type { Order } from "../types";
 interface ResellerOrderListProps {
   orders: Order[];
   coverUrlByListingId: Map<string, string>;
+  // When filters are active, an empty list means "nothing matches", not
+  // "no orders yet"; resetHref clears them.
+  filtersActive?: boolean;
+  resetHref?: string;
 }
 
 function ReceiptIcon() {
@@ -34,7 +39,26 @@ function ReceiptIcon() {
 export function ResellerOrderList({
   orders,
   coverUrlByListingId,
+  filtersActive = false,
+  resetHref = "/reseller/orders",
 }: ResellerOrderListProps) {
+  if (orders.length === 0 && filtersActive) {
+    return (
+      <Card className="py-0">
+        <EmptyState
+          icon={<ReceiptIcon />}
+          title="No orders match these filters"
+          description="Try another status, or search for a different order number or item."
+          action={
+            <Link href={resetHref} className={buttonVariants({ variant: "outline" })}>
+              Clear filters
+            </Link>
+          }
+        />
+      </Card>
+    );
+  }
+
   if (orders.length === 0) {
     return (
       <EmptyState
@@ -55,6 +79,10 @@ export function ResellerOrderList({
 
   return (
     <Card className="divide-border divide-y overflow-hidden py-0">
+      <p className="text-muted-foreground px-5 py-2.5 text-xs" aria-live="polite">
+        {orders.length === 1 ? "1 order" : `${orders.length} orders`}
+        {filtersActive ? (orders.length === 1 ? " matches your filters" : " match your filters") : ""}
+      </p>
       {orders.map((order) => {
         const coverUrl = coverUrlByListingId.get(order.listing_id) ?? null;
         return (
