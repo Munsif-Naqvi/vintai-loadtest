@@ -97,7 +97,7 @@ export async function startLiveGradingJob(
  
   // Tell viewers grading started. Non-fatal: the job already exists.
   try {
-    await publishToLiveSessionChannel(supabase, liveSessionId, 'grading_started', {
+    await publishToLiveSessionChannel(liveSessionId, 'grading_started', {
       presentationId: activePresentation.id,
     })
   } catch (error) {

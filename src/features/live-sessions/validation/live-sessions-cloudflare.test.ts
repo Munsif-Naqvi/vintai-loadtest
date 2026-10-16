@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('@/lib/supabase/service-role', () => ({ createServiceRoleClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('@/lib/cloudflare/stream', () => ({
   createLiveInput: vi.fn(),
@@ -10,6 +11,7 @@ vi.mock('@/lib/cloudflare/stream', () => ({
 vi.mock('@/features/listings/queries/has-published-listing', () => ({ hasPublishedListing: vi.fn() }))
 
 import { createClient } from '../../../lib/supabase/server'
+import { createServiceRoleClient } from '../../../lib/supabase/service-role'
 import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
 import { createLiveInput, deleteLiveInput } from '../../../lib/cloudflare/stream'
 import { hasPublishedListing } from '../../../features/listings/queries/has-published-listing'
@@ -65,7 +67,11 @@ function makeSupabase({
     insert: () => Promise.resolve(insertResult ?? { data: null, error: null }),
   }))
 
-  return { auth, rpc, from }
+  const supabase = { auth, rpc, from }
+  // Lifecycle writes (status/started_at/cloudflare_stream_id) go through
+  // the service role; the same mock stands in for both clients.
+  vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+  return supabase
 }
 
 beforeEach(() => {
@@ -103,6 +109,31 @@ describe('startLiveSession — Cloudflare integration', () => {
     if (result.success) {
       expect(result.ingest.rtmpsStreamKey).toBe('stream-key-abc')
     }
+  })
+
+  it('writes status/started_at/cloudflare_stream_id with the service role (clients have no UPDATE privilege on live_sessions)', async () => {
+    vi.mocked(getProfileById).mockResolvedValue(VERIFIED_SUPPLIER as any)
+    vi.mocked(createLiveInput).mockResolvedValue(SAMPLE_LIVE_INPUT as any)
+
+    const userClient = makeSupabase({
+      selectResult: {
+        data: { id: 'session-1', status: 'Scheduled', scheduled_start_at: WITHIN_WINDOW, cloudflare_stream_id: null },
+        error: null,
+      },
+    })
+    const update = vi.fn(() => ({
+      eq: () => ({ eq: () => ({ eq: () => ({ gte: () => ({ select: () => Promise.resolve({ data: [{ id: 'session-1' }], error: null }) }) }) }) }),
+    }))
+    const serviceClient = { from: vi.fn(() => ({ update })) }
+    vi.mocked(createClient).mockResolvedValue(userClient as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(serviceClient as any)
+
+    const result = await startLiveSession('session-1', null, new FormData())
+
+    expect(result.success).toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'Live', cloudflare_stream_id: 'cf-uid-123' })
+    )
   })
 
   it('4: Cloudflare creation failure prevents Live (no DB write attempted)', async () => {

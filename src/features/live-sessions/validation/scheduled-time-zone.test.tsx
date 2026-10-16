@@ -86,8 +86,10 @@ describe('1/7. scheduling stores the intended instant', () => {
       title: 'Denim',
       scheduled_start_at: '2026-10-20T14:05:00.000Z',
       scheduled_time_zone: KARACHI,
-      status: 'Scheduled',
     })
+    // status takes its 'Scheduled' default: clients have no INSERT
+    // privilege on status (a client-inserted 'Live' row is refused).
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('status')
   })
 
   it('stores the same instant whichever zone the server runs in', async () => {

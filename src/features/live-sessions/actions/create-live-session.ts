@@ -53,14 +53,14 @@ export async function createLiveSession(
     }
   }
 
-  // supplier_id and status never come from client input; the other
-  // columns use their NULL defaults.
+  // supplier_id never comes from client input. status takes its
+  // 'Scheduled' default (clients have no INSERT privilege on status); the
+  // other columns use their NULL defaults.
   const { error } = await supabase.from('live_sessions').insert({
     supplier_id: user.id,
     title: parsed.data.title,
     scheduled_start_at: parsed.data.scheduled_start_at.toISOString(),
     scheduled_time_zone: parsed.data.scheduled_time_zone,
-    status: 'Scheduled',
   })
 
   if (error) {

@@ -47,7 +47,6 @@ describe('startLiveGradingJob — grading_started broadcast (reseller live-viewe
  
     expect(result).toEqual({ success: true, gradingJobId: 'job-123', presentationId: 'presentation-A' })
     expect(publishToLiveSessionChannel).toHaveBeenCalledWith(
-      supabase,
       'session-1',
       'grading_started',
       { presentationId: 'presentation-A' }

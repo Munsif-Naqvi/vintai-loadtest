@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createLiveInput, deleteLiveInput } from '@/lib/cloudflare/stream'
 import { hasPublishedListing } from '@/features/listings/queries/has-published-listing'
@@ -128,9 +129,14 @@ export async function startLiveSession(
   const nowIso = now.toISOString()
   const graceWindowStartIso = graceWindowStart.toISOString()
 
-  // The WHERE conditions are the real authorization boundary; the reads
-  // above are for friendly errors and the Cloudflare decision.
-  const { data: updated, error: updateError } = await supabase
+  // Service role: clients can't write status/started_at/
+  // cloudflare_stream_id (a client-chosen stream id would expose another
+  // supplier's ingest credentials). Verification and the go-live gate
+  // were checked above; the WHERE conditions remain the ownership/state
+  // boundary.
+  const serviceClient = createServiceRoleClient()
+
+  const { data: updated, error: updateError } = await serviceClient
     .from('live_sessions')
     .update({ status: 'Live', started_at: nowIso, cloudflare_stream_id: cloudflareStreamId })
     .eq('id', sessionId)

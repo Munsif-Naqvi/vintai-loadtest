@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('@/lib/supabase/service-role', () => ({ createServiceRoleClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('@/lib/cloudflare/stream', () => ({ createLiveInput: vi.fn(), deleteLiveInput: vi.fn() }))
 vi.mock('@/features/listings/queries/has-published-listing', () => ({ hasPublishedListing: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { createClient } from '../../../lib/supabase/server'
+import { createServiceRoleClient } from '../../../lib/supabase/service-role'
 import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
 import { createLiveInput } from '../../../lib/cloudflare/stream'
 import { hasPublishedListing } from '../../../features/listings/queries/has-published-listing'
@@ -25,12 +27,16 @@ function makeFormData(title = 'My Live Session') {
 }
 
 function makeSupabase() {
-  return {
+  const supabase = {
     auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'supplier-1' } } }) },
     from: vi.fn(() => ({
       insert: vi.fn().mockResolvedValue({ error: null }),
     })),
   }
+  // The Live-session insert goes through the service role; the same mock
+  // stands in for both clients.
+  vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+  return supabase
 }
 
 beforeEach(() => {

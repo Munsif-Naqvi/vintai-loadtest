@@ -20,7 +20,15 @@ A supplier's own verification status is visible to them but never used to select
 Used for: order status transitions (`ship_order`, `complete_order`), `present_listing()`, live-session expiry (`expire_overdue_live_sessions`), grading-job media capture. The function itself checks ownership/eligibility internally (often via `auth.uid()` against a joined table), and the actual state change is a single atomic conditional `UPDATE` — never a separate read, decide, then write. This is what makes these RPCs safe under concurrency: two simultaneous calls can't both "win," and a call against an already-transitioned row simply matches zero rows rather than corrupting anything.
 
 **2. Plain RLS-backed access — where RLS alone already correctly scopes the operation.**
-Used for: most `_select_*` policies, GMV aggregation (`get_supplier_monthly_gmv`, deliberately `SECURITY INVOKER` — it has *zero* elevated privilege; if RLS would hide a row from the calling supplier, the function can't see it either), `presentations`' own simple insert/update. Prefer this pattern when the operation is a plain read or a single-row write with no multi-step transition involved — it's the simpler, more auditable option, and several RPCs in this codebase were deliberately kept as plain RLS rather than promoted to `SECURITY DEFINER` for exactly this reason.
+Used for: most `_select_*` policies, GMV aggregation (`get_supplier_monthly_gmv`, deliberately `SECURITY INVOKER` — it has *zero* elevated privilege; if RLS would hide a row from the calling supplier, the function can't see it either). Prefer this pattern when the operation is a plain read or a single-row write with no multi-step transition involved — it's the simpler, more auditable option, and several RPCs in this codebase were deliberately kept as plain RLS rather than promoted to `SECURITY DEFINER` for exactly this reason.
+
+**RLS scopes rows, not columns.** An ownership-only UPDATE policy lets the owner write *every* column of their row through the REST API, so column privileges matter as much as the policy (security review, 2026-10-16, `20261016180000_security_hardening.sql`):
+- `users`: clients may only update `display_name` and `avatar_url`. `role`, `status` and `supplier_verification_status` are never client-writable — verification is granted by an operator, not the user.
+- `live_sessions`: clients may only insert `supplier_id`, `title`, `scheduled_start_at`, `scheduled_time_zone` (status defaults to `Scheduled`) and may not update any column directly. Lifecycle columns (`status`, `started_at`, `cloudflare_stream_id`, `broadcast_*`, `startup_extended_at`) are written only by the start/go-live actions via the service role, or by `SECURITY DEFINER` RPCs (`end_live_session`, `record_broadcast_heartbeat`, `extend_broadcast_startup`, `expire_overdue_live_sessions`).
+- `presentations`: no client writes at all; `present_listing()` (`SECURITY DEFINER`) is the only writer.
+- Realtime `live-session:*` channels: anyone may subscribe, only the server (service role) publishes — never a client, including the session's own supplier.
+
+When adding a column, decide explicitly whether a client may write it.
 
 **Never weaken an existing RLS policy to make a new feature convenient.** If a feature seems to require loosening RLS, that's a signal to reconsider the RPC/query design, not the policy.
 

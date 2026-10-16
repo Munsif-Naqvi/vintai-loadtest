@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createLiveInput, deleteLiveInput } from '@/lib/cloudflare/stream'
 import { hasPublishedListing } from '@/features/listings/queries/has-published-listing'
@@ -75,7 +76,12 @@ export async function goLiveNow(
 
   const nowIso = new Date().toISOString()
 
-  const { error: insertError } = await supabase.from('live_sessions').insert({
+  // Service role: clients can only insert Scheduled sessions and never
+  // set cloudflare_stream_id. Verification and the go-live gate were
+  // checked above; supplier_id is the authenticated user.
+  const serviceClient = createServiceRoleClient()
+
+  const { error: insertError } = await serviceClient.from('live_sessions').insert({
     supplier_id: user.id,
     title: parsed.data.title,
     status: 'Live',

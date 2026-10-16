@@ -1,7 +1,8 @@
-import { createClient } from '@/lib/supabase/server'
 import { publishToLiveSessionChannel } from '@/features/live-sessions/realtime/publish-to-live-session-channel'
 import type { GradingJobResult } from '../types'
 
+// Callers must have verified ownership of the grading job first.
+//
 // Broadcast, not postgres_changes: postgres_changes respects table RLS,
 // and grading_jobs is only readable by its owner. Granting viewers SELECT
 // would expose every job's full detail. Broadcast needs no table access.
@@ -15,8 +16,7 @@ export async function broadcastGradingResult(
   gradingJobId: string,
   result: GradingJobResult
 ): Promise<void> {
-  const supabase = await createClient()
-  await publishToLiveSessionChannel(supabase, liveSessionId, 'grading_result', {
+  await publishToLiveSessionChannel(liveSessionId, 'grading_result', {
     presentationId,
     gradingJobId,
     result,

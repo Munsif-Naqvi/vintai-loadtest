@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+vi.mock('../../../lib/supabase/service-role', () => ({ createServiceRoleClient: vi.fn() }))
 vi.mock('../../../lib/supabase/server', () => ({ createClient: vi.fn() }))
 
+import { createServiceRoleClient } from '../../../lib/supabase/service-role'
 import { createClient } from '../../../lib/supabase/server'
 import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 
@@ -15,27 +17,22 @@ function makeSupabaseWithChannel(subscribeStatus: string = 'SUBSCRIBED') {
     send,
   }
   const removeChannel = vi.fn().mockResolvedValue(undefined)
-  const realtime = { setAuth: vi.fn() }
-  const auth = {
-    getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'token-123' } } }),
-  }
   const supabase = {
     channel: vi.fn(() => channel),
     removeChannel,
-    realtime,
-    auth,
   }
-  return { supabase, channel, send, removeChannel, realtime, auth }
+  return { supabase, channel, send, removeChannel }
 }
 
 beforeEach(() => {
+  vi.mocked(createServiceRoleClient).mockReset()
   vi.mocked(createClient).mockReset()
 })
 
 describe('broadcastSessionEnded', () => {
   it('publishes a session_ended event on the correct session-scoped private channel', async () => {
-    const { supabase, channel, send } = makeSupabaseWithChannel()
-    vi.mocked(createClient).mockResolvedValue(supabase as any)
+    const { supabase, send } = makeSupabaseWithChannel()
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
 
     await broadcastSessionEnded('session-1')
 
@@ -49,33 +46,23 @@ describe('broadcastSessionEnded', () => {
     })
   })
 
-  it('propagates the authenticated session to Realtime before publishing (required for the RLS INSERT policy to see this caller as authenticated)', async () => {
-    const { supabase, realtime, auth } = makeSupabaseWithChannel()
-    vi.mocked(createClient).mockResolvedValue(supabase as any)
+  it('publishes with the service role, never the signed-in user (clients have no realtime.messages INSERT policy)', async () => {
+    const { supabase } = makeSupabaseWithChannel()
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
 
     await broadcastSessionEnded('session-1')
 
-    expect(auth.getSession).toHaveBeenCalled()
-    expect(realtime.setAuth).toHaveBeenCalledWith('token-123')
+    expect(createServiceRoleClient).toHaveBeenCalled()
+    expect(createClient).not.toHaveBeenCalled()
   })
 
   it('cleans up the channel even if subscribe fails, and throws rather than silently succeeding', async () => {
     const { supabase, send, removeChannel } = makeSupabaseWithChannel('CHANNEL_ERROR')
-    vi.mocked(createClient).mockResolvedValue(supabase as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
 
     await expect(broadcastSessionEnded('session-1')).rejects.toThrow()
 
     expect(send).not.toHaveBeenCalled()
     expect(removeChannel).toHaveBeenCalled()
-  })
-
-  it('does not call realtime.setAuth when there is no active session (e.g. an already-expired cookie)', async () => {
-    const { supabase, realtime, auth } = makeSupabaseWithChannel()
-    auth.getSession.mockResolvedValue({ data: { session: null } })
-    vi.mocked(createClient).mockResolvedValue(supabase as any)
-
-    await broadcastSessionEnded('session-1')
-
-    expect(realtime.setAuth).not.toHaveBeenCalled()
   })
 })

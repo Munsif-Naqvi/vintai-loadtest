@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { createLiveInput, deleteLiveInput } from './stream'
+import { createLiveInput, deleteLiveInput, getLiveInput } from './stream'
 
 const originalFetch = global.fetch
 
@@ -20,28 +20,28 @@ describe('createLiveInput', () => {
       json: async () => ({
         success: true,
         result: {
-          uid: 'cf-uid-1',
+          uid: '0123456789abcdef0123456789abcdef',
           rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
           rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
-          webRTC: { url: 'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/publish' },
-          webRTCPlayback: { url: 'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/play' },
+          webRTC: { url: 'https://customer-x.cloudflarestream.com/0123456789abcdef0123456789abcdef/webRTC/publish' },
+          webRTCPlayback: { url: 'https://customer-x.cloudflarestream.com/0123456789abcdef0123456789abcdef/webRTC/play' },
         },
       }),
     } as any)
 
     const result = await createLiveInput('test session')
 
-    expect(result.uid).toBe('cf-uid-1')
+    expect(result.uid).toBe('0123456789abcdef0123456789abcdef')
     expect(result.ingest.rtmpsUrl).toBe('rtmps://example/live')
     expect(result.ingest.rtmpsStreamKey).toBe('key-rtmps')
     expect(result.ingest.webRtcPublishUrl).toBe(
-      'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/publish'
+      'https://customer-x.cloudflarestream.com/0123456789abcdef0123456789abcdef/webRTC/publish'
     )
     expect(result.ingest.hlsManifestUrl).toBe(
-      'https://customer-x.cloudflarestream.com/cf-uid-1/manifest/video.m3u8'
+      'https://customer-x.cloudflarestream.com/0123456789abcdef0123456789abcdef/manifest/video.m3u8'
     )
     expect(result.ingest.webRtcPlaybackUrl).toBe(
-      'https://customer-x.cloudflarestream.com/cf-uid-1/webRTC/play'
+      'https://customer-x.cloudflarestream.com/0123456789abcdef0123456789abcdef/webRTC/play'
     )
   })
 
@@ -51,7 +51,7 @@ describe('createLiveInput', () => {
       json: async () => ({
         success: true,
         result: {
-          uid: 'cf-uid-1',
+          uid: '0123456789abcdef0123456789abcdef',
           rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
           rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
         },
@@ -70,7 +70,7 @@ describe('createLiveInput', () => {
       json: async () => ({
         success: true,
         result: {
-          uid: 'cf-uid-1',
+          uid: '0123456789abcdef0123456789abcdef',
           rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
           rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
         },
@@ -88,7 +88,7 @@ describe('createLiveInput', () => {
       json: async () => ({
         success: true,
         result: {
-          uid: 'cf-uid-1',
+          uid: '0123456789abcdef0123456789abcdef',
           rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
           rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
         },
@@ -106,7 +106,7 @@ describe('createLiveInput', () => {
 
     const [putUrl, putInit] = vi.mocked(global.fetch).mock.calls[1]
     expect((putInit as RequestInit).method).toBe('PUT')
-    expect(putUrl).toContain('/live_inputs/cf-uid-1')
+    expect(putUrl).toContain('/live_inputs/0123456789abcdef0123456789abcdef')
 
     const putBody = JSON.parse((putInit as RequestInit).body as string)
     expect(putBody.recording).toEqual({ mode: 'automatic' })
@@ -120,7 +120,7 @@ describe('createLiveInput', () => {
         json: async () => ({
           success: true,
           result: {
-            uid: 'cf-uid-1',
+            uid: '0123456789abcdef0123456789abcdef',
             rtmps: { url: 'rtmps://example/live', streamKey: 'key-rtmps' },
             rtmp: { url: 'rtmp://example/live', streamKey: 'key-rtmp' },
           },
@@ -133,7 +133,7 @@ describe('createLiveInput', () => {
 
     const result = await createLiveInput('test session')
 
-    expect(result.uid).toBe('cf-uid-1')
+    expect(result.uid).toBe('0123456789abcdef0123456789abcdef')
   })
 
   it('throws when Cloudflare returns success: false', async () => {
@@ -176,7 +176,7 @@ describe('deleteLiveInput', () => {
       json: async () => ({ success: true }),
     } as any)
 
-    await expect(deleteLiveInput('cf-uid-1')).resolves.toBeUndefined()
+    await expect(deleteLiveInput('0123456789abcdef0123456789abcdef')).resolves.toBeUndefined()
   })
 
   it('throws when Cloudflare rejects the deletion', async () => {
@@ -185,6 +185,16 @@ describe('deleteLiveInput', () => {
       json: async () => ({ success: false }),
     } as any)
 
-    await expect(deleteLiveInput('cf-uid-1')).rejects.toThrow()
+    await expect(deleteLiveInput('0123456789abcdef0123456789abcdef')).rejects.toThrow()
+  })
+
+  it('refuses a malformed uid without calling Cloudflare (no path traversal to other Stream endpoints)', async () => {
+    vi.mocked(global.fetch).mockClear()
+
+    await expect(deleteLiveInput('../0123456789abcdef0123456789abcdef')).rejects.toThrow(
+      'Invalid Cloudflare live input id.'
+    )
+    await expect(getLiveInput('cf-uid-1')).rejects.toThrow('Invalid Cloudflare live input id.')
+    expect(global.fetch).not.toHaveBeenCalled()
   })
 })

@@ -1,26 +1,22 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 
-// Shared publisher for the private 'live-session:{id}' channel. The
-// realtime.messages RLS policy checks topic + ownership, not event
-// name, so it covers every event sent here.
+// Shared publisher for the private 'live-session:{id}' channel.
+//
+// Server-only, and published with the service role: realtime.messages
+// has no client INSERT policy, so no browser (not even the session's own
+// supplier) can publish on this channel. That is what stops a supplier
+// forging a 'grading_result' for their own item. Callers must establish
+// ownership (or, for expiry, that the transition really happened) before
+// publishing.
 export async function publishToLiveSessionChannel(
-  supabase: SupabaseClient,
   liveSessionId: string,
   event: string,
   payload: Record<string, unknown>
 ): Promise<void> {
-  // The server client's Realtime socket doesn't carry the user's token
-  // automatically; without this, auth.uid() is null in the RLS policy and
-  // the publish is silently rejected.
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
+  const supabase = createServiceRoleClient()
 
-  if (session?.access_token) {
-    supabase.realtime.setAuth(session.access_token)
-  }
-
-  // private: true is required for the realtime.messages RLS policies to apply.
+  // private: true is required for the realtime.messages RLS policies
+  // (viewer subscribe) to apply to this channel.
   const channel = supabase.channel(`live-session:${liveSessionId}`, {
     config: { private: true },
   })

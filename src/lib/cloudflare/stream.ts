@@ -19,6 +19,19 @@ function getCloudflareCredentials() {
   return { apiToken, accountId }
 }
 
+// Cloudflare live input UIDs are 32 lowercase hex characters. Checked
+// before a UID is put into an API path, so a stored value like
+// '../<video_uid>' can never reach a different Stream endpoint with our
+// API token.
+const LIVE_INPUT_UID_PATTERN = /^[0-9a-f]{32}$/
+
+function liveInputUrl(accountId: string, uid: string): string {
+  if (!LIVE_INPUT_UID_PATTERN.test(uid)) {
+    throw new Error('Invalid Cloudflare live input id.')
+  }
+  return `${CLOUDFLARE_API_BASE}/accounts/${accountId}/stream/live_inputs/${uid}`
+}
+
 export interface CloudflareIngest {
   rtmpsUrl: string
   rtmpsStreamKey: string
@@ -120,7 +133,7 @@ async function setLiveInputPlaybackSettings(uid: string): Promise<void> {
   const { apiToken, accountId } = getCloudflareCredentials()
 
   const response = await fetch(
-    `${CLOUDFLARE_API_BASE}/accounts/${accountId}/stream/live_inputs/${uid}`,
+    liveInputUrl(accountId, uid),
     {
       method: 'PUT',
       headers: {
@@ -146,7 +159,7 @@ export async function getLiveInput(uid: string): Promise<CloudflareLiveInput> {
   const { apiToken, accountId } = getCloudflareCredentials()
 
   const response = await fetch(
-    `${CLOUDFLARE_API_BASE}/accounts/${accountId}/stream/live_inputs/${uid}`,
+    liveInputUrl(accountId, uid),
     {
       headers: {
         Authorization: `Bearer ${apiToken}`,
@@ -182,7 +195,7 @@ export async function deleteLiveInput(uid: string): Promise<void> {
   const { apiToken, accountId } = getCloudflareCredentials()
 
   const response = await fetch(
-    `${CLOUDFLARE_API_BASE}/accounts/${accountId}/stream/live_inputs/${uid}`,
+    liveInputUrl(accountId, uid),
     {
       method: 'DELETE',
       headers: {
