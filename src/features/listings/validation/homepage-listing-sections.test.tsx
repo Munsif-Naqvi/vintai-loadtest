@@ -18,6 +18,7 @@ import {
 } from '../queries/get-homepage-listing-sections'
 import { HomepageListingSections } from '../components/homepage-listing-sections'
 import { ListingGridSkeleton } from '../components/listing-grid-skeleton'
+import { firstVisibleIndex } from '../components/listing-carousel'
 
 type Category = (typeof LISTING_CATEGORIES)[number]
 
@@ -246,7 +247,8 @@ describe('HomepageListingSections: rendering', () => {
     expect(newArrivalsLink).toBeGreaterThan(html.lastIndexOf('New Arrivals-1'))
     expect(newArrivalsLink).toBeLessThan(html.indexOf('>Jackets &amp; Coats</h2>'))
     expect(html.indexOf('href="/listings?category=Jackets+%26+Coats"')).toBeGreaterThan(html.lastIndexOf('Jackets &amp; Coats-1'))
-    expect(html).toContain('View all<span class="sr-only"> Jackets &amp; Coats</span>')
+    expect(html).toContain('>View All New Arrivals</a>')
+    expect(html).toContain('>View All Jackets &amp; Coats</a>')
   })
 
   it('renders category sections in the given order with their own headings', () => {
@@ -285,5 +287,62 @@ describe('HomepageListingSections: rendering', () => {
     expect(html.match(/hidden sm:flex/g)).toHaveLength(3)
     // The /listings skeleton is unchanged.
     expect(renderToStaticMarkup(<ListingGridSkeleton />)).toContain('grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4')
+  })
+})
+
+describe('Mobile carousel controls and View All button', () => {
+  const html = () =>
+    render({ newArrivals: section('New Arrivals', 12, '/listings?sort=newest'), categories: [], failedCategories: [] })
+
+  it('hides the scrollbar but keeps the row scrollable', () => {
+    expect(html()).toContain('class="scrollbar-none flex snap-x snap-proximity gap-3 overflow-x-auto')
+  })
+
+  it('renders ‹ counter › in that order, centred, mobile only, under the row', () => {
+    const out = html()
+    const controls = out.match(/<div class="flex items-center justify-center gap-0.5 sm:hidden">.*?<\/div>/)![0]
+    const prev = controls.indexOf('aria-label="Previous New Arrivals listing"')
+    const counter = controls.indexOf('aria-live="polite"')
+    const next = controls.indexOf('aria-label="Next New Arrivals listing"')
+    expect(prev).toBeGreaterThan(-1)
+    expect(counter).toBeGreaterThan(prev)
+    expect(next).toBeGreaterThan(counter)
+    expect(controls).toContain('‹')
+    expect(controls).toContain('›')
+    // After the last card, before the View All button.
+    expect(out.indexOf(controls)).toBeGreaterThan(out.lastIndexOf('New Arrivals-11'))
+    expect(out.indexOf(controls)).toBeLessThan(out.indexOf('>View All New Arrivals</a>'))
+  })
+
+  it('counter starts at 1 of the mobile card count (5 of 12 fetched); previous starts disabled', () => {
+    const out = html()
+    expect(out).toContain('<span class="sr-only">Showing listing </span>1<span aria-hidden="true"> / </span><span class="sr-only"> of </span>5</p>')
+    expect(out).toMatch(/<button type="button" disabled="" aria-label="Previous New Arrivals listing"/)
+    expect(out).toMatch(/<button type="button" aria-label="Next New Arrivals listing"/)
+  })
+
+  it('no controls for a single card', () => {
+    const out = render({ newArrivals: section('New Arrivals', 1), categories: [], failedCategories: [] })
+    expect(out).not.toContain('Previous New Arrivals listing')
+  })
+
+  it('View All is a compact, centred, primary (green) button, not full width', () => {
+    const link = html().match(/<a [^>]*href="\/listings\?sort=newest">View All New Arrivals<\/a>/)![0]
+    expect(link).toContain('bg-primary text-primary-foreground')
+    expect(link).toContain('self-center')
+    expect(link).toContain('h-8')
+    expect(link).toContain('px-3.5')
+    expect(link).not.toContain('px-2.5') // merged away, not duplicated
+    expect(link).not.toContain('w-full')
+  })
+
+  it('position = the first card more than half in view, 1-based', () => {
+    const lefts = [0, 160, 320, 480, 640] // 148px cards + 12px gap
+    expect(firstVisibleIndex(lefts, 148, 0)).toBe(1)
+    expect(firstVisibleIndex(lefts, 148, 73)).toBe(1)
+    expect(firstVisibleIndex(lefts, 148, 75)).toBe(2)
+    expect(firstVisibleIndex(lefts, 148, 160)).toBe(2)
+    expect(firstVisibleIndex(lefts, 148, 480)).toBe(4)
+    expect(firstVisibleIndex(lefts, 148, 10_000)).toBe(5)
   })
 })

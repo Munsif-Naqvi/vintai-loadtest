@@ -129,7 +129,7 @@ export function SearchFilterChips({ state, defaultOpenPanel = null }: SearchFilt
       <div
         role="group"
         aria-label="Filters and sorting"
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
         {chipButton('category', state.category ?? 'Category', state.category !== null)}
         {chipButton('grade', state.grade ? `Grade ${state.grade}` : 'Grade', state.grade !== null)}

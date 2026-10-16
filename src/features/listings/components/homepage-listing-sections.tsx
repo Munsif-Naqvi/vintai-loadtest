@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { cn } from "@/utils/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { ListingGrid } from "./listing-grid"
 import {
@@ -14,10 +15,11 @@ interface HomepageListingSectionsProps {
   coverUrlByListingId: Map<string, string>
 }
 
+// Compact, centred primary (green) button; the label names the section.
 function ViewAllLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className={buttonVariants({ variant: "outline", className: "self-start" })}>
-      View all<span className="sr-only"> {label}</span>
+    <Link href={href} className={cn(buttonVariants(), "self-center px-3.5 text-[0.8rem] font-semibold")}>
+      View All {label}
     </Link>
   )
 }
@@ -45,6 +47,7 @@ function ListingSection({
         listings={section.listings}
         coverUrlByListingId={coverUrlByListingId}
         mobileCarouselLimit={HOMEPAGE_MOBILE_LIMIT}
+        carouselLabel={section.title}
       />
       <ViewAllLink href={section.viewAllHref} label={section.title} />
     </section>

@@ -1,6 +1,7 @@
 import { cn } from "@/utils/utils"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ListingCard } from "./listing-card"
+import { ListingCarousel } from "./listing-carousel"
 import type { ListingCardData } from "../types"
 
 interface ListingGridProps {
@@ -14,6 +15,8 @@ interface ListingGridProps {
   // scrollable row of at most this many (the rest are hidden there); from
   // `sm` up, the catalogue's normal grid with every card.
   mobileCarouselLimit?: number
+  // Names the carousel and its controls for assistive tech.
+  carouselLabel?: string
 }
 
 function BoxIcon() {
@@ -25,7 +28,7 @@ function BoxIcon() {
   )
 }
 
-export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCarouselLimit }: ListingGridProps) {
+export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCarouselLimit, carouselLabel = "Listings" }: ListingGridProps) {
   if (listings.length === 0) {
     return (
       <EmptyState
@@ -37,10 +40,10 @@ export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCaro
   }
 
   if (mobileCarouselLimit !== undefined) {
+    // Cards are ~44% wide on phones so the next one peeks in, signalling
+    // the row scrolls. The row scrolls itself; the page never does.
     return (
-      // Cards are ~44% wide on phones so the next one peeks in, signalling
-      // the row scrolls. The row scrolls itself; the page never does.
-      <div className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
+      <ListingCarousel total={Math.min(listings.length, mobileCarouselLimit)} label={carouselLabel}>
         {listings.map((listing, index) => (
           <div
             key={listing.id}
@@ -52,7 +55,7 @@ export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCaro
             <ListingCard listing={listing} coverUrl={coverUrlByListingId.get(listing.id) ?? null} />
           </div>
         ))}
-      </div>
+      </ListingCarousel>
     )
   }
 
