@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { ListingGrid } from "./listing-grid"
 import { buildSearchHref, type ListingSearchUrlState } from "../validation/search-listings"
 import type { SearchPageView } from "../queries/get-search-page-data"
+import { describeAlternatives } from "./search-alternatives-copy"
 
 interface SearchResultsProps {
   view: SearchPageView
@@ -107,6 +108,29 @@ export function SearchResults({ view, state, page, coverUrlByListingId }: Search
           </p>
           <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} />
           <SearchPagination state={state} page={page} total={total} limit={limit} />
+        </div>
+      )
+    }
+
+    case "alternatives": {
+      const copy = describeAlternatives(state.query ?? "", view.interpretation)
+      const { items, total, offset, limit } = view.page
+      return (
+        <div className="flex flex-col gap-6">
+          <EmptyState icon={<SearchIcon />} title={copy.title} className="py-8" />
+          <section aria-labelledby="search-alternatives-heading" className="flex flex-col gap-3">
+            <div>
+              <h2 id="search-alternatives-heading" className="text-base font-bold">
+                {copy.heading}
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                {copy.description} {total === 1 ? "1 listing" : `${total} listings`}
+                {total > items.length ? ` \u00b7 showing ${offset + 1}\u2013${offset + items.length}` : ""}
+              </p>
+            </div>
+            <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} />
+            <SearchPagination state={state} page={page} total={total} limit={limit} />
+          </section>
         </div>
       )
     }

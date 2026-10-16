@@ -10,6 +10,7 @@ import {
   normalizeSearchQuery,
   type ListingSearchUrlState,
 } from '../validation/search-listings'
+import { describeAlternatives } from './search-alternatives-copy'
 import {
   nextActiveIndex,
   resolveEnter,
@@ -46,9 +47,12 @@ function statusMessage(state: SuggestState): string {
     case 'error':
       return 'Suggestions are unavailable right now. Press Enter to search all listings.'
     case 'ready':
-      return state.suggestions.length === 0
-        ? 'No quick matches. Press Enter to search all listings.'
-        : `${state.suggestions.length} ${state.suggestions.length === 1 ? 'suggestion' : 'suggestions'} available.`
+      if (state.suggestions.length === 0) return 'No quick matches. Press Enter to search all listings.'
+      if (state.scope === 'alternatives' && state.interpretation) {
+        const copy = describeAlternatives(state.query, state.interpretation)
+        return `${copy.title}. ${copy.heading}: ${state.suggestions.length} available.`
+      }
+      return `${state.suggestions.length} ${state.suggestions.length === 1 ? 'suggestion' : 'suggestions'} available.`
   }
 }
 
@@ -68,6 +72,12 @@ export function ListingSearchBox({ baseState, initialQuery = null, size = 'defau
   const { state, update } = useListingSuggestions(fetchSuggestions)
 
   const suggestions = state.status === 'ready' || state.status === 'loading' ? state.suggestions : []
+  // Alternatives (near-misses) get a heading so they can't be mistaken for
+  // matches of the full query, e.g. other brands' hoodies for "puma hoodies".
+  const alternativesCopy =
+    state.status === 'ready' && state.scope === 'alternatives' && state.interpretation && suggestions.length > 0
+      ? describeAlternatives(state.query, state.interpretation)
+      : null
   const showList = open && state.status !== 'idle'
   // Suggestions, then one "Search all listings" option.
   const optionCount = showList ? suggestions.length + 1 : 0
@@ -189,6 +199,12 @@ export function ListingSearchBox({ baseState, initialQuery = null, size = 'defau
         hidden={!showList}
         className="bg-popover text-popover-foreground border-border absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-lg border p-1 shadow-lg"
       >
+        {alternativesCopy && (
+          <li role="presentation" className="px-3 pt-2 pb-1 text-xs">
+            <span className="block font-semibold">{alternativesCopy.title}</span>
+            <span className="text-muted-foreground block">{alternativesCopy.heading}</span>
+          </li>
+        )}
         {suggestions.map((suggestion, index) => (
           <li
             key={suggestion.id}
@@ -205,7 +221,10 @@ export function ListingSearchBox({ baseState, initialQuery = null, size = 'defau
             )}
           >
             <span className="min-w-0">
-              <span className="block truncate font-medium">{suggestion.title}</span>
+              <span className="block truncate font-medium">
+                {suggestion.title}
+                {alternativesCopy && <span className="sr-only"> (alternative, not a match for the full search)</span>}
+              </span>
               <span className="text-muted-foreground block truncate text-xs">
                 {suggestion.brand} &middot; {suggestion.category}
                 {suggestion.status === 'OutOfStock' ? ' · Sold out' : ''}

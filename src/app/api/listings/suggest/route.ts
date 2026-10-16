@@ -2,9 +2,15 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { searchListings } from '@/features/listings/queries/search-listings'
 import { suggestQuerySchema, toSuggestInput } from '@/features/listings/validation/search-listings'
-import type { ListingSuggestion } from '@/features/listings/types'
+import type { ListingSearchItem, ListingSuggestion, ListingSuggestionsResponse } from '@/features/listings/types'
 
 // Autocomplete suggestions for the shared listing search box.
+//
+// Direct suggestions satisfy the whole query (a named brand must be the
+// listing's brand). Only when there are none does it return alternatives
+// (e.g. other brands' hoodies for "puma hoodies"), flagged with
+// scope: 'alternatives' so the box labels them; the two are never mixed.
+// This is the same decision the /listings page makes.
 //
 // Same matching as the results page: the shared searchListings() module
 // and public.search_listings(), with the autocomplete input (relevance,
@@ -25,14 +31,33 @@ export async function GET(request: Request) {
   }
 
   const supabase = await createClient()
-  const result = await searchListings(supabase, toSuggestInput(parsed.data))
+  const input = toSuggestInput(parsed.data)
+  const direct = await searchListings(supabase, input)
 
-  if (!result.ok) {
+  if (!direct.ok) {
     // Generic error only; searchListings has already logged the details.
     return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NO_STORE })
   }
 
-  const suggestions: ListingSuggestion[] = result.data.items.map((item) => ({
+  if (direct.data.total > 0) {
+    return respond(direct.data.items, 'direct', direct.data.interpretation)
+  }
+
+  // No direct matches: offer alternatives. A failure here only means no
+  // alternatives; the (successful, empty) direct result still stands.
+  const alternatives = await searchListings(supabase, { ...input, scope: 'alternatives' })
+  if (alternatives.ok && alternatives.data.items.length > 0) {
+    return respond(alternatives.data.items, 'alternatives', alternatives.data.interpretation)
+  }
+  return respond([], 'direct', direct.data.interpretation)
+}
+
+function respond(
+  items: ListingSearchItem[],
+  scope: ListingSuggestionsResponse['scope'],
+  interpretation: ListingSuggestionsResponse['interpretation']
+) {
+  const suggestions: ListingSuggestion[] = items.map((item) => ({
     id: item.id,
     title: item.title,
     brand: item.brand,
@@ -40,6 +65,6 @@ export async function GET(request: Request) {
     price: item.price,
     status: item.status,
   }))
-
-  return NextResponse.json({ suggestions }, { headers: NO_STORE })
+  const body: ListingSuggestionsResponse = { suggestions, scope, interpretation }
+  return NextResponse.json(body, { headers: NO_STORE })
 }

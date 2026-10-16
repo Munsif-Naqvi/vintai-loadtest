@@ -21,6 +21,7 @@ export function buildSearchListingsArgs(input: ListingSearchInput) {
     p_sort: input.sort,
     p_limit: input.limit,
     p_offset: input.offset,
+    p_scope: input.scope,
   }
 }
 
@@ -42,11 +43,29 @@ const searchItemSchema = z.object({
   relevance: z.number(),
 })
 
+const interpretationSchema = z
+  .object({
+    brand: z.string().nullable(),
+    brand_ambiguous: z.boolean(),
+    terms: z.string().nullable(),
+    relaxed_terms: z.string().nullable(),
+    unmatched_terms: z.array(z.string()),
+  })
+  .transform((value) => ({
+    brand: value.brand,
+    brandAmbiguous: value.brand_ambiguous,
+    terms: value.terms,
+    relaxedTerms: value.relaxed_terms,
+    unmatchedTerms: value.unmatched_terms,
+  }))
+
 const searchPageSchema = z.object({
   items: z.array(searchItemSchema),
   total: z.number().int().min(0),
   limit: z.number().int(),
   offset: z.number().int(),
+  scope: z.enum(['direct', 'alternatives']),
+  interpretation: interpretationSchema.nullable(),
 })
 
 export async function searchListings(

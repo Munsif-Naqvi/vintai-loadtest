@@ -27,7 +27,12 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
   const view = await getSearchPageData(supabase, input)
 
   // Covers only for the listings actually shown (results or fallback).
-  const shown = view.kind === 'results' ? view.page.items : view.kind === 'no_matches' ? view.fallback : []
+  const shown =
+    view.kind === 'results' || view.kind === 'alternatives'
+      ? view.page.items
+      : view.kind === 'no_matches'
+        ? view.fallback
+        : []
   const covers = await getListingCoversByIds(
     supabase,
     shown.map((listing) => listing.id)

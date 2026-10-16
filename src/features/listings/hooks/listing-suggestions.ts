@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { normalizeSearchQuery, SUGGEST_QUERY_MIN_LENGTH } from '../validation/search-listings'
-import type { ListingSuggestion } from '../types'
+import type { ListingSuggestion, SearchInterpretation } from '../types'
 
 export const SUGGEST_DEBOUNCE_MS = 250
 
@@ -12,12 +12,25 @@ export type SuggestState =
   // A request is scheduled or in flight. The previous suggestions are kept
   // (when there were any) so the list doesn't flicker while typing.
   | { status: 'loading'; query: string; suggestions: ListingSuggestion[] }
-  // The latest request finished; `suggestions` may be empty.
-  | { status: 'ready'; query: string; suggestions: ListingSuggestion[] }
+  // The latest request finished; `suggestions` may be empty. With scope
+  // 'alternatives' they are near-misses, to be labelled as such.
+  | {
+      status: 'ready'
+      query: string
+      suggestions: ListingSuggestion[]
+      scope: 'direct' | 'alternatives'
+      interpretation: SearchInterpretation | null
+    }
   // The latest request failed. Never shown as "no results".
   | { status: 'error'; query: string }
 
-export type FetchSuggestions = (query: string, signal: AbortSignal) => Promise<ListingSuggestion[]>
+export interface SuggestionsResult {
+  suggestions: ListingSuggestion[]
+  scope: 'direct' | 'alternatives'
+  interpretation: SearchInterpretation | null
+}
+
+export type FetchSuggestions = (query: string, signal: AbortSignal) => Promise<SuggestionsResult>
 
 interface ControllerOptions {
   fetchSuggestions: FetchSuggestions
@@ -89,10 +102,10 @@ export function createSuggestController({
         const controller = new AbortController()
         inFlight = controller
         fetchSuggestions(query, controller.signal).then(
-          (suggestions) => {
+          (result) => {
             if (requestId !== sequence) return
             inFlight = null
-            emit({ status: 'ready', query, suggestions })
+            emit({ status: 'ready', query, ...result })
           },
           (error: unknown) => {
             if (requestId !== sequence || controller.signal.aborted) return
@@ -121,11 +134,11 @@ export const fetchListingSuggestions: FetchSuggestions = async (query, signal) =
   if (!response.ok) {
     throw new Error(`suggest failed: ${response.status}`)
   }
-  const body: unknown = await response.json()
-  if (!body || typeof body !== 'object' || !Array.isArray((body as { suggestions?: unknown }).suggestions)) {
+  const body = (await response.json()) as Partial<SuggestionsResult> | null
+  if (!body || !Array.isArray(body.suggestions) || (body.scope !== 'direct' && body.scope !== 'alternatives')) {
     throw new Error('suggest returned an unexpected body')
   }
-  return (body as { suggestions: ListingSuggestion[] }).suggestions
+  return { suggestions: body.suggestions, scope: body.scope, interpretation: body.interpretation ?? null }
 }
 
 export function useListingSuggestions(fetchSuggestions: FetchSuggestions = fetchListingSuggestions) {

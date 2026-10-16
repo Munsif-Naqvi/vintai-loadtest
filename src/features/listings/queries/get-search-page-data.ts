@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { searchListings } from './search-listings'
 import { hasActiveSearchFilters, type ListingSearchInput } from '../validation/search-listings'
-import type { ListingSearchItem, ListingSearchPage } from '../types'
+import type { ListingSearchItem, ListingSearchPage, SearchInterpretation } from '../types'
 
 export const SEARCH_FALLBACK_LIMIT = 8
 
@@ -14,6 +14,10 @@ export type SearchPageView =
   // The main search failed; recoverable by retrying the same URL.
   | { kind: 'error' }
   | { kind: 'results'; page: ListingSearchPage }
+  // No listing satisfies the whole query, but some come close (another
+  // brand's product, or a match for the words that exist). Always shown as
+  // a separate, labelled group; never presented as direct matches.
+  | { kind: 'alternatives'; page: ListingSearchPage; interpretation: SearchInterpretation }
   // Matches exist, but the requested page is beyond them.
   | { kind: 'past_end'; total: number; lastPage: number }
   // The query has relevant matches, but the active filters exclude all
@@ -54,10 +58,18 @@ export async function getSearchPageData(
     return filtersActive ? { kind: 'no_filter_matches' } : { kind: 'empty_catalogue' }
   }
 
-  // Zero results for a query. Decide whether the query itself had relevant
-  // matches that the filters removed (no fallback), or none at all.
+  // Zero direct results for a query. First: did the filters remove real
+  // matches? (Checked before alternatives, so "Nike hoodies" + a grade that
+  // no Nike hoodie has says "no listings match your filters", not "no Nike
+  // hoodies".)
   if (filtersActive) {
-    const unfiltered = await searchListings(supabase, { ...withoutFilters(input), sort: 'relevance', limit: 1, offset: 0 })
+    const unfiltered = await searchListings(supabase, {
+      ...withoutFilters(input),
+      sort: 'relevance',
+      limit: 1,
+      offset: 0,
+      scope: 'direct',
+    })
     if (!unfiltered.ok) {
       // Can't tell which case applies, so claim neither and recommend
       // nothing: a plain "no matches with these filters" state.
@@ -68,14 +80,25 @@ export async function getSearchPageData(
     }
   }
 
-  // The query has no relevant matches. Recommend recently added listings,
-  // restricted by the same filters, so nothing shown violates them.
+  // The query has no direct matches at all. Offer alternatives (same
+  // filters, sort and page), if the database finds any.
+  const alternatives = await searchListings(supabase, { ...input, scope: 'alternatives' })
+  if (alternatives.ok && alternatives.data.total > 0 && alternatives.data.interpretation) {
+    const { items: altItems, total: altTotal, limit: altLimit } = alternatives.data
+    return altItems.length > 0
+      ? { kind: 'alternatives', page: alternatives.data, interpretation: alternatives.data.interpretation }
+      : { kind: 'past_end', total: altTotal, lastPage: Math.ceil(altTotal / altLimit) }
+  }
+
+  // Nothing relevant. Recommend recently added listings, restricted by the
+  // same filters, so nothing shown violates them.
   const fallback = await searchListings(supabase, {
     ...input,
     query: null,
     sort: 'newest',
     limit: SEARCH_FALLBACK_LIMIT,
     offset: 0,
+    scope: 'direct',
   })
 
   return {

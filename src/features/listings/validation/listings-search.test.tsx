@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { buildSearchHref, parseListingSearchParams, SEARCH_PAGE_SIZE, type ListingSearchInput } from './search-listings'
-import type { ListingSearchItem, ListingSearchResult } from '../types'
+import type { ListingSearchItem, ListingSearchResult, SearchInterpretation } from '../types'
 
 // searchListings is mocked so each test controls what the database
 // returned (or that it failed); everything above it runs for real.
@@ -36,8 +36,17 @@ function item(id: string, patch: Partial<ListingSearchItem> = {}): ListingSearch
   }
 }
 
-const ok = (items: ListingSearchItem[], total = items.length, offset = 0, limit = SEARCH_PAGE_SIZE): ListingSearchResult =>
-  ({ ok: true, data: { items, total, limit, offset } })
+const NO_INTERPRETATION = null
+const ok = (
+  items: ListingSearchItem[],
+  total = items.length,
+  offset = 0,
+  limit = SEARCH_PAGE_SIZE,
+  scope: 'direct' | 'alternatives' = 'direct',
+  interpretation: SearchInterpretation | null = NO_INTERPRETATION
+): ListingSearchResult => ({ ok: true, data: { items, total, limit, offset, scope, interpretation } })
+// An empty alternatives response (no near-misses either).
+const noAlternatives = () => ok([], 0, 0, SEARCH_PAGE_SIZE, 'alternatives')
 const failed: ListingSearchResult = { ok: false, error: 'unavailable' }
 
 // The parsed URL minus `page`, as the page passes it to getSearchPageData.
@@ -106,10 +115,15 @@ describe('getSearchPageData', () => {
 
   it('no relevant matches: the fallback keeps every active filter', async () => {
     const fallback = [item('n1', { category: 'Shorts' })]
-    mocks.searchListings.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(ok([])).mockResolvedValueOnce(ok(fallback))
+    mocks.searchListings
+      .mockResolvedValueOnce(ok([])) // direct, with filters
+      .mockResolvedValueOnce(ok([])) // direct, without filters: the query matches nothing
+      .mockResolvedValueOnce(noAlternatives())
+      .mockResolvedValueOnce(ok(fallback))
     const view = await getSearchPageData(client, input({ q: 'zzzz', category: 'Shorts', min: '5', stock: '1' }))
     expect(view).toEqual({ kind: 'no_matches', fallback, filtersActive: true })
-    expect(mocks.searchListings.mock.calls[2][1]).toMatchObject({
+    expect(mocks.searchListings.mock.calls[2][1]).toMatchObject({ scope: 'alternatives', category: 'Shorts', minPrice: 5, inStockOnly: true })
+    expect(mocks.searchListings.mock.calls[3][1]).toMatchObject({
       query: null, category: 'Shorts', minPrice: 5, inStockOnly: true, sort: 'newest', limit: SEARCH_FALLBACK_LIMIT,
     })
   })
@@ -132,7 +146,7 @@ describe('/listings page', () => {
     const html = await renderListings({ q: 'levis', category: 'Shorts', grade: 'B', min: '10', max: '200', stock: '1', sort: 'newest', page: '1' })
     expect(mocks.searchListings.mock.calls[0][1]).toEqual({
       query: 'levis', category: 'Shorts', grade: 'B', minPrice: 10, maxPrice: 200,
-      inStockOnly: true, sort: 'newest', limit: SEARCH_PAGE_SIZE, offset: 0,
+      inStockOnly: true, sort: 'newest', limit: SEARCH_PAGE_SIZE, offset: 0, scope: 'direct',
     })
     expect(html).toContain('value="levis"') // search box
     expect(html).toContain('>Shorts<') // category chip
@@ -174,7 +188,7 @@ describe('/listings page', () => {
   })
 
   it('no relevant matches: a labelled "Recently added" fallback', async () => {
-    mocks.searchListings.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(ok([item('n1')]))
+    mocks.searchListings.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(noAlternatives()).mockResolvedValueOnce(ok([item('n1')]))
     const html = await renderListings({ q: 'zzzz' })
     expect(html).toContain('No listings found for “zzzz”')
     expect(html).toContain('Recently added')
@@ -274,5 +288,129 @@ describe('SearchFilterChips', () => {
     const html = renderToStaticMarkup(<SearchFilterChips state={state} defaultOpenPanel="price" />)
     expect(html).toMatch(/name="max"[^>]*value="300"/)
     expect(html).toContain('Clear price')
+  })
+})
+
+// ---- Brand-constrained search: direct matches vs alternatives ----
+
+const LEVIS_SWEATERS: SearchInterpretation = {
+  brand: 'Levi’s', brandAmbiguous: false, terms: 'sweaters', relaxedTerms: 'sweaters', unmatchedTerms: [],
+}
+const PUMA_HOODIES: SearchInterpretation = {
+  brand: null, brandAmbiguous: false, terms: 'puma hoodies', relaxedTerms: 'hoodies', unmatchedTerms: ['puma'],
+}
+const alternatives = (items: ListingSearchItem[], interpretation: SearchInterpretation, total = items.length, offset = 0) =>
+  ok(items, total, offset, SEARCH_PAGE_SIZE, 'alternatives', interpretation)
+
+describe('getSearchPageData: alternatives', () => {
+  it('no direct matches: alternatives with the same filters, sort and page, as their own state', async () => {
+    const page = alternatives([item('xmas', { brand: 'Festive Knits' })], LEVIS_SWEATERS, 30, 24)
+    mocks.searchListings.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(page)
+    const view = await getSearchPageData(client, input({ q: "Levi's sweaters", sort: 'price_asc', page: '2' }))
+    expect(view).toEqual({ kind: 'alternatives', page: page.ok && page.data, interpretation: LEVIS_SWEATERS })
+    // The query is passed as typed; the database normalizes it.
+    expect(mocks.searchListings.mock.calls[1][1]).toMatchObject({ scope: 'alternatives', sort: 'price_asc', offset: 24, query: "Levi's sweaters" })
+  })
+
+  it('direct matches exist: alternatives are never fetched or mixed in', async () => {
+    mocks.searchListings.mockResolvedValueOnce(ok([item('nike')]))
+    expect((await getSearchPageData(client, input({ q: 'nike hoodies' }))).kind).toBe('results')
+    expect(mocks.searchListings).toHaveBeenCalledTimes(1)
+  })
+
+  it('filters that remove real direct matches win over alternatives ("no listings match your filters")', async () => {
+    mocks.searchListings.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(ok([item('nike')], 1))
+    expect(await getSearchPageData(client, input({ q: 'nike hoodies', grade: 'C' }))).toEqual({ kind: 'filtered_out' })
+    expect(mocks.searchListings).toHaveBeenCalledTimes(2) // no alternatives call
+  })
+
+  it('alternatives respect active filters (they are passed through)', async () => {
+    mocks.searchListings
+      .mockResolvedValueOnce(ok([])) // direct, filtered
+      .mockResolvedValueOnce(ok([])) // direct, unfiltered: nothing
+      .mockResolvedValueOnce(alternatives([item('wool', { declared_grade: 'C' })], LEVIS_SWEATERS))
+    const view = await getSearchPageData(client, input({ q: "Levi's sweaters", grade: 'C', stock: '1' }))
+    expect(view.kind).toBe('alternatives')
+    expect(mocks.searchListings.mock.calls[2][1]).toMatchObject({ scope: 'alternatives', grade: 'C', inStockOnly: true })
+  })
+
+  it('a failed alternatives lookup falls back to the labelled "Recently added", not an error or a match', async () => {
+    mocks.searchListings.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(failed).mockResolvedValueOnce(ok([item('n1')]))
+    expect(await getSearchPageData(client, input({ q: 'puma hoodies' }))).toEqual({ kind: 'no_matches', fallback: [item('n1')], filtersActive: false })
+  })
+
+  it('alternatives past the last page link back, like results', async () => {
+    mocks.searchListings.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(alternatives([], PUMA_HOODIES, 5, 960))
+    expect(await getSearchPageData(client, input({ q: 'puma hoodies', page: '41' }))).toEqual({ kind: 'past_end', total: 5, lastPage: 1 })
+  })
+})
+
+describe('/listings: alternatives are labelled, never shown as matches', () => {
+  it("Levi's sweaters: says no Levi's listings match, then a separate group of other brands", async () => {
+    mocks.searchListings
+      .mockResolvedValueOnce(ok([]))
+      .mockResolvedValueOnce(alternatives([item('xmas', { title: 'Christmas Sweaters Mix', brand: 'Festive Knits' })], LEVIS_SWEATERS))
+    const html = await renderListings({ q: "Levi's sweaters" })
+    expect(html).toContain('No Levi’s listings match “sweaters”')
+    expect(html).toContain('Other listings matching “sweaters”')
+    expect(html).toContain('not Levi’s')
+    expect(html).toContain('id="search-alternatives-heading"')
+    expect(html).toContain('href="/listings/xmas"')
+    expect(html).not.toMatch(/listings? for “levis sweaters”/) // never the direct-results count line
+    expect(html).not.toContain('Recently added')
+  })
+
+  it('Puma hoodies: names the word that matched nothing and what the group matches instead', async () => {
+    mocks.searchListings
+      .mockResolvedValueOnce(ok([]))
+      .mockResolvedValueOnce(alternatives([item('nike-hoodie', { brand: 'Nike' })], PUMA_HOODIES))
+    const html = await renderListings({ q: 'Puma hoodies' })
+    expect(html).toContain('No listings found for “Puma hoodies”') // the query as the user typed it
+    expect(html).toContain('Nothing matched “puma”')
+    expect(html).toContain('Listings matching “hoodies”')
+  })
+
+  it('alternatives paginate with the URL state', async () => {
+    mocks.searchListings.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(alternatives([item('a')], PUMA_HOODIES, 60, 24))
+    const html = await renderListings({ q: 'puma hoodies', page: '2' })
+    expect(html).toContain('Page 2 of 3')
+    expect(html).toContain('href="/listings?q=puma+hoodies&amp;page=3"')
+  })
+})
+
+describe('autocomplete and the full page agree', () => {
+  it('same database answers -> same classification and the same wording', async () => {
+    const { GET } = await import('@/app/api/listings/suggest/route')
+    const { describeAlternatives } = await import('../components/search-alternatives-copy')
+    const answers = () => {
+      mocks.searchListings.mockReset()
+      mocks.searchListings
+        .mockResolvedValueOnce(ok([]))
+        .mockResolvedValueOnce(alternatives([item('nike-hoodie', { brand: 'Nike' })], PUMA_HOODIES))
+    }
+
+    answers()
+    const suggest = await (await GET(new Request('https://x.test/api/listings/suggest?q=puma%20hoodies'))).json()
+    answers()
+    const view = await getSearchPageData(client, input({ q: 'puma hoodies' }))
+
+    expect(suggest.scope).toBe('alternatives')
+    expect(view.kind).toBe('alternatives')
+    expect(describeAlternatives('puma hoodies', suggest.interpretation)).toEqual(
+      describeAlternatives('puma hoodies', view.kind === 'alternatives' ? view.interpretation : PUMA_HOODIES)
+    )
+  })
+})
+
+describe('describeAlternatives', () => {
+  it('words the three cases without claiming a match', async () => {
+    const { describeAlternatives } = await import('../components/search-alternatives-copy')
+    expect(describeAlternatives("levi's sweaters", LEVIS_SWEATERS)).toEqual({
+      title: 'No Levi’s listings match “sweaters”',
+      description: 'These are other brands’ listings, not Levi’s.',
+      heading: 'Other listings matching “sweaters”',
+    })
+    expect(describeAlternatives('puma hoodies', PUMA_HOODIES).heading).toBe('Listings matching “hoodies”')
+    expect(describeAlternatives('x y', { ...PUMA_HOODIES, unmatchedTerms: [], relaxedTerms: null }).heading).toBe('Related listings')
   })
 })

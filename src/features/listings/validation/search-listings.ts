@@ -19,6 +19,13 @@ export const SEARCH_PAGE_MAX = Math.floor(SEARCH_OFFSET_MAX / SEARCH_PAGE_SIZE) 
 export const SEARCH_SORTS = ['relevance', 'newest', 'price_asc', 'price_desc'] as const
 export type SearchSort = (typeof SEARCH_SORTS)[number]
 
+// 'direct': listings that satisfy the whole query (a named brand must be
+// the listing's brand). 'alternatives': near-misses, only requested when
+// there are no direct matches, and always shown as a separate group.
+// Not part of the URL: the page decides when to ask for alternatives.
+export const SEARCH_SCOPES = ['direct', 'alternatives'] as const
+export type SearchScope = (typeof SEARCH_SCOPES)[number]
+
 // Trim and collapse runs of whitespace. Matching normalization (case,
 // apostrophes, punctuation) happens in the database's search_normalize(),
 // so it can't drift from the stored search columns.
@@ -48,6 +55,7 @@ export const listingSearchInputSchema = z
     maxPrice: price.nullable(),
     inStockOnly: z.boolean(),
     sort: z.enum(SEARCH_SORTS),
+    scope: z.enum(SEARCH_SCOPES),
     limit: z.number().int().min(1).max(SEARCH_LIMIT_MAX),
     offset: z.number().int().min(0).max(SEARCH_OFFSET_MAX),
   })
@@ -112,6 +120,7 @@ export function parseListingSearchParams(raw: RawSearchParams): ListingSearchInp
     sort: parseEnum(SEARCH_SORTS, first(raw.sort)) ?? 'relevance',
     limit: SEARCH_PAGE_SIZE,
     offset: (page - 1) * SEARCH_PAGE_SIZE,
+    scope: 'direct',
     page,
   }
 }
@@ -146,6 +155,7 @@ export function toSuggestInput(query: string): ListingSearchInput {
     sort: 'relevance',
     limit: SUGGEST_LIMIT,
     offset: 0,
+    scope: 'direct',
   }
 }
 

@@ -1,5 +1,6 @@
 -- Verification script for public.search_listings()
--- (migration 20261015120000_listing_search.sql)
+-- (migrations 20261015214210_listing_search_sql.sql and
+-- 20261016120000_brand_constrained_search.sql)
 --
 -- Repeatable and self-cleaning: everything runs in one transaction that
 -- is rolled back at the end, so no test rows remain. Plain SQL (no psql
@@ -256,17 +257,19 @@ begin
     'items expose only the intended public fields (no supplier_id, description or search_* columns)');
   perform pg_temp.check(r -> 'items' -> 0 ->> 'supplier_display_name' = 'Vault A', 'supplier display name is included');
   select array_agg(k order by k) into v_keys from jsonb_object_keys(r) k;
-  perform pg_temp.check(v_keys = array['items','limit','offset','total'], 'envelope is {items, limit, offset, total}');
+  perform pg_temp.check(v_keys = array['interpretation','items','limit','offset','scope','total'], 'envelope is {interpretation, items, limit, offset, scope, total}');
 
   -- Privileges and function settings.
-  perform pg_temp.check(has_function_privilege('anon', 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer)', 'execute'), 'anon may execute search_listings');
-  perform pg_temp.check(has_function_privilege('authenticated', 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer)', 'execute'), 'authenticated may execute search_listings');
+  perform pg_temp.check(has_function_privilege('anon', 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text)', 'execute'), 'anon may execute search_listings');
+  perform pg_temp.check(has_function_privilege('authenticated', 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text)', 'execute'), 'authenticated may execute search_listings');
   perform pg_temp.check(not exists (
     select 1 from pg_proc p, aclexplode(p.proacl) a
-    where p.oid = 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer)'::regprocedure
+    where p.oid = 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text)'::regprocedure
       and a.grantee = 0), 'PUBLIC has no execute grant on search_listings');
+  perform pg_temp.check(to_regprocedure('public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer)') is null,
+    'the old 9-argument search_listings overload is gone');
   perform pg_temp.check((select not prosecdef and provolatile = 's' and 'search_path=""' = any(proconfig)
-    from pg_proc where oid = 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer)'::regprocedure),
+    from pg_proc where oid = 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text)'::regprocedure),
     'search_listings is SECURITY INVOKER, STABLE, with an empty search_path');
 
   -- A verified supplier can still insert (generated columns call search_normalize as that role).
@@ -351,6 +354,141 @@ begin
   perform pg_temp.check(v_count = 6, 'all six search indexes exist');
 
   raise notice 'ALL SEARCH CHECKS PASSED';
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Brand-constrained search (20261016120000): brand words are matched only
+-- against the brand field; other-brand products are alternatives, never
+-- direct matches.
+-- ---------------------------------------------------------------------------
+
+insert into public.listings
+  (id, supplier_id, title, description, brand, category, pieces_per_bale, price, available_quantity, status, declared_grade, created_at)
+values
+  ('5ea4c000-0000-4000-8000-0000000000b1', '5ea4c000-0000-4000-8000-00000000000b',
+   'Christmas Sweaters Mix', 'Festive knitted jumpers', 'Festive Knits', 'Fleeces & Knitwears', 30, 220.00, 6, 'Published', 'B', '2026-10-11T10:00:00Z'),
+  ('5ea4c000-0000-4000-8000-0000000000b2', '5ea4c000-0000-4000-8000-00000000000b',
+   'Holiday Christmas Sweater Bale', 'Novelty xmas sweaters in the style of Levi''s', 'Yuletide Co', 'Fleeces & Knitwears', 30, 240.00, 4, 'Published', 'B', '2026-10-11T11:00:00Z'),
+  ('5ea4c000-0000-4000-8000-0000000000b3', '5ea4c000-0000-4000-8000-00000000000b',
+   'Nike Hoodies Mix', 'Pullover hoodies, assorted colours', 'Nike', 'Sweatshirts & Hoodies', 30, 300.00, 5, 'Published', 'A', '2026-10-11T12:00:00Z'),
+  ('5ea4c000-0000-4000-8000-0000000000b4', '5ea4c000-0000-4000-8000-00000000000b',
+   'Wool Sweater Bale', 'Mixed wool sweaters', 'Unbranded', 'Fleeces & Knitwears', 30, 150.00, 7, 'Published', 'C', '2026-10-11T13:00:00Z'),
+  ('5ea4c000-0000-4000-8000-0000000000b5', '5ea4c000-0000-4000-8000-00000000000b',
+   'Champion Sweatshirts', 'Crew neck sweatshirts', 'Champion', 'Sweatshirts & Hoodies', 30, 200.00, 8, 'Published', 'B', '2026-10-11T14:00:00Z'),
+  ('5ea4c000-0000-4000-8000-0000000000b6', '5ea4c000-0000-4000-8000-00000000000a',
+   'Puma Hoodie Draft', 'unreleased', 'Puma', 'Sweatshirts & Hoodies', 30, 100.00, 9, 'Draft', 'A', '2026-10-11T15:00:00Z'),
+  ('5ea4c000-0000-4000-8000-0000000000b7', '5ea4c000-0000-4000-8000-00000000000a',
+   'Ralph Lauren Knitwear Lot', 'Cable-knit cotton sweaters, crew neck', 'Ralph Lauren', 'Fleeces & Knitwears', 30, 380.00, 6, 'Published', 'A', '2026-10-11T16:00:00Z'),
+  ('5ea4c000-0000-4000-8000-0000000000b8', '5ea4c000-0000-4000-8000-00000000000b',
+   'Adidas Hoodies', 'Hooded tops', 'Adidas', 'Sweatshirts & Hoodies', 30, 260.00, 0, 'OutOfStock', 'B', '2026-10-11T17:00:00Z');
+
+-- Distinct normalized brands of a result (so straight and curly apostrophes agree).
+create function pg_temp.brands(p_result jsonb) returns text[]
+language sql as $$
+  select coalesce(array_agg(distinct public.search_normalize(item ->> 'brand')), '{}') from jsonb_array_elements(p_result -> 'items') as t(item)
+$$;
+
+create function pg_temp.pos(p_result jsonb, p_id uuid) returns integer
+language sql as $$
+  select ord::integer from jsonb_array_elements(p_result -> 'items') with ordinality as t(item, ord) where (item ->> 'id')::uuid = p_id
+$$;
+
+do $$
+declare
+  anon_ uuid := null;
+  supplier_a uuid := '5ea4c000-0000-4000-8000-00000000000a';
+  xmas uuid := '5ea4c000-0000-4000-8000-0000000000b1';
+  holiday uuid := '5ea4c000-0000-4000-8000-0000000000b2';
+  nike_hoodies uuid := '5ea4c000-0000-4000-8000-0000000000b3';
+  wool uuid := '5ea4c000-0000-4000-8000-0000000000b4';
+  sweatshirts uuid := '5ea4c000-0000-4000-8000-0000000000b5';
+  puma_draft uuid := '5ea4c000-0000-4000-8000-0000000000b6';
+  ralph uuid := '5ea4c000-0000-4000-8000-0000000000b7';
+  adidas uuid := '5ea4c000-0000-4000-8000-0000000000b8';
+  r jsonb;
+  a jsonb;
+  q text;
+begin
+  -- 1. Puma hoodies: no direct matches; hoodies only as labelled alternatives.
+  foreach q in array array['Puma hoodies', 'puma hoodie', 'PUMA Hoodies!'] loop
+    r := pg_temp.search('anon', anon_, q);
+    perform pg_temp.check((r ->> 'total')::int = 0 and r ->> 'scope' = 'direct', format('%L: no direct matches (Nike/Adidas hoodies are not Puma)', q));
+    a := public.search_listings(p_query => q, p_scope => 'alternatives', p_limit => 50);
+    perform pg_temp.check(a ->> 'scope' = 'alternatives' and pg_temp.ids(a) @> array[nike_hoodies], format('%L: Nike hoodies offered as alternatives', q));
+    perform pg_temp.check(a -> 'interpretation' -> 'unmatched_terms' = '["puma"]'::jsonb and a -> 'interpretation' ->> 'relaxed_terms' like 'hood%',
+      format('%L: alternatives explain that "puma" matched nothing and what was matched instead', q));
+  end loop;
+  -- A Draft Puma listing neither appears nor makes "puma" a recognized brand, even for its owner.
+  r := pg_temp.search('authenticated', supplier_a, 'Puma hoodies');
+  perform pg_temp.check((r ->> 'total')::int = 0 and r -> 'interpretation' ->> 'brand' is null, 'owner of a Draft Puma listing: still no Puma brand, no direct match');
+  perform pg_temp.check(not (pg_temp.ids(public.search_listings(p_query => 'Puma hoodies', p_scope => 'alternatives', p_limit => 50)) && array[puma_draft]), 'Draft listing never appears as an alternative');
+
+  -- 2. Levi's sweaters: Levi's recognized; other brands' sweaters only as alternatives.
+  foreach q in array array['Levi''s sweaters', 'levis sweater', 'LEVI' || chr(8217) || 'S SWEATERS', 'levi sweaters'] loop
+    r := pg_temp.search('anon', anon_, q);
+    perform pg_temp.check((r ->> 'total')::int = 0 and public.search_normalize(r -> 'interpretation' ->> 'brand') = 'levis', format('%L: Levi''s recognized, no direct matches', q));
+    a := public.search_listings(p_query => q, p_scope => 'alternatives', p_limit => 50);
+    perform pg_temp.check(pg_temp.ids(a) @> array[xmas, holiday, wool, ralph] and not ('levis' = any(pg_temp.brands(a))),
+      format('%L: alternatives are other brands'' sweaters only', q));
+  end loop;
+
+  -- 3. A real brand + product match is a direct match, with only that brand.
+  r := pg_temp.search('anon', anon_, 'nike hoodies');
+  perform pg_temp.check(pg_temp.ids(r) = array[nike_hoodies] and pg_temp.brands(r) = array['nike'], 'nike hoodies: the Nike hoodie is a direct match, no other brand mixed in');
+  r := pg_temp.search('anon', anon_, 'ralph lauren sweaters');
+  perform pg_temp.check(pg_temp.ids(r) = array[ralph], 'ralph lauren sweaters: direct match via the description');
+  r := pg_temp.search('anon', anon_, 'nikes hoodie');
+  perform pg_temp.check(pg_temp.ids(r) = array[nike_hoodies], 'brand plural/possessive variants ("nikes") still name the brand');
+  a := public.search_listings(p_query => 'nike hoodies', p_scope => 'alternatives', p_limit => 50);
+  perform pg_temp.check(not ('nike' = any(pg_temp.brands(a))), 'alternatives for a brand query never include that brand (no mixing)');
+
+  -- 4. General hoodie search: every brand's hoodies are discoverable.
+  r := pg_temp.search('anon', anon_, 'hoodie', p_limit => 50);
+  perform pg_temp.check(pg_temp.ids(r) @> array[nike_hoodies, adidas], 'hoodie: Nike and Adidas hoodies both direct matches');
+
+  -- 5/6. General sweater searches: sweaters (incl. description-only) before sweatshirts.
+  foreach q in array array['sweater', 'sweaters'] loop
+    r := pg_temp.search('anon', anon_, q, p_limit => 50);
+    perform pg_temp.check(pg_temp.ids(r) @> array[xmas, holiday, wool, ralph], format('%L: all genuine sweaters found, including Ralph Lauren via its description', q));
+    perform pg_temp.check(pg_temp.pos(r, sweatshirts) is null
+      or pg_temp.pos(r, sweatshirts) > greatest(pg_temp.pos(r, xmas), pg_temp.pos(r, holiday), pg_temp.pos(r, wool), pg_temp.pos(r, ralph)),
+      format('%L: sweatshirts (if shown) rank after every sweater', q));
+  end loop;
+
+  -- 7. A brand named only in a description is not the listing's brand.
+  foreach q in array array['levis', 'levi', 'Levi''s'] loop
+    r := pg_temp.search('anon', anon_, q, p_limit => 50);
+    perform pg_temp.check(not (pg_temp.ids(r) && array[holiday]) and pg_temp.brands(r) = array['levis'], format('%L: only Levi''s-branded listings, not the sweater whose description mentions Levi''s', q));
+  end loop;
+
+  -- 9. Alternatives respect filters, eligibility, sorting and pagination.
+  a := public.search_listings(p_query => 'Levi''s sweaters', p_scope => 'alternatives', p_grade => 'C');
+  perform pg_temp.check(pg_temp.ids(a) = array[wool], 'alternatives respect the grade filter');
+  a := public.search_listings(p_query => 'Puma hoodies', p_scope => 'alternatives', p_in_stock_only => true, p_limit => 50);
+  perform pg_temp.check(not (pg_temp.ids(a) && array[adidas]), 'alternatives respect in-stock only');
+  a := public.search_listings(p_query => 'Levi''s sweaters', p_scope => 'alternatives', p_sort => 'price_asc', p_limit => 50);
+  perform pg_temp.check(
+    (select array_agg((i ->> 'price')::numeric order by ord) = array_agg((i ->> 'price')::numeric order by (i ->> 'price')::numeric, ord)
+     from jsonb_array_elements(a -> 'items') with ordinality t(i, ord)), 'alternatives respect price sorting');
+  perform pg_temp.check(
+    pg_temp.ids(public.search_listings(p_query => 'Levi''s sweaters', p_scope => 'alternatives', p_limit => 2, p_offset => 0))
+      || pg_temp.ids(public.search_listings(p_query => 'Levi''s sweaters', p_scope => 'alternatives', p_limit => 2, p_offset => 2))
+      = pg_temp.ids(public.search_listings(p_query => 'Levi''s sweaters', p_scope => 'alternatives', p_limit => 4, p_offset => 0)),
+    'alternatives paginate deterministically');
+
+  -- Ambiguous / edge cases.
+  r := pg_temp.search('anon', anon_, 'nike levis hoodies');
+  perform pg_temp.check((r -> 'interpretation' ->> 'brand_ambiguous')::boolean and r -> 'interpretation' ->> 'brand' is null,
+    'two different brands named: no brand assumed (conservative)');
+  perform pg_temp.check((public.search_listings(p_query => 'zzqqxx hoodies', p_scope => 'alternatives', p_limit => 50) -> 'interpretation' -> 'unmatched_terms') = '["zzqqxx"]'::jsonb,
+    'unknown words are reported generically, not only brands');
+  perform pg_temp.check((public.search_listings(p_query => 'zzqqxx', p_scope => 'alternatives') ->> 'total')::int = 0,
+    'nothing relevant at all: no alternatives are invented');
+  perform pg_temp.check((public.search_listings(p_query => null, p_scope => 'alternatives') ->> 'total')::int = 0, 'no query: no alternatives');
+  perform pg_temp.check(pg_temp.raises_invalid($q$select public.search_listings(p_query => 'x', p_scope => 'everything')$q$), 'unknown scope rejected');
+
+  raise notice 'ALL BRAND-CONSTRAINED SEARCH CHECKS PASSED';
 end;
 $$;
 
