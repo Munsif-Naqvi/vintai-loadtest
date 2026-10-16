@@ -18,7 +18,7 @@ import {
 } from '../queries/get-homepage-listing-sections'
 import { HomepageListingSections } from '../components/homepage-listing-sections'
 import { ListingGridSkeleton } from '../components/listing-grid-skeleton'
-import { firstVisibleIndex } from '../components/listing-carousel'
+import { carouselPosition, firstVisibleIndex } from '../components/listing-carousel'
 
 type Category = (typeof LISTING_CATEGORIES)[number]
 
@@ -344,5 +344,16 @@ describe('Mobile carousel controls and View All button', () => {
     expect(firstVisibleIndex(lefts, 148, 160)).toBe(2)
     expect(firstVisibleIndex(lefts, 148, 480)).toBe(4)
     expect(firstVisibleIndex(lefts, 148, 10_000)).toBe(5)
+  })
+
+  it('counter reaches total / total at the end of the row; a row that fits stays at 1', () => {
+    // 5 cards (148px + 12px gap) in a 343px row: max scroll is 460.
+    const lefts = [0, 160, 320, 480, 640]
+    expect(carouselPosition(lefts, 148, 0, 460)).toEqual({ index: 1, atStart: true, atEnd: false })
+    expect(carouselPosition(lefts, 148, 320, 460)).toEqual({ index: 3, atStart: false, atEnd: false })
+    expect(carouselPosition(lefts, 148, 460, 460)).toEqual({ index: 5, atStart: false, atEnd: true })
+    expect(carouselPosition(lefts, 148, 459, 460).index).toBe(5) // sub-pixel short of the end
+    // Two cards that fit: no scrolling, so 1 / 2 with both arrows disabled.
+    expect(carouselPosition([0, 160], 148, 0, 0)).toEqual({ index: 1, atStart: true, atEnd: true })
   })
 })

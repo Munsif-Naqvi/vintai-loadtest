@@ -26,18 +26,37 @@ export function firstVisibleIndex(cardLefts: number[], cardWidth: number, scroll
 // Sub-pixel scroll positions (zoom, high-DPI) never quite hit 0 or max.
 const EDGE_TOLERANCE = 2
 
+// Position from measured card offsets (relative to the row's scroll
+// origin). Scrolled to the end, the last card is fully shown but never the
+// first visible one, so the end reads "total / total". A row that doesn't
+// scroll at all stays at 1.
+export function carouselPosition(
+  cardLefts: number[],
+  cardWidth: number,
+  scrollLeft: number,
+  maxScroll: number
+): CarouselPosition {
+  const atEnd = scrollLeft >= maxScroll - EDGE_TOLERANCE
+  const scrolledToEnd = atEnd && maxScroll > EDGE_TOLERANCE
+  return {
+    index:
+      cardLefts.length === 0
+        ? 1
+        : scrolledToEnd
+          ? cardLefts.length
+          : firstVisibleIndex(cardLefts, cardWidth, scrollLeft),
+    atStart: scrollLeft <= EDGE_TOLERANCE,
+    atEnd,
+  }
+}
+
 function readPosition(row: HTMLDivElement): CarouselPosition {
   const cards = Array.from(row.children).filter(
     (card): card is HTMLElement => card instanceof HTMLElement && card.offsetParent !== null
   )
   const rowLeft = row.getBoundingClientRect().left
   const lefts = cards.map((card) => card.getBoundingClientRect().left - rowLeft + row.scrollLeft)
-  const maxScroll = row.scrollWidth - row.clientWidth
-  return {
-    index: cards.length === 0 ? 1 : firstVisibleIndex(lefts, cards[0].offsetWidth, row.scrollLeft),
-    atStart: row.scrollLeft <= EDGE_TOLERANCE,
-    atEnd: row.scrollLeft >= maxScroll - EDGE_TOLERANCE,
-  }
+  return carouselPosition(lefts, cards[0]?.offsetWidth ?? 0, row.scrollLeft, row.scrollWidth - row.clientWidth)
 }
 
 const arrowClass =
