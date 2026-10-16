@@ -1,7 +1,9 @@
 import { Skeleton } from '@/components/ui/skeleton'
 import { ListingGridSkeleton } from '@/features/listings/components/listing-grid-skeleton'
+import { HOMEPAGE_MOBILE_LIMIT } from '@/features/listings/queries/get-homepage-listing-sections'
 
-// Matches the homepage's two preview sections.
+// Matches the homepage's live preview and its first listing section
+// (carousel on phones, grid from `sm` up).
 export default function Loading() {
   return (
     <div className="flex flex-col gap-10">
@@ -22,7 +24,7 @@ export default function Loading() {
           <Skeleton className="h-6 w-32" />
           <Skeleton className="h-4 w-72" />
         </div>
-        <ListingGridSkeleton />
+        <ListingGridSkeleton mobileCarouselLimit={HOMEPAGE_MOBILE_LIMIT} />
       </div>
     </div>
   )

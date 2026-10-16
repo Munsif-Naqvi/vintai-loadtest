@@ -1,6 +1,7 @@
 import { cn } from "@/utils/utils"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ListingCard } from "./listing-card"
+import { ListingCarousel } from "./listing-carousel"
 import type { ListingCardData } from "../types"
 
 interface ListingGridProps {
@@ -10,6 +11,12 @@ interface ListingGridProps {
   // only: below that, minmax(190px) fits one card on a phone, so it keeps
   // the normal 2-up grid.
   compact?: boolean
+  // Homepage sections: below `sm` the cards become one horizontally
+  // scrollable row of at most this many (the rest are hidden there); from
+  // `sm` up, the catalogue's normal grid with every card.
+  mobileCarouselLimit?: number
+  // Names the carousel and its controls for assistive tech.
+  carouselLabel?: string
 }
 
 function BoxIcon() {
@@ -21,7 +28,7 @@ function BoxIcon() {
   )
 }
 
-export function ListingGrid({ listings, coverUrlByListingId, compact }: ListingGridProps) {
+export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCarouselLimit, carouselLabel = "Listings" }: ListingGridProps) {
   if (listings.length === 0) {
     return (
       <EmptyState
@@ -29,6 +36,26 @@ export function ListingGrid({ listings, coverUrlByListingId, compact }: ListingG
         title="Nothing published yet"
         description="Suppliers haven't listed any inventory yet. Check back soon."
       />
+    )
+  }
+
+  if (mobileCarouselLimit !== undefined) {
+    // Cards are ~44% wide on phones so the next one peeks in, signalling
+    // the row scrolls. The row scrolls itself; the page never does.
+    return (
+      <ListingCarousel total={Math.min(listings.length, mobileCarouselLimit)} label={carouselLabel}>
+        {listings.map((listing, index) => (
+          <div
+            key={listing.id}
+            className={cn(
+              "w-[44%] shrink-0 snap-start sm:w-auto",
+              index >= mobileCarouselLimit && "hidden sm:block"
+            )}
+          >
+            <ListingCard listing={listing} coverUrl={coverUrlByListingId.get(listing.id) ?? null} />
+          </div>
+        ))}
+      </ListingCarousel>
     )
   }
 

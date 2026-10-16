@@ -220,3 +220,12 @@
     transform: translateY(108%);
   }
 }
+/* Hides a scroll container's scrollbar while keeping it scrollable (touch,
+   wheel, trackpad, keyboard). Firefox/Chromium via scrollbar-width;
+   Safari and older Chromium via the WebKit pseudo-element. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

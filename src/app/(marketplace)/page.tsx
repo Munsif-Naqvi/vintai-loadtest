@@ -2,9 +2,9 @@ import Link from 'next/link'
 import { cn } from '@/utils/utils'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
-import { getPublishedListings } from '@/features/listings/queries/get-published-listings'
-import { getPublishedListingCovers } from '@/features/listings/queries/get-published-listing-covers'
-import { ListingGrid } from '@/features/listings/components/listing-grid'
+import { getHomepageListingSections } from '@/features/listings/queries/get-homepage-listing-sections'
+import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
+import { HomepageListingSections } from '@/features/listings/components/homepage-listing-sections'
 import {
   fetchPublicLiveSessions,
   fetchPublicUpcomingLiveSessions,
@@ -19,16 +19,14 @@ import { ResellerPitch } from '@/features/landing/components/reseller-pitch'
 import { SupplierBand } from '@/features/landing/components/supplier-band'
 
 const STORAGE_BUCKET = 'listing-media'
-const LISTINGS_PREVIEW_COUNT = 12
 const LIVE_SESSIONS_PREVIEW_COUNT = 3
 
 export default async function HomePage() {
   const supabase = await createClient()
 
-  const [profile, listings, covers, liveResult, upcomingResult] = await Promise.all([
+  const [profile, listingSections, liveResult, upcomingResult] = await Promise.all([
     getCurrentUserProfile(),
-    getPublishedListings(supabase, LISTINGS_PREVIEW_COUNT),
-    getPublishedListingCovers(supabase),
+    getHomepageListingSections(supabase),
     fetchPublicLiveSessions(supabase),
     fetchPublicUpcomingLiveSessions(supabase),
   ])
@@ -47,9 +45,21 @@ export default async function HomePage() {
   const liveSessionsPreview = liveSessions.slice(0, LIVE_SESSIONS_PREVIEW_COUNT)
   const upcomingSessionsPreview = upcomingSessions.slice(0, LIVE_SESSIONS_PREVIEW_COUNT)
 
-  const liveSessionsWithPresenting = await getLiveSessionsWithPresenting(supabase, liveSessionsPreview)
+  // One batched cover lookup for every listing the sections show (a
+  // listing can appear in New Arrivals and its category).
+  const shownListingIds = [
+    ...new Set(
+      [listingSections.newArrivals, ...listingSections.categories].flatMap(
+        (section) => section?.listings.map((listing) => listing.id) ?? []
+      )
+    ),
+  ]
 
- 
+  const [liveSessionsWithPresenting, covers] = await Promise.all([
+    getLiveSessionsWithPresenting(supabase, liveSessionsPreview),
+    getListingCoversByIds(supabase, shownListingIds),
+  ])
+
   const coverUrlByListingId = new Map(
     covers.map((cover) => [
       cover.listing_id,
@@ -106,21 +116,7 @@ export default async function HomePage() {
           )}
         </section>
 
-        <section id="listings" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold">Fresh Listings</h2>
-              <p className="text-muted-foreground text-sm">
-                A preview of what's available across VintAI's suppliers.
-              </p>
-            </div>
-            <Link href="/listings" className={buttonVariants()}>
-              Browse Listings
-            </Link>
-          </div>
-
-          <ListingGrid listings={listings} coverUrlByListingId={coverUrlByListingId} compact />
-        </section>
+        <HomepageListingSections sections={listingSections} coverUrlByListingId={coverUrlByListingId} />
 
         {isSignedOut && <HowItWorks />}
         {isSignedOut && <ResellerPitch />}
