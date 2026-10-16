@@ -133,6 +133,8 @@ describe('fetchPublic*Sessions — failure is distinguishable from empty', () =>
 const mocks = vi.hoisted(() => ({
   live: vi.fn(),
   upcoming: vi.fn(),
+  listingSections: vi.fn(),
+  covers: vi.fn(),
 }))
 
 // The homepage now includes the shared listing search box (a client
@@ -146,11 +148,11 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/features/auth/server/get-current-user-profile', () => ({
   getCurrentUserProfile: async () => ({ id: 'user-1' }),
 }))
-vi.mock('@/features/listings/queries/get-published-listings', () => ({ getPublishedListings: async () => [] }))
-vi.mock('@/features/listings/queries/get-published-listing-covers', () => ({
-  getPublishedListingCovers: async () => [],
+vi.mock('@/features/listings/queries/get-homepage-listing-sections', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getHomepageListingSections: mocks.listingSections,
 }))
-vi.mock('@/features/listings/components/listing-grid', () => ({ ListingGrid: () => null }))
+vi.mock('@/features/listings/queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
 vi.mock('@/features/live-sessions/queries/get-live-sessions-with-presenting', () => ({
   getLiveSessionsWithPresenting: async (_: unknown, sessions: { id: string; title: string; availability: string }[]) =>
     sessions.map((session) => ({ ...session, presenting: null })),
@@ -166,11 +168,16 @@ async function renderHomePage() {
   return renderToStaticMarkup(await HomePage())
 }
 
+const EMPTY_LISTING_SECTIONS = { newArrivals: { title: 'New Arrivals', viewAllHref: '/listings?sort=newest', listings: [] }, categories: [], failedCategories: [] }
+
+beforeEach(() => {
+  mocks.live.mockReset()
+  mocks.upcoming.mockReset()
+  mocks.listingSections.mockReset().mockResolvedValue(EMPTY_LISTING_SECTIONS)
+  mocks.covers.mockReset().mockResolvedValue([])
+})
+
 describe('Marketplace page — Live & Upcoming wiring', () => {
-  beforeEach(() => {
-    mocks.live.mockReset()
-    mocks.upcoming.mockReset()
-  })
 
   it('both fetches succeed empty: both empty states, heading and "See all" link kept', async () => {
     mocks.live.mockResolvedValue({ ok: true, sessions: [] })
@@ -230,6 +237,66 @@ describe('Homepage search', () => {
     expect(html).not.toContain('type="hidden"') // a homepage search starts with no filters
     // The existing sections are still there.
     expect(html).toContain('Live &amp; Upcoming')
-    expect(html).toContain('Fresh Listings')
+    expect(html).toContain('New Arrivals')
+  })
+})
+
+const listing = (id: string, category: string) => ({
+  id, title: `Listing ${id}`, brand: 'Levi’s', category, price: 100, declared_grade: 'A' as const,
+  status: 'Published' as const, available_quantity: 3, pieces_per_bale: 20, created_at: '2026-10-01T10:00:00+00:00',
+  supplier_display_name: 'Vault A', match_tier: 0 as const, relevance: 0,
+})
+
+describe('Homepage listing sections', () => {
+  beforeEach(() => {
+    mocks.live.mockResolvedValue({ ok: true, sessions: [] })
+    mocks.upcoming.mockResolvedValue({ ok: true, sessions: [] })
+  })
+
+  it('renders New Arrivals then categories, after Live & Upcoming, keeping search and the #listings anchor', async () => {
+    mocks.listingSections.mockResolvedValue({
+      newArrivals: { title: 'New Arrivals', viewAllHref: '/listings?sort=newest', listings: [listing('n1', 'Shorts')] },
+      categories: [{ title: 'Shorts', viewAllHref: '/listings?category=Shorts', listings: [listing('n1', 'Shorts')] }],
+      failedCategories: [],
+    })
+    const html = await renderHomePage()
+    expect(html).toContain('Find stock')
+    expect(html).toContain('id="listings"')
+    const live = html.indexOf('Live &amp; Upcoming')
+    const newArrivals = html.indexOf('>New Arrivals</h2>')
+    const shorts = html.indexOf('>Shorts</h2>')
+    expect(live).toBeGreaterThan(-1)
+    expect(newArrivals).toBeGreaterThan(live)
+    expect(shorts).toBeGreaterThan(newArrivals)
+    expect(html).toContain('href="/listings?sort=newest"')
+    expect(html).toContain('href="/listings?category=Shorts"')
+  })
+
+  it('looks up covers once, batched, for the distinct listings shown (not the whole catalogue)', async () => {
+    mocks.listingSections.mockResolvedValue({
+      newArrivals: { title: 'New Arrivals', viewAllHref: '/listings?sort=newest', listings: [listing('a', 'Shorts'), listing('b', 'Others')] },
+      categories: [
+        { title: 'Shorts', viewAllHref: '/listings?category=Shorts', listings: [listing('a', 'Shorts')] },
+        { title: 'Others', viewAllHref: '/listings?category=Others', listings: [listing('b', 'Others'), listing('c', 'Others')] },
+      ],
+      failedCategories: [],
+    })
+    mocks.covers.mockResolvedValue([{ listing_id: 'a', storage_path: 'a/cover.jpg' }])
+    await renderHomePage()
+    expect(mocks.covers).toHaveBeenCalledTimes(1)
+    expect(mocks.covers.mock.calls[0][1]).toEqual(['a', 'b', 'c'])
+  })
+
+  it('a failed New Arrivals query shows an error, not the empty catalogue; other sections still render', async () => {
+    mocks.listingSections.mockResolvedValue({
+      newArrivals: null,
+      categories: [{ title: 'Shorts', viewAllHref: '/listings?category=Shorts', listings: [listing('s', 'Shorts')] }],
+      failedCategories: [],
+    })
+    const html = await renderHomePage()
+    expect(html).toContain('New arrivals couldn&#x27;t be loaded right now')
+    expect(html).not.toContain('Nothing published yet')
+    expect(html).toContain('>Shorts</h2>')
+    expect(html).toContain('Live &amp; Upcoming')
   })
 })
