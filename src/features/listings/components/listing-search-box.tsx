@@ -130,6 +130,7 @@ export function ListingSearchBox({ baseState, initialQuery = null, size = 'defau
     <form action="/listings" method="get" role="search" onSubmit={onSubmit} className="relative w-full">
       {/* Kept filters/sort for the no-JavaScript submit; never `page`. */}
       {baseState?.category && <input type="hidden" name="category" value={baseState.category} />}
+      {baseState?.supplierId && <input type="hidden" name="supplier" value={baseState.supplierId} />}
       {baseState?.grade && <input type="hidden" name="grade" value={baseState.grade} />}
       {baseState?.minPrice != null && <input type="hidden" name="min" value={baseState.minPrice} />}
       {baseState?.maxPrice != null && <input type="hidden" name="max" value={baseState.maxPrice} />}

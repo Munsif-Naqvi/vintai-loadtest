@@ -5,6 +5,7 @@ import { getListingCoversByIds } from '@/features/listings/queries/get-listing-c
 import { ListingSearchBox } from '@/features/listings/components/listing-search-box'
 import { SearchFilterChips } from '@/features/listings/components/search-filter-chips'
 import { SearchResults } from '@/features/listings/components/search-results'
+import { getPublicSupplierById } from '@/features/suppliers/queries/search-suppliers'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -24,7 +25,14 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
   const { page, ...input } = parseListingSearchParams(await searchParams)
   const supabase = await createClient()
 
-  const view = await getSearchPageData(supabase, input)
+  // ?supplier= (a supplier profile's View All): the supplier's public name
+  // labels the filter chip. If it can't be resolved the filter still
+  // applies, under a generic label.
+  const [view, supplierLookup] = await Promise.all([
+    getSearchPageData(supabase, input),
+    input.supplierId ? getPublicSupplierById(supabase, input.supplierId) : Promise.resolve(null),
+  ])
+  const supplierName = supplierLookup?.ok ? (supplierLookup.supplier?.display_name ?? null) : null
 
   // Covers only for the listings actually shown (results or fallback).
   const shown =
@@ -54,7 +62,7 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
       </div>
       {/* Keyed by query so a back/forward navigation resets the input to the URL. */}
       <ListingSearchBox key={query ?? ''} baseState={baseState} initialQuery={query} />
-      <SearchFilterChips state={input} />
+      <SearchFilterChips state={input} supplierName={supplierName} />
       <SearchResults view={view} state={input} page={page} coverUrlByListingId={coverUrlByListingId} />
     </div>
   )

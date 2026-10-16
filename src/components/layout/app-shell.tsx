@@ -12,6 +12,7 @@ const SUPPLIER_NAV_ITEMS: NavItem[] = [
   { href: "/supplier/listings", label: "Listings" },
   { href: "/supplier/live-sessions", label: "Live Sessions" },
   { href: "/supplier/orders", label: "Orders" },
+  { href: "/suppliers", label: "Suppliers" },
   { href: "/policies", label: "Policies" },
 ]
 
@@ -19,6 +20,7 @@ const RESELLER_NAV_ITEMS: NavItem[] = [
   { href: "/reseller", label: "Dashboard" },
   { href: "/live", label: "Live" },
   { href: "/listings", label: "Listings" },
+  { href: "/suppliers", label: "Suppliers" },
   { href: "/reseller/orders", label: "My Orders" },
   { href: "/policies", label: "Policies" },
 ]
@@ -27,6 +29,7 @@ const RESELLER_NAV_ITEMS: NavItem[] = [
 const PUBLIC_NAV_ITEMS: NavItem[] = [
   { href: "/live", label: "Live" },
   { href: "/listings", label: "Listings" },
+  { href: "/suppliers", label: "Suppliers" },
   { href: "/#how", label: "How it works" },
   { href: "/sign-up", label: "Apply as Supplier" },
   { href: "/policies", label: "Policies" },

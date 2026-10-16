@@ -43,7 +43,7 @@ describe('GET /api/listings/suggest', () => {
     mocks.searchListings.mockResolvedValue(page([item('a')]))
     await GET(request('  levis  '))
     expect(mocks.searchListings).toHaveBeenCalledWith(userClient, {
-      query: 'levis', category: null, grade: null, minPrice: null, maxPrice: null,
+      query: 'levis', category: null, supplierId: null, grade: null, minPrice: null, maxPrice: null,
       inStockOnly: false, sort: 'relevance', limit: 5, offset: 0, scope: 'direct',
     })
   })
