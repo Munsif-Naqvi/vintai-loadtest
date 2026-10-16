@@ -35,6 +35,14 @@ export function normalizeSearchQuery(value: string): string {
 
 const price = z.number().finite().min(0).max(SEARCH_PRICE_MAX)
 
+// A supplier id (public.users.id, a uuid). Any 8-4-4-4-12 hex string, as
+// Postgres accepts; anything else is not a supplier filter.
+const SUPPLIER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isSupplierId(value: string | null | undefined): value is string {
+  return typeof value === 'string' && SUPPLIER_ID_PATTERN.test(value)
+}
+
 // Length in characters (code points), as Postgres char_length() counts
 // them; String.length counts UTF-16 units, so an emoji would count twice.
 function characterCount(value: string): number {
@@ -50,6 +58,8 @@ export const listingSearchInputSchema = z
       .refine((value) => characterCount(value) <= SEARCH_QUERY_MAX_LENGTH, 'Search query is too long.')
       .nullable(),
     category: z.enum(LISTING_CATEGORIES).nullable(),
+    // Only one supplier's listings (the supplier profile's View All).
+    supplierId: z.string().regex(SUPPLIER_ID_PATTERN).nullable(),
     grade: z.enum(LISTING_GRADES).nullable(),
     minPrice: price.nullable(),
     maxPrice: price.nullable(),
@@ -88,6 +98,7 @@ function parseEnum<T extends readonly string[]>(options: T, value: string | unde
 // failing the page. The result always satisfies listingSearchInputSchema.
 //   q        trimmed, whitespace collapsed, cut to 100 characters; blank = no query
 //   category / grade   must be a known value, otherwise ignored
+//   supplier must be a supplier id (uuid), otherwise ignored
 //   min / max          numbers within 0..10,000,000; if min > max both are ignored
 //   stock    "1" or "true" = in-stock only
 //   sort     known sort, otherwise relevance
@@ -113,6 +124,7 @@ export function parseListingSearchParams(raw: RawSearchParams): ListingSearchInp
   return {
     query: rawQuery === '' ? null : rawQuery,
     category: parseEnum(LISTING_CATEGORIES, first(raw.category)),
+    supplierId: isSupplierId(first(raw.supplier)) ? first(raw.supplier)!.toLowerCase() : null,
     grade: parseEnum(LISTING_GRADES, first(raw.grade)),
     minPrice,
     maxPrice,
@@ -148,6 +160,7 @@ export function toSuggestInput(query: string): ListingSearchInput {
   return {
     query,
     category: null,
+    supplierId: null,
     grade: null,
     minPrice: null,
     maxPrice: null,
@@ -162,12 +175,13 @@ export function toSuggestInput(query: string): ListingSearchInput {
 // The URL state of a search, as parseListingSearchParams() reads it.
 export type ListingSearchUrlState = Pick<
   ListingSearchInput,
-  'query' | 'category' | 'grade' | 'minPrice' | 'maxPrice' | 'inStockOnly' | 'sort'
+  'query' | 'category' | 'supplierId' | 'grade' | 'minPrice' | 'maxPrice' | 'inStockOnly' | 'sort'
 >
 
 export function hasActiveSearchFilters(state: ListingSearchUrlState): boolean {
   return (
     state.category !== null ||
+    state.supplierId !== null ||
     state.grade !== null ||
     state.minPrice !== null ||
     state.maxPrice !== null ||
@@ -184,6 +198,7 @@ export function buildSearchHref(state: Partial<ListingSearchUrlState>, page = 1)
   const params = new URLSearchParams()
   if (state.query) params.set('q', state.query)
   if (state.category) params.set('category', state.category)
+  if (state.supplierId) params.set('supplier', state.supplierId)
   if (state.grade) params.set('grade', state.grade)
   if (state.minPrice !== null && state.minPrice !== undefined) params.set('min', String(state.minPrice))
   if (state.maxPrice !== null && state.maxPrice !== undefined) params.set('max', String(state.maxPrice))

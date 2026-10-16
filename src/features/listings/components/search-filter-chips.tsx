@@ -40,6 +40,9 @@ function priceLabel(min: number | null, max: number | null): string | null {
 
 interface SearchFilterChipsProps {
   state: ListingSearchUrlState
+  // The filtered supplier's public name, when state.supplierId is set and
+  // the supplier is in the public directory; null shows a generic label.
+  supplierName?: string | null
   // Lets tests render a panel open; the app starts with all closed.
   defaultOpenPanel?: Panel | null
 }
@@ -49,7 +52,7 @@ interface SearchFilterChipsProps {
 // link to the resulting URL (built by buildSearchHref, which never keeps
 // `page`), so filter changes reset pagination, keep the query, and work
 // with refresh, sharing and back/forward.
-export function SearchFilterChips({ state, defaultOpenPanel = null }: SearchFilterChipsProps) {
+export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel = null }: SearchFilterChipsProps) {
   const router = useRouter()
   const id = useId()
   const [openPanel, setOpenPanel] = useState<Panel | null>(defaultOpenPanel)
@@ -131,6 +134,20 @@ export function SearchFilterChips({ state, defaultOpenPanel = null }: SearchFilt
         aria-label="Filters and sorting"
         className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
+        {state.supplierId && (
+          // Only set from a supplier profile's View All; removing it keeps
+          // every other filter, the query and the sort.
+          <Link
+            href={buildSearchHref({ ...state, supplierId: null }, 1)}
+            aria-label={`Remove supplier filter: ${supplierName ?? 'selected supplier'}`}
+            className={chipClass(true)}
+          >
+            {supplierName ? `Supplier: ${supplierName}` : 'Selected supplier'}
+            <span aria-hidden="true" className="text-muted-foreground text-xs">
+              &#10005;
+            </span>
+          </Link>
+        )}
         {chipButton('category', state.category ?? 'Category', state.category !== null)}
         {chipButton('grade', state.grade ? `Grade ${state.grade}` : 'Grade', state.grade !== null)}
         {chipButton('price', price ?? 'Price', price !== null)}

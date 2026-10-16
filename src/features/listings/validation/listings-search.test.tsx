@@ -5,9 +5,10 @@ import type { ListingSearchItem, ListingSearchResult, SearchInterpretation } fro
 
 // searchListings is mocked so each test controls what the database
 // returned (or that it failed); everything above it runs for real.
-const mocks = vi.hoisted(() => ({ searchListings: vi.fn(), covers: vi.fn(), push: vi.fn(), redirect: vi.fn() }))
+const mocks = vi.hoisted(() => ({ searchListings: vi.fn(), covers: vi.fn(), push: vi.fn(), redirect: vi.fn(), supplierById: vi.fn() }))
 vi.mock('../queries/search-listings', () => ({ searchListings: mocks.searchListings }))
 vi.mock('../queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
+vi.mock('@/features/suppliers/queries/search-suppliers', () => ({ getPublicSupplierById: mocks.supplierById }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
   redirect: (href: string) => {
@@ -67,6 +68,7 @@ beforeEach(() => {
   mocks.covers.mockReset().mockResolvedValue([])
   mocks.push.mockReset()
   mocks.redirect.mockReset()
+  mocks.supplierById.mockReset()
 })
 
 describe('buildSearchHref: /listings is the one results URL', () => {
@@ -145,7 +147,7 @@ describe('/listings page', () => {
     mocks.searchListings.mockResolvedValue(ok([item('1')]))
     const html = await renderListings({ q: 'levis', category: 'Shorts', grade: 'B', min: '10', max: '200', stock: '1', sort: 'newest', page: '1' })
     expect(mocks.searchListings.mock.calls[0][1]).toEqual({
-      query: 'levis', category: 'Shorts', grade: 'B', minPrice: 10, maxPrice: 200,
+      query: 'levis', category: 'Shorts', supplierId: null, grade: 'B', minPrice: 10, maxPrice: 200,
       inStockOnly: true, sort: 'newest', limit: SEARCH_PAGE_SIZE, offset: 0, scope: 'direct',
     })
     expect(html).toContain('value="levis"') // search box
@@ -414,3 +416,35 @@ describe('describeAlternatives', () => {
     expect(describeAlternatives('x y', { ...PUMA_HOODIES, unmatchedTerms: [], relaxedTerms: null }).heading).toBe('Related listings')
   })
 })
+
+describe('/listings?supplier= (a supplier profile’s View All)', () => {
+  const SUPPLIER = '5eb5c000-0000-4000-8000-000000000001'
+
+  it('filters the search to that supplier, labels the chip with the public name, and keeps it through the search box', async () => {
+    mocks.searchListings.mockResolvedValue(ok([item('1')]))
+    mocks.supplierById.mockResolvedValue({ ok: true, supplier: { id: SUPPLIER, display_name: 'Denim King', avatar_url: null } })
+    const html = await renderListings({ supplier: SUPPLIER, sort: 'newest', category: 'Shorts' })
+    expect(mocks.searchListings.mock.calls[0][1]).toMatchObject({ supplierId: SUPPLIER, sort: 'newest', category: 'Shorts' })
+    expect(mocks.supplierById).toHaveBeenCalledWith(expect.anything(), SUPPLIER)
+    expect(html).toContain('Supplier: Denim King')
+    // Removing the chip keeps the other filters and the sort.
+    expect(html).toMatch(/<a aria-label="Remove supplier filter: Denim King"[^>]*href="\/listings\?category=Shorts&amp;sort=newest">/)
+    expect(html).toContain(`<input type="hidden" name="supplier" value="${SUPPLIER}"/>`)
+  })
+
+  it('the filter still applies under a generic label when the supplier can’t be resolved', async () => {
+    mocks.searchListings.mockResolvedValue(ok([item('1')]))
+    mocks.supplierById.mockResolvedValue({ ok: false })
+    const html = await renderListings({ supplier: SUPPLIER })
+    expect(mocks.searchListings.mock.calls[0][1]).toMatchObject({ supplierId: SUPPLIER })
+    expect(html).toContain('Selected supplier')
+  })
+
+  it('without the parameter (or with a malformed one) nothing changes and no supplier lookup runs', async () => {
+    mocks.searchListings.mockResolvedValue(ok([item('1')]))
+    await renderListings({ q: 'levis', supplier: 'not-an-id' })
+    expect(mocks.searchListings.mock.calls[0][1]).toMatchObject({ supplierId: null })
+    expect(mocks.supplierById).not.toHaveBeenCalled()
+  })
+})
+

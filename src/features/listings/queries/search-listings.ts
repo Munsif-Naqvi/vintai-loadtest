@@ -22,6 +22,7 @@ export function buildSearchListingsArgs(input: ListingSearchInput) {
     p_limit: input.limit,
     p_offset: input.offset,
     p_scope: input.scope,
+    p_supplier_id: input.supplierId,
   }
 }
 

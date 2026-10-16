@@ -61,8 +61,8 @@ Only two pieces of the shell are Client Components (`NavLinks`, for `usePathname
 
 ## Known Data Gaps Surfaced During UI Work (do not fabricate around these)
 
-- **No supplier business name** anywhere in the public listings or orders queries — a wireframe showing "Sold by [Supplier Name]" reflects a real, un-built join, not something to invent client-side.
-- **No connection between listings and live-session state** — a "Live now" badge/banner on a listing needs a genuinely new query, not a styling change.
+- **No supplier business name** in the public listings or orders queries — only the supplier's public `display_name` (now included in public listing reads and shown in the supplier directory, `/suppliers`). A wireframe showing a separate business name reflects data that doesn't exist; don't invent it client-side.
+- **No connection between listing cards and live-session state** — a "Live now" badge/banner on a listing still needs a genuinely new query, not a styling change. Supplier-level live/upcoming status exists only in the supplier directory and profiles (`fetchSupplierSessionStatuses()`, using `deriveBuyerAvailability()`).
 - **`getPublishedListingCovers()` only returns covers for `status = 'Published'`**, while `getPublishedListings()` also includes `OutOfStock` — a pre-existing, unfixed query inconsistency (an out-of-stock listing's cover photo can silently fail to show even if one exists), discovered during migration, not introduced by it.
 - **GMV design mismatch**: an earlier wireframe pass showed "GMV This Week" with abbreviated formatting (`£4.2k`); the actual, deliberately-built feature is **monthly** GMV with full formatting (`£12,450.00`, via `formatPrice()`). No weekly aggregation exists. Treat the wireframe's copy/format as needing correction to match the real feature, not as a spec for new weekly-GMV work.
 - **The 60-minute countdown and "Upcoming Listings" panel are real, shipped features with no wireframe representation at all** in the supplier live-session workspace design — building that screen will require inventing UI for functionality the design doesn't show an example of, not skipping it.

@@ -68,7 +68,7 @@ describe('getHomepageListingSections: New Arrivals', () => {
     await getHomepageListingSections(client)
     const [, input] = mocks.searchListings.mock.calls.find(([, input]) => input.category === null)!
     expect(input).toEqual({
-      query: null, category: null, grade: null, minPrice: null, maxPrice: null, inStockOnly: false,
+      query: null, category: null, supplierId: null, grade: null, minPrice: null, maxPrice: null, inStockOnly: false,
       sort: 'newest', limit: NEW_ARRIVALS_LIMIT, offset: 0, scope: 'direct',
     })
     expect(NEW_ARRIVALS_LIMIT).toBe(12)
