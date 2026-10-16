@@ -70,17 +70,12 @@ function SearchPagination({ state, page, total, limit }: { state: ListingSearchU
 // a failed search never says "no listings".
 export function SearchResults({ view, state, page, coverUrlByListingId }: SearchResultsProps) {
   switch (view.kind) {
-    case "prompt":
+    case "empty_catalogue":
       return (
         <EmptyState
           icon={<SearchIcon />}
-          title="Search VintAI listings"
-          description="Find bales by brand, item or category, then narrow them down with filters."
-          action={
-            <Link href="/listings" className={buttonVariants({ variant: "outline" })}>
-              Browse all listings
-            </Link>
-          }
+          title="Nothing published yet"
+          description="Suppliers haven't listed any inventory yet. Check back soon."
         />
       )
 

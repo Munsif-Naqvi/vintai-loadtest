@@ -165,7 +165,8 @@ export function hasActiveSearchFilters(state: ListingSearchUrlState): boolean {
   )
 }
 
-// The inverse of parseListingSearchParams(): a /search URL for a state.
+// The inverse of parseListingSearchParams(): a /listings URL for a state.
+// /listings is the one results page (browse, search and filters).
 // Defaults are left out, so URLs stay short and one state has one URL.
 // `page` is only written when > 1; links that change the query, filters
 // or sort simply omit it, which is what resets pagination to page one.
@@ -180,5 +181,5 @@ export function buildSearchHref(state: Partial<ListingSearchUrlState>, page = 1)
   if (state.sort && state.sort !== 'relevance') params.set('sort', state.sort)
   if (page > 1) params.set('page', String(page))
   const query = params.toString()
-  return query ? `/search?${query}` : '/search'
+  return query ? `/listings?${query}` : '/listings'
 }

@@ -109,3 +109,7 @@ export interface ListingSearchPage {
 export type ListingSearchResult =
   | { ok: true; data: ListingSearchPage }
   | { ok: false; error: 'invalid_input' | 'unavailable' }
+
+// One autocomplete suggestion, as GET /api/listings/suggest returns it:
+// the minimum needed to show the option and open the listing.
+export type ListingSuggestion = Pick<ListingSearchItem, 'id' | 'title' | 'brand' | 'category' | 'price' | 'status'>
