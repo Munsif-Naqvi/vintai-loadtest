@@ -19,6 +19,13 @@ export const SEARCH_PAGE_MAX = Math.floor(SEARCH_OFFSET_MAX / SEARCH_PAGE_SIZE) 
 export const SEARCH_SORTS = ['relevance', 'newest', 'price_asc', 'price_desc'] as const
 export type SearchSort = (typeof SEARCH_SORTS)[number]
 
+// 'direct': listings that satisfy the whole query (a named brand must be
+// the listing's brand). 'alternatives': near-misses, only requested when
+// there are no direct matches, and always shown as a separate group.
+// Not part of the URL: the page decides when to ask for alternatives.
+export const SEARCH_SCOPES = ['direct', 'alternatives'] as const
+export type SearchScope = (typeof SEARCH_SCOPES)[number]
+
 // Trim and collapse runs of whitespace. Matching normalization (case,
 // apostrophes, punctuation) happens in the database's search_normalize(),
 // so it can't drift from the stored search columns.
@@ -48,6 +55,7 @@ export const listingSearchInputSchema = z
     maxPrice: price.nullable(),
     inStockOnly: z.boolean(),
     sort: z.enum(SEARCH_SORTS),
+    scope: z.enum(SEARCH_SCOPES),
     limit: z.number().int().min(1).max(SEARCH_LIMIT_MAX),
     offset: z.number().int().min(0).max(SEARCH_OFFSET_MAX),
   })
@@ -112,6 +120,7 @@ export function parseListingSearchParams(raw: RawSearchParams): ListingSearchInp
     sort: parseEnum(SEARCH_SORTS, first(raw.sort)) ?? 'relevance',
     limit: SEARCH_PAGE_SIZE,
     offset: (page - 1) * SEARCH_PAGE_SIZE,
+    scope: 'direct',
     page,
   }
 }
@@ -146,5 +155,41 @@ export function toSuggestInput(query: string): ListingSearchInput {
     sort: 'relevance',
     limit: SUGGEST_LIMIT,
     offset: 0,
+    scope: 'direct',
   }
+}
+
+// The URL state of a search, as parseListingSearchParams() reads it.
+export type ListingSearchUrlState = Pick<
+  ListingSearchInput,
+  'query' | 'category' | 'grade' | 'minPrice' | 'maxPrice' | 'inStockOnly' | 'sort'
+>
+
+export function hasActiveSearchFilters(state: ListingSearchUrlState): boolean {
+  return (
+    state.category !== null ||
+    state.grade !== null ||
+    state.minPrice !== null ||
+    state.maxPrice !== null ||
+    state.inStockOnly
+  )
+}
+
+// The inverse of parseListingSearchParams(): a /listings URL for a state.
+// /listings is the one results page (browse, search and filters).
+// Defaults are left out, so URLs stay short and one state has one URL.
+// `page` is only written when > 1; links that change the query, filters
+// or sort simply omit it, which is what resets pagination to page one.
+export function buildSearchHref(state: Partial<ListingSearchUrlState>, page = 1): string {
+  const params = new URLSearchParams()
+  if (state.query) params.set('q', state.query)
+  if (state.category) params.set('category', state.category)
+  if (state.grade) params.set('grade', state.grade)
+  if (state.minPrice !== null && state.minPrice !== undefined) params.set('min', String(state.minPrice))
+  if (state.maxPrice !== null && state.maxPrice !== undefined) params.set('max', String(state.maxPrice))
+  if (state.inStockOnly) params.set('stock', '1')
+  if (state.sort && state.sort !== 'relevance') params.set('sort', state.sort)
+  if (page > 1) params.set('page', String(page))
+  const query = params.toString()
+  return query ? `/listings?${query}` : '/listings'
 }

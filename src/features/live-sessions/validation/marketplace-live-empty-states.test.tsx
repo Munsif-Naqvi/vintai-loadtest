@@ -135,6 +135,9 @@ const mocks = vi.hoisted(() => ({
   upcoming: vi.fn(),
 }))
 
+// The homepage now includes the shared listing search box (a client
+// component that uses the router); a static render needs a stub.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
@@ -213,5 +216,20 @@ describe('Marketplace loading state', () => {
     const html = renderToStaticMarkup(<Loading />)
     expect(html).not.toContain(LIVE_EMPTY)
     expect(html).not.toContain(UPCOMING_EMPTY)
+  })
+})
+
+describe('Homepage search', () => {
+  it('shows the shared listing search box, which submits to /listings', async () => {
+    mocks.live.mockResolvedValue({ ok: true, sessions: [] })
+    mocks.upcoming.mockResolvedValue({ ok: true, sessions: [] })
+    const html = await renderHomePage()
+    expect(html).toContain('Find stock')
+    expect(html).toContain('action="/listings"')
+    expect(html).toMatch(/role="combobox"/)
+    expect(html).not.toContain('type="hidden"') // a homepage search starts with no filters
+    // The existing sections are still there.
+    expect(html).toContain('Live &amp; Upcoming')
+    expect(html).toContain('Fresh Listings')
   })
 })

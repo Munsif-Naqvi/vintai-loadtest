@@ -62,6 +62,13 @@ export interface PublicListing {
   supplier_display_name: string | null
 }
 
+// The fields a listing card displays. Both PublicListing and
+// ListingSearchItem satisfy it, so search results reuse the same card.
+export type ListingCardData = Pick<
+  PublicListing,
+  'id' | 'title' | 'brand' | 'price' | 'declared_grade' | 'status' | 'supplier_display_name'
+>
+
 export interface PublicListingCover {
   listing_id: string
   storage_path: string
@@ -86,6 +93,21 @@ export interface ListingSearchItem {
   relevance: number
 }
 
+// How search read the query (null when there was no query).
+//   brand            the recognized brand, as written on a listing (e.g.
+//                    "Levi's"); null if none was recognized
+//   brandAmbiguous   two different brands were named, so none was assumed
+//   terms            the non-brand words, normalized
+//   relaxedTerms     alternatives only: the words alternatives match
+//   unmatchedTerms   alternatives only: words that matched no listing
+export interface SearchInterpretation {
+  brand: string | null
+  brandAmbiguous: boolean
+  terms: string | null
+  relaxedTerms: string | null
+  unmatchedTerms: string[]
+}
+
 export interface ListingSearchPage {
   items: ListingSearchItem[]
   // Matches for the query + filters across all pages (known even when the
@@ -93,6 +115,10 @@ export interface ListingSearchPage {
   total: number
   limit: number
   offset: number
+  // 'direct' matches satisfy the whole query; 'alternatives' are
+  // near-misses and must never be presented as direct matches.
+  scope: 'direct' | 'alternatives'
+  interpretation: SearchInterpretation | null
 }
 
 // A failed search is never reported as zero matches: callers must handle
@@ -102,3 +128,16 @@ export interface ListingSearchPage {
 export type ListingSearchResult =
   | { ok: true; data: ListingSearchPage }
   | { ok: false; error: 'invalid_input' | 'unavailable' }
+
+// One autocomplete suggestion, as GET /api/listings/suggest returns it:
+// the minimum needed to show the option and open the listing.
+export type ListingSuggestion = Pick<ListingSearchItem, 'id' | 'title' | 'brand' | 'category' | 'price' | 'status'>
+
+// GET /api/listings/suggest response. `scope` says whether the suggestions
+// match the whole query or are alternatives (only when nothing matches the
+// whole query); alternatives carry the interpretation used to label them.
+export interface ListingSuggestionsResponse {
+  suggestions: ListingSuggestion[]
+  scope: 'direct' | 'alternatives'
+  interpretation: SearchInterpretation | null
+}

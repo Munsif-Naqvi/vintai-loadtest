@@ -12,6 +12,7 @@ import {
 import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
 import { LiveDiscoverySections } from '@/features/live-sessions/components/live-discovery-sections'
 import { buttonVariants } from '@/components/ui/button'
+import { ListingSearchBox } from '@/features/listings/components/listing-search-box'
 import { HeroSection } from '@/features/landing/components/hero-section'
 import { HowItWorks } from '@/features/landing/components/how-it-works'
 import { ResellerPitch } from '@/features/landing/components/reseller-pitch'
@@ -69,6 +70,14 @@ export default async function HomePage() {
           isSignedOut && 'mx-auto w-full max-w-6xl px-4 py-6 content:px-6 content:py-7'
         )}
       >
+        {/* Same search box as /listings; submitting opens /listings?q=... */}
+        <section aria-labelledby="home-search-heading" className="flex flex-col gap-2">
+          <h2 id="home-search-heading" className="text-xl font-bold">
+            Find stock
+          </h2>
+          <ListingSearchBox size="large" />
+        </section>
+
         <section id="live" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>

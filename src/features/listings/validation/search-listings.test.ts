@@ -21,7 +21,15 @@ const BASE: ListingSearchInput = {
   sort: 'relevance',
   limit: 24,
   offset: 0,
+  scope: 'direct',
 }
+
+// The database's envelope fields beyond items/total/limit/offset.
+const ENVELOPE = {
+  scope: 'direct',
+  interpretation: { brand: null, brand_ambiguous: false, terms: 'levis', relaxed_terms: null, unmatched_terms: [] },
+} as const
+const PARSED_INTERPRETATION = { brand: null, brandAmbiguous: false, terms: 'levis', relaxedTerms: null, unmatchedTerms: [] }
 
 const ITEM = {
   id: '5ea4c000-0000-4000-8000-000000000001',
@@ -99,7 +107,7 @@ describe('parseListingSearchParams (lenient URL parsing)', () => {
   it('defaults: no query, no filters, relevance, page 1', () => {
     expect(parseListingSearchParams({})).toEqual({
       query: null, category: null, grade: null, minPrice: null, maxPrice: null,
-      inStockOnly: false, sort: 'relevance', limit: SEARCH_PAGE_SIZE, offset: 0, page: 1,
+      inStockOnly: false, sort: 'relevance', limit: SEARCH_PAGE_SIZE, offset: 0, page: 1, scope: 'direct',
     })
   })
 
@@ -111,7 +119,7 @@ describe('parseListingSearchParams (lenient URL parsing)', () => {
       })
     ).toEqual({
       query: 'denim jackets', category: 'Jackets & Coats', grade: 'B', minPrice: 100, maxPrice: 450.5,
-      inStockOnly: true, sort: 'price_asc', limit: SEARCH_PAGE_SIZE, offset: 2 * SEARCH_PAGE_SIZE, page: 3,
+      inStockOnly: true, sort: 'price_asc', limit: SEARCH_PAGE_SIZE, offset: 2 * SEARCH_PAGE_SIZE, page: 3, scope: 'direct',
     })
   })
 
@@ -188,11 +196,11 @@ describe('buildSearchListingsArgs', () => {
     expect(
       buildSearchListingsArgs({
         query: 'denim', category: 'Shorts', grade: 'A', minPrice: 10, maxPrice: 99.5,
-        inStockOnly: true, sort: 'newest', limit: 5, offset: 48,
+        inStockOnly: true, sort: 'newest', limit: 5, offset: 48, scope: 'alternatives',
       })
     ).toEqual({
       p_query: 'denim', p_category: 'Shorts', p_grade: 'A', p_min_price: 10, p_max_price: 99.5,
-      p_in_stock_only: true, p_sort: 'newest', p_limit: 5, p_offset: 48,
+      p_in_stock_only: true, p_sort: 'newest', p_limit: 5, p_offset: 48, p_scope: 'alternatives',
     })
   })
 
@@ -212,21 +220,27 @@ describe('searchListings', () => {
   })
 
   it('calls search_listings with the mapped arguments and returns the page', async () => {
-    const { client, rpc } = supabaseReturning({ data: { items: [ITEM], total: 1, limit: 24, offset: 0 }, error: null })
+    const { client, rpc } = supabaseReturning({ data: { items: [ITEM], total: 1, limit: 24, offset: 0, ...ENVELOPE }, error: null })
 
     const result = await searchListings(client, BASE)
 
     expect(rpc).toHaveBeenCalledWith('search_listings', buildSearchListingsArgs(BASE))
-    expect(result).toEqual({ ok: true, data: { items: [ITEM], total: 1, limit: 24, offset: 0 } })
+    expect(result).toEqual({
+      ok: true,
+      data: { items: [ITEM], total: 1, limit: 24, offset: 0, scope: 'direct', interpretation: PARSED_INTERPRETATION },
+    })
   })
 
   it('zero matches is a success with an empty page, not an error', async () => {
-    const { client } = supabaseReturning({ data: { items: [], total: 0, limit: 24, offset: 0 }, error: null })
-    expect(await searchListings(client, BASE)).toEqual({ ok: true, data: { items: [], total: 0, limit: 24, offset: 0 } })
+    const { client } = supabaseReturning({ data: { items: [], total: 0, limit: 24, offset: 0, ...ENVELOPE }, error: null })
+    expect(await searchListings(client, BASE)).toEqual({
+      ok: true,
+      data: { items: [], total: 0, limit: 24, offset: 0, scope: 'direct', interpretation: PARSED_INTERPRETATION },
+    })
   })
 
   it('a page past the end keeps the total', async () => {
-    const { client } = supabaseReturning({ data: { items: [], total: 7, limit: 24, offset: 48 }, error: null })
+    const { client } = supabaseReturning({ data: { items: [], total: 7, limit: 24, offset: 48, ...ENVELOPE }, error: null })
     const result = await searchListings(client, { ...BASE, offset: 48 })
     expect(result.ok && result.data.total).toBe(7)
   })
@@ -245,7 +259,14 @@ describe('searchListings', () => {
   })
 
   it('an unexpected response shape is reported as unavailable', async () => {
-    for (const data of [null, [], { items: 'nope', total: 0 }, { items: [{ ...ITEM, status: 'Draft' }], total: 1, limit: 24, offset: 0 }]) {
+    for (const data of [
+      null,
+      [],
+      { items: 'nope', total: 0 },
+      { items: [{ ...ITEM, status: 'Draft' }], total: 1, limit: 24, offset: 0, ...ENVELOPE },
+      { items: [ITEM], total: 1, limit: 24, offset: 0, scope: 'everything', interpretation: null },
+      { items: [ITEM], total: 1, limit: 24, offset: 0, scope: 'direct' }, // interpretation missing
+    ]) {
       const { client } = supabaseReturning({ data, error: null })
       expect(await searchListings(client, BASE)).toEqual({ ok: false, error: 'unavailable' })
     }
@@ -253,7 +274,7 @@ describe('searchListings', () => {
 
   it('strips any field outside the documented public shape', async () => {
     const leaky = { ...ITEM, supplier_id: 'secret-supplier', description: 'private', search_document: "'levi':1" }
-    const { client } = supabaseReturning({ data: { items: [leaky], total: 1, limit: 24, offset: 0 }, error: null })
+    const { client } = supabaseReturning({ data: { items: [leaky], total: 1, limit: 24, offset: 0, ...ENVELOPE }, error: null })
 
     const result = await searchListings(client, BASE)
 
