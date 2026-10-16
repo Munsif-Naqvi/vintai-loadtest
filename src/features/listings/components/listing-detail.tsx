@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
 import { formatPrice, formatPricePerPiece } from "@/lib/currency"
@@ -20,6 +21,10 @@ interface ListingDetailProps {
   viewerRole: "supplier" | "reseller" | null
   // The live session presenting this listing right now, if any.
   liveSession?: { id: string; title: string } | null
+  // Sections under the listing ("More from this supplier", "Similar
+  // items"). Rendered before the phone's pinned Buy Now bar, so it stays
+  // pinned while they're scrolled.
+  related?: ReactNode
 }
 
 // Same wording as the AI grading prompt's grade definitions (prompts/v2).
@@ -43,7 +48,14 @@ function FactBox({ label, children }: { label: string; children: React.ReactNode
 // Server Component. On phones the Buy Now controls are pinned to the
 // bottom of the screen (sticky inside this component, so they never cover
 // the footer); from sm up they sit in the right-hand column.
-export function ListingDetail({ listing, cover, secondaryImages, viewerRole, liveSession = null }: ListingDetailProps) {
+export function ListingDetail({
+  listing,
+  cover,
+  secondaryImages,
+  viewerRole,
+  liveSession = null,
+  related,
+}: ListingDetailProps) {
   const isOutOfStock = listing.status === "OutOfStock"
   const flag = getListingFlag(listing, { isLive: liveSession !== null })
   const perPiece = formatPricePerPiece(listing.price, listing.pieces_per_bale)
@@ -171,6 +183,8 @@ export function ListingDetail({ listing, cover, secondaryImages, viewerRole, liv
           <div className={cn(pinOnPhone && "hidden sm:block")}>{buyNow}</div>
         </div>
       </div>
+
+      {related}
 
       {pinOnPhone && (
         <div className="bg-background/95 sticky bottom-0 z-30 -mx-4 mt-6 border-t border-border px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-12px_24px_-18px_rgba(19,32,26,0.35)] backdrop-blur sm:hidden">

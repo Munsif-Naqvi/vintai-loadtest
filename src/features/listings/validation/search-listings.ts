@@ -35,12 +35,17 @@ export function normalizeSearchQuery(value: string): string {
 
 const price = z.number().finite().min(0).max(SEARCH_PRICE_MAX)
 
-// A supplier id (public.users.id, a uuid). Any 8-4-4-4-12 hex string, as
-// Postgres accepts; anything else is not a supplier filter.
-const SUPPLIER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// A uuid: any 8-4-4-4-12 hex string, as Postgres accepts. Supplier ids
+// (public.users.id) and listing ids are uuids; anything else is neither.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const SUPPLIER_ID_PATTERN = UUID_PATTERN
+
+export function isUuid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value)
+}
 
 export function isSupplierId(value: string | null | undefined): value is string {
-  return typeof value === 'string' && SUPPLIER_ID_PATTERN.test(value)
+  return isUuid(value)
 }
 
 // Length in characters (code points), as Postgres char_length() counts

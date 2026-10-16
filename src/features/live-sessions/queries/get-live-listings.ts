@@ -71,3 +71,36 @@ export async function getLiveSessionPresentingListing(
   const session = live.find((candidate) => candidate.id === sessionId)
   return session ? { id: session.id, title: session.title } : null
 }
+
+// Every listing presented live right now, with the session presenting it,
+// from one sessions read and one presentations read. For pages that need
+// both a listing's live banner and "Live now" flags on other cards (the
+// listing page), instead of fetching the live sessions twice.
+export async function getLiveSessionsByListing(
+  supabase: SupabaseClient,
+  nowMs: number = Date.now()
+): Promise<Map<string, LiveSessionPresentingListing>> {
+  const result = await fetchPublicLiveSessions(supabase, nowMs)
+  if (!result.ok) return new Map()
+
+  const live = result.sessions.filter((session) => session.availability === 'live')
+  if (live.length === 0) return new Map()
+
+  const { data, error } = await supabase
+    .from('presentations')
+    .select('listing_id, live_session_id')
+    .in(
+      'live_session_id',
+      live.map((session) => session.id)
+    )
+    .is('ended_at', null)
+
+  if (error || !data) return new Map()
+
+  const byListing = new Map<string, LiveSessionPresentingListing>()
+  for (const row of data as { listing_id: string; live_session_id: string }[]) {
+    const session = live.find((candidate) => candidate.id === row.live_session_id)
+    if (session && !byListing.has(row.listing_id)) byListing.set(row.listing_id, { id: session.id, title: session.title })
+  }
+  return byListing
+}

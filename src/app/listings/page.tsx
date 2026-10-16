@@ -1,5 +1,14 @@
+import Link from 'next/link'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
-import { parseListingSearchParams, type RawSearchParams } from '@/features/listings/validation/search-listings'
+import {
+  buildSearchHref,
+  parseListingSearchParams,
+  type RawSearchParams,
+} from '@/features/listings/validation/search-listings'
+import { parseSimilarModeParams, type SimilarModeParams } from '@/features/listings/validation/similar-listings'
+import { getSimilarPageData } from '@/features/listings/queries/get-similar-page-data'
+import { SimilarResults } from '@/features/listings/components/similar-results'
 import { getSearchPageData } from '@/features/listings/queries/get-search-page-data'
 import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { ListingSearchBox } from '@/features/listings/components/listing-search-box'
@@ -10,6 +19,15 @@ import { getPublicBrands } from '@/features/listings/queries/get-public-brands'
 import { getLiveListingIds } from '@/features/live-sessions/queries/get-live-listings'
 
 const STORAGE_BUCKET = 'listing-media'
+
+function coverUrls(supabase: SupabaseClient, covers: { listing_id: string; storage_path: string }[]) {
+  return new Map(
+    covers.map((cover) => [
+      cover.listing_id,
+      supabase.storage.from(STORAGE_BUCKET).getPublicUrl(cover.storage_path).data.publicUrl,
+    ])
+  )
+}
 
 interface ListingsPageProps {
   searchParams: Promise<RawSearchParams>
@@ -23,9 +41,19 @@ interface ListingsPageProps {
 // via getSearchPageData, so they share eligibility (Published/OutOfStock
 // only, whatever the visitor's role), sorting and stable pagination.
 // Doesn't depend on the current user beyond RLS.
+//
+// ?similar_to=<listingId> (a listing page's "Similar items" View All)
+// switches to similarity mode: see renderSimilarMode.
 export default async function ListingsPage({ searchParams }: ListingsPageProps) {
-  const { page, ...input } = parseListingSearchParams(await searchParams)
+  const raw = await searchParams
   const supabase = await createClient()
+
+  const similarMode = parseSimilarModeParams(raw)
+  if (similarMode) {
+    return renderSimilarMode(supabase, similarMode, raw)
+  }
+
+  const { page, ...input } = parseListingSearchParams(raw)
 
   // ?supplier= (a supplier profile's View All): the supplier's public name
   // labels the filter chip. If it can't be resolved the filter still
@@ -51,12 +79,7 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
     supabase,
     shown.map((listing) => listing.id)
   )
-  const coverUrlByListingId = new Map(
-    covers.map((cover) => [
-      cover.listing_id,
-      supabase.storage.from(STORAGE_BUCKET).getPublicUrl(cover.storage_path).data.publicUrl,
-    ])
-  )
+  const coverUrlByListingId = coverUrls(supabase, covers)
 
   const { query, ...baseState } = input
 
@@ -74,6 +97,69 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
         state={input}
         page={page}
         coverUrlByListingId={coverUrlByListingId}
+        liveListingIds={liveListingIds}
+      />
+    </div>
+  )
+}
+
+// Similarity mode: the listings most similar to one reference listing,
+// ranked by public.similar_listings(), paginated like search. It never
+// falls back to keyword search or plain browsing (an unknown reference
+// says so). It is one fixed ranking, so a keyword, filter or sort in the
+// same URL is ignored, and the page says so and links to that search
+// instead. Searching from the box leaves the mode (its URL has no
+// similar_to).
+async function renderSimilarMode(supabase: SupabaseClient, params: SimilarModeParams, raw: RawSearchParams) {
+  const [view, liveListingIds] = await Promise.all([getSimilarPageData(supabase, params), getLiveListingIds(supabase)])
+
+  const shown = view.kind === 'results' ? view.page.items : []
+  const covers = await getListingCoversByIds(
+    supabase,
+    shown.map((listing) => listing.id)
+  )
+  const reference = 'reference' in view ? view.reference : null
+
+  // The ignored search state, as its own /listings URL (back to page one).
+  const ignoredSearchHref = buildSearchHref(parseListingSearchParams(raw))
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-3xl font-extrabold content:text-4xl">Similar items</h1>
+        <p className="text-muted-foreground">
+          {reference ? (
+            <>
+              Listings like{' '}
+              <Link href={`/listings/${reference.id}`} className="text-foreground font-semibold underline-offset-4 hover:underline">
+                “{reference.title}”
+              </Link>{' '}
+              from across VintAI&apos;s suppliers.
+            </>
+          ) : (
+            'Listings similar to another listing on VintAI.'
+          )}
+        </p>
+      </div>
+      <ListingSearchBox />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <Link href="/listings" className="text-muted-foreground hover:text-foreground font-semibold">
+          ← All listings
+        </Link>
+        {params.ignoredParams.length > 0 && (
+          <p className="text-muted-foreground" role="note">
+            Search terms, filters and sorting don&apos;t apply to similar items.{' '}
+            <Link href={ignoredSearchHref} className="text-foreground font-semibold underline underline-offset-4">
+              Search with them instead
+            </Link>
+          </p>
+        )}
+      </div>
+      <SimilarResults
+        view={view}
+        listingId={params.listingId}
+        page={params.page}
+        coverUrlByListingId={coverUrls(supabase, covers)}
         liveListingIds={liveListingIds}
       />
     </div>

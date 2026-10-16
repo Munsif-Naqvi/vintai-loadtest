@@ -1,7 +1,5 @@
 import Link from "next/link"
-import { cn } from "@/utils/utils"
-import { buttonVariants } from "@/components/ui/button"
-import { ListingGrid } from "./listing-grid"
+import { ListingRail, ViewAllLink } from "./listing-rail"
 import {
   HOMEPAGE_MOBILE_LIMIT,
   NEW_ARRIVALS_HREF,
@@ -15,16 +13,6 @@ interface HomepageListingSectionsProps {
   coverUrlByListingId: Map<string, string>
   // Listings presented in a live session right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
-}
-
-// Black "View all" button: full width on phones, centred from sm up. The
-// label names the section.
-function ViewAllLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} className={cn(buttonVariants({ variant: "ink", size: "lg" }), "w-full sm:w-auto sm:self-center")}>
-      View All {label}
-    </Link>
-  )
 }
 
 function ListingSection({
@@ -41,22 +29,17 @@ function ListingSection({
   liveListingIds?: ReadonlySet<string>
 }) {
   return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h2 id={id} className="text-2xl font-bold content:text-3xl">
-          {section.title}
-        </h2>
-        {description && <p className="text-muted-foreground text-sm content:text-[15px]">{description}</p>}
-      </div>
-      <ListingGrid
-        listings={section.listings}
-        coverUrlByListingId={coverUrlByListingId}
-        mobileCarouselLimit={HOMEPAGE_MOBILE_LIMIT}
-        carouselLabel={section.title}
-        liveListingIds={liveListingIds}
-      />
-      <ViewAllLink href={section.viewAllHref} label={section.title} />
-    </section>
+    <ListingRail
+      id={id}
+      title={section.title}
+      description={description}
+      listings={section.listings}
+      coverUrlByListingId={coverUrlByListingId}
+      liveListingIds={liveListingIds}
+      mobileLimit={HOMEPAGE_MOBILE_LIMIT}
+      carouselLabel={section.title}
+      viewAll={{ href: section.viewAllHref, label: `View All ${section.title}` }}
+    />
   )
 }
 
@@ -84,7 +67,7 @@ export function HomepageListingSections({ sections, coverUrlByListingId, liveLis
           <p role="alert" className="text-muted-foreground text-sm">
             New arrivals couldn&apos;t be loaded right now. Please try again shortly.
           </p>
-          <ViewAllLink href={NEW_ARRIVALS_HREF} label={NEW_ARRIVALS_TITLE} />
+          <ViewAllLink href={NEW_ARRIVALS_HREF}>View All {NEW_ARRIVALS_TITLE}</ViewAllLink>
         </section>
       )}
 

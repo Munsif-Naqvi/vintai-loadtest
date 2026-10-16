@@ -1,12 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { cn } from "@/utils/utils"
 
 interface ListingCarouselProps {
   // Cards shown in the mobile row (the rest are hidden below `sm`).
   total: number
   // Names the row for assistive tech, e.g. "New Arrivals".
   label: string
+  // Grid columns from `lg` up (3 for a six-card rail: two even rows).
+  desktopColumns?: 3 | 4
   children: ReactNode
 }
 
@@ -67,7 +70,7 @@ const arrowClass =
 // so absolutely positioned bits inside cards (e.g. sr-only text) are
 // clipped by it instead of widening the page. From `sm` up the row is
 // the normal grid and the controls are hidden.
-export function ListingCarousel({ total, label, children }: ListingCarouselProps) {
+export function ListingCarousel({ total, label, desktopColumns = 4, children }: ListingCarouselProps) {
   const rowRef = useRef<HTMLDivElement>(null)
   // Server render / before measuring: the row starts at its first card.
   const [position, setPosition] = useState<CarouselPosition>({ index: 1, atStart: true, atEnd: total <= 1 })
@@ -111,7 +114,10 @@ export function ListingCarousel({ total, label, children }: ListingCarouselProps
         ref={rowRef}
         role="region"
         aria-label={label}
-        className="scrollbar-none relative flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-1 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-4"
+        className={cn(
+          "scrollbar-none relative flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-1 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0",
+          desktopColumns === 4 && "lg:grid-cols-4"
+        )}
       >
         {children}
       </div>

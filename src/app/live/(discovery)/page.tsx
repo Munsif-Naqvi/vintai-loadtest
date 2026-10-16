@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import {
   getPublicLiveSessions,
@@ -5,28 +6,41 @@ import {
 } from '@/features/live-sessions/queries/get-public-live-sessions'
 import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
 import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
-import { getPublishedListings } from '@/features/listings/queries/get-published-listings'
-import { getPublishedListingCovers } from '@/features/listings/queries/get-published-listing-covers'
+import {
+  getLivePageListings,
+  LIVE_PAGE_LISTINGS_HREF,
+  LIVE_PAGE_LISTINGS_LIMIT,
+} from '@/features/listings/queries/get-live-page-listings'
+import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { ListingGrid } from '@/features/listings/components/listing-grid'
+import { ListingRail } from '@/features/listings/components/listing-rail'
 import { LiveDiscoverySections } from '@/features/live-sessions/components/live-discovery-sections'
 
 const STORAGE_BUCKET = 'listing-media'
+const BROWSE_HEADING_ID = 'live-browse-listings'
 
 // Public Live discovery; relies on public RLS policies. Deliberately
-// minimal: no search, filtering or pagination.
+// minimal: no search, filtering or pagination. "Browse Listings" is a
+// bounded catalogue preview with a View All to /listings, shown whether or
+// not any session is live or scheduled.
 export default async function LiveSessionsDiscoveryPage() {
   const supabase = await createClient()
 
-  const [liveSessions, upcomingSessions, listings, covers] = await Promise.all([
+  const [liveSessions, upcomingSessions, listingsResult] = await Promise.all([
     getPublicLiveSessions(supabase),
     getPublicUpcomingLiveSessions(supabase),
-    getPublishedListings(supabase),
-    getPublishedListingCovers(supabase),
+    getLivePageListings(supabase),
   ])
 
-  const [liveSessionsWithPresenting, liveListingIds] = await Promise.all([
+  const listings = listingsResult.ok ? listingsResult.listings : []
+  const [liveSessionsWithPresenting, liveListingIds, covers] = await Promise.all([
     getLiveSessionsWithPresenting(supabase, liveSessions),
     getLiveListingIdsForSessions(supabase, liveSessions),
+    // Covers only for the cards shown.
+    getListingCoversByIds(
+      supabase,
+      listings.map((listing) => listing.id)
+    ),
   ])
 
   const coverUrlByListingId = new Map(
@@ -47,10 +61,40 @@ export default async function LiveSessionsDiscoveryPage() {
 
       <LiveDiscoverySections liveSessions={liveSessionsWithPresenting} upcomingSessions={upcomingSessions} />
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-2xl font-bold content:text-3xl">Browse Listings</h2>
-        <ListingGrid listings={listings} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
-      </section>
+      {!listingsResult.ok ? (
+        // A failed query is reported as such, never as an empty catalogue.
+        <section aria-labelledby={BROWSE_HEADING_ID} className="flex flex-col gap-3">
+          <h2 id={BROWSE_HEADING_ID} className="text-2xl font-bold content:text-3xl">
+            Browse Listings
+          </h2>
+          <p role="alert" className="text-muted-foreground text-sm">
+            Listings couldn&apos;t be loaded right now.{' '}
+            <Link href={LIVE_PAGE_LISTINGS_HREF} className="text-foreground font-medium underline underline-offset-4">
+              Browse all listings
+            </Link>
+          </p>
+        </section>
+      ) : listings.length === 0 ? (
+        <section aria-labelledby={BROWSE_HEADING_ID} className="flex flex-col gap-3">
+          <h2 id={BROWSE_HEADING_ID} className="text-2xl font-bold content:text-3xl">
+            Browse Listings
+          </h2>
+          <ListingGrid listings={[]} coverUrlByListingId={coverUrlByListingId} />
+        </section>
+      ) : (
+        <ListingRail
+          id={BROWSE_HEADING_ID}
+          title="Browse Listings"
+          description="Buy straight from the catalogue, live or not."
+          listings={listings}
+          coverUrlByListingId={coverUrlByListingId}
+          liveListingIds={liveListingIds}
+          mobileLimit={LIVE_PAGE_LISTINGS_LIMIT}
+          carouselLabel="Browse Listings"
+          desktopColumns={3}
+          viewAll={{ href: LIVE_PAGE_LISTINGS_HREF, label: 'View All Listings' }}
+        />
+      )}
     </div>
   )
 }
