@@ -40,6 +40,13 @@
 --     non-brand words, relaxed words, words matching nothing) so callers
 --     can say e.g. "No Levi's listings match 'sweaters'".
 
+-- Load the pg_trgm library in this session before creating the function.
+-- A function-level SET of pg_trgm.* parameters is only permitted for a
+-- non-superuser (as Supabase runs migrations) once the library is loaded;
+-- otherwise CREATE FUNCTION fails with "permission denied to set parameter
+-- pg_trgm.similarity_threshold". Calling any pg_trgm function loads it.
+select extensions.similarity('', '');
+
 drop function if exists public.search_listings(text, text, text, numeric, numeric, boolean, text, integer, integer);
 
 create or replace function public.search_listings(
