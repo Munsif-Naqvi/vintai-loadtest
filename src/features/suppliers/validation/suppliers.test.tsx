@@ -30,6 +30,7 @@ vi.mock('@/features/listings/queries/search-listings', async (importOriginal) =>
   searchListings: mocks.searchListings,
 }))
 vi.mock('@/features/listings/queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
+vi.mock('@/features/live-sessions/queries/get-live-listings', () => ({ getLiveListingIdsForSessions: async () => new Set<string>() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => '/suppliers',
@@ -333,7 +334,7 @@ describe('/suppliers page', () => {
     mocks.sessions.mockResolvedValue(sessionsOk([]))
     const html = renderToStaticMarkup(await SuppliersPage({ searchParams: Promise.resolve({ q: ' Denim  King ' }) }))
     expect(mocks.searchSuppliers.mock.calls[0][1]).toBe('Denim King')
-    expect(html).toContain('<h1 class="text-xl font-bold">Suppliers</h1>')
+    expect(html).toContain('>Suppliers</h1>')
     expect(html).toContain('Denim King')
   })
 })
@@ -382,9 +383,9 @@ describe('/suppliers/[id] page', () => {
     expect(mocks.searchListings.mock.calls[0][1]).toMatchObject({ supplierId: ID(1), sort: 'newest', limit: 12, query: null, category: null, scope: 'direct' })
     expect(mocks.sessions.mock.calls[0][1]).toEqual({ supplierId: ID(1) })
     expect(mocks.covers.mock.calls[0][1]).toEqual(['a', 'b'])
-    expect(html).toContain('<h1 class="max-w-full truncate text-xl font-bold">Denim King</h1>')
+    expect(html).toContain('>Denim King</h1>')
     expect(html).toContain('href="/listings/a"')
-    expect(html).toContain('Out of Stock')
+    expect(html).toContain('Out of stock')
     expect(html).toContain('https://cdn.test/a/cover.jpg')
     // View All: /listings filtered to this supplier, same order.
     expect(html).toContain(`href="/listings?supplier=${ID(1)}&amp;sort=newest"`)

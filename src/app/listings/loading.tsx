@@ -5,7 +5,7 @@ export default function Loading() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-bold">Listings</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Listings</h1>
         <p className="text-muted-foreground text-sm">Every published item across VintAI&apos;s suppliers.</p>
       </div>
       <Skeleton className="h-9 w-full" />

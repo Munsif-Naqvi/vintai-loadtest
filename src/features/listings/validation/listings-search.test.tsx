@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({ searchListings: vi.fn(), covers: vi.fn(), push
 vi.mock('../queries/search-listings', () => ({ searchListings: mocks.searchListings }))
 vi.mock('../queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
 vi.mock('@/features/suppliers/queries/search-suppliers', () => ({ getPublicSupplierById: mocks.supplierById }))
+vi.mock('../queries/get-public-brands', () => ({ getPublicBrands: async () => ({ ok: true, brands: [] }) }))
+vi.mock('@/features/live-sessions/queries/get-live-listings', () => ({ getLiveListingIds: async () => new Set<string>() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
   redirect: (href: string) => {
@@ -136,7 +138,7 @@ describe('/listings page', () => {
     mocks.searchListings.mockResolvedValue(ok([item('a1'), item('a2')]))
     mocks.covers.mockResolvedValue([{ listing_id: 'a1', storage_path: 'a1/cover.jpg' }])
     const html = await renderListings({})
-    expect(html).toContain('<h1 class="text-xl font-bold">Listings</h1>')
+    expect(html).toContain('>Listings</h1>')
     expect(html).toContain('href="/listings/a1"')
     expect(html).toContain('https://cdn.test/a1/cover.jpg')
     expect(mocks.covers).toHaveBeenCalledWith(expect.anything(), ['a1', 'a2'])

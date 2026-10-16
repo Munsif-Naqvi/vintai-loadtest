@@ -15,7 +15,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-8">
-      <h1 className="text-xl font-bold">Settings</h1>
+      <h1 className="text-3xl font-extrabold content:text-4xl">Settings</h1>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold">Account</h2>

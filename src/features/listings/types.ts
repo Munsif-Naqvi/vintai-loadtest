@@ -66,7 +66,16 @@ export interface PublicListing {
 // ListingSearchItem satisfy it, so search results reuse the same card.
 export type ListingCardData = Pick<
   PublicListing,
-  'id' | 'title' | 'brand' | 'price' | 'declared_grade' | 'status' | 'supplier_display_name'
+  | 'id'
+  | 'title'
+  | 'brand'
+  | 'price'
+  | 'declared_grade'
+  | 'status'
+  | 'supplier_display_name'
+  | 'pieces_per_bale'
+  | 'available_quantity'
+  | 'created_at'
 >
 
 export interface PublicListingCover {

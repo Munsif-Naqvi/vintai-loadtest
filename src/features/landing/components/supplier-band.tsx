@@ -1,15 +1,16 @@
 import Link from "next/link"
+import { buttonVariants } from "@/components/ui/button"
 
-// Shown to everyone. Links to plain sign-up (there's no role
+// Shown to signed-out visitors. Links to plain sign-up (there's no role
 // pre-selection param).
 export function SupplierBand() {
   return (
-    <section className="flex flex-wrap items-center gap-3 rounded-xl border border-success/25 bg-success-muted px-5 py-4">
-      <p className="text-sm font-semibold text-primary">
+    <section className="bg-primary text-primary-foreground flex flex-col gap-4 rounded-3xl p-6 sm:flex-row sm:items-center sm:gap-8 sm:px-9 sm:py-7">
+      <p className="text-base leading-snug font-semibold sm:flex-1 sm:text-lg">
         Sitting on stock? Get verified, broadcast your own bales, and sell direct in GBP.
       </p>
-      <Link href="/sign-up" className="ml-auto text-sm font-bold whitespace-nowrap text-primary hover:underline">
-        Apply as a supplier →
+      <Link href="/sign-up" className={buttonVariants({ variant: "gold", size: "lg", className: "w-full sm:w-auto" })}>
+        Apply as a supplier
       </Link>
     </section>
   )

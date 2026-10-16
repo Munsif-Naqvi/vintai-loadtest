@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getPublicSupplierById } from '@/features/suppliers/queries/search-suppliers'
 import { fetchSupplierSessionStatuses } from '@/features/live-sessions/queries/get-supplier-session-statuses'
 import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
+import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
 import { searchListings } from '@/features/listings/queries/search-listings'
 import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { buildSearchHref } from '@/features/listings/validation/search-listings'
@@ -56,8 +57,9 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
 
   const status = sessionStatuses.ok ? sessionStatuses.bySupplierId.get(supplier.id) ?? { live: null, upcoming: null } : null
 
-  const [liveWithPresenting, covers] = await Promise.all([
+  const [liveWithPresenting, liveListingIds, covers] = await Promise.all([
     status?.live ? getLiveSessionsWithPresenting(supabase, [status.live]) : Promise.resolve([]),
+    status?.live ? getLiveListingIdsForSessions(supabase, [status.live]) : Promise.resolve(new Set<string>()),
     listingResult.ok
       ? getListingCoversByIds(supabase, listingResult.data.items.map((listing) => listing.id))
       : Promise.resolve([]),
@@ -84,6 +86,7 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
       listings={listings}
       coverUrlByListingId={coverUrlByListingId}
       viewAllHref={buildSearchHref({ supplierId: supplier.id, sort: 'newest' })}
+      liveListingIds={liveListingIds}
     />
   )
 }

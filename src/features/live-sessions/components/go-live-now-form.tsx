@@ -26,7 +26,7 @@ export function GoLiveNowForm() {
               </Field>
             </div>
 
-            <Button type="submit" variant="amber" disabled={isPending} className="w-full sm:w-auto">
+            <Button type="submit" variant="live" disabled={isPending} className="w-full sm:w-auto">
               {isPending ? 'Starting…' : 'Go Live Now'}
             </Button>
           </form>

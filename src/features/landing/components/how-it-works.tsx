@@ -7,7 +7,7 @@ const STEPS = [
   {
     number: "02",
     title: "Check the grade",
-    body: "VintAI grades each piece as it's presented and shows whether it matches the supplier's declared A or B.",
+    body: "VintAI grades each piece as it's presented and shows whether it matches the supplier's declared grade.",
   },
   {
     number: "03",
@@ -20,25 +20,28 @@ const STEPS = [
 export function HowItWorks() {
   return (
     // Target of the nav's /#how link; scroll-mt clears the sticky header.
-    <section id="how" className="flex flex-col gap-4 scroll-mt-20">
-      <div>
-        <h2 className="text-xl font-bold">Three steps, no faff</h2>
-        <p className="text-muted-foreground text-sm">
-          From a live bale opening to a parcel on your doorstep.
-        </p>
+    <section id="how" aria-labelledby="how-heading" className="flex scroll-mt-24 flex-col gap-6 content:gap-8">
+      <div className="flex flex-col gap-1.5">
+        <p className="text-gold-ink font-mono text-xs font-medium tracking-[0.14em]">HOW IT WORKS</p>
+        <h2 id="how-heading" className="text-3xl font-bold content:text-4xl">
+          Three steps, no faff
+        </h2>
+        <p className="text-muted-foreground">From a live bale opening to a parcel on your doorstep.</p>
       </div>
 
-      <div className="grid gap-3.5 sm:grid-cols-3">
+      <ol className="grid gap-6 sm:grid-cols-3 content:gap-10">
         {STEPS.map((step) => (
-          <div key={step.number} className="rounded-xl border border-border bg-card p-5">
-            <div className="text-2xl font-extrabold tracking-tight text-brand-amber">
+          <li key={step.number} className="border-foreground flex gap-4 border-t-2 pt-4 sm:flex-col sm:gap-2.5 sm:pt-5">
+            <span className="font-heading text-gold text-3xl leading-none font-extrabold sm:text-5xl" aria-hidden="true">
               {step.number}
+            </span>
+            <div className="flex flex-col gap-1.5">
+              <p className="text-lg font-semibold">{step.title}</p>
+              <p className="text-muted-foreground text-sm leading-relaxed sm:text-[15px]">{step.body}</p>
             </div>
-            <p className="mt-2 text-sm font-bold">{step.title}</p>
-            <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">{step.body}</p>
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   )
 }

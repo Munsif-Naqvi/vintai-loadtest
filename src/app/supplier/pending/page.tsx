@@ -16,7 +16,7 @@ export default async function SupplierPendingPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-bold">Application Under Review</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Application Under Review</h1>
         <p className="text-muted-foreground text-sm">
           Welcome, {profile.display_name ?? "Supplier"}.
         </p>

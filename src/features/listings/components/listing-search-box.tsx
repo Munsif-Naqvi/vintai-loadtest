@@ -137,12 +137,12 @@ export function ListingSearchBox({ baseState, initialQuery = null, size = 'defau
       {baseState?.inStockOnly && <input type="hidden" name="stock" value="1" />}
       {baseState?.sort && baseState.sort !== 'relevance' && <input type="hidden" name="sort" value={baseState.sort} />}
 
-      <div className="flex gap-2">
+      <div className="border-foreground bg-background focus-within:ring-ring/50 flex items-center gap-2 rounded-full border-[1.5px] p-1 focus-within:ring-3">
         <div className="relative min-w-0 flex-1">
           <label htmlFor={`${id}-input`} className="sr-only">
             Search listings
           </label>
-          <span className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
+          <span className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2">
             <SearchGlyph />
           </span>
           <input
@@ -173,16 +173,16 @@ export function ListingSearchBox({ baseState, initialQuery = null, size = 'defau
             onBlur={() => setOpen(false)}
             onKeyDown={onKeyDown}
             className={cn(
-              'border-input w-full min-w-0 rounded-lg border bg-transparent pr-3 pl-9 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30',
-              large ? 'h-11 text-base' : 'h-9 text-base md:text-sm'
+              'placeholder:text-muted-foreground w-full min-w-0 bg-transparent pr-2 pl-10 outline-none',
+              large ? 'h-12 text-base' : 'h-10 text-base md:text-sm'
             )}
           />
         </div>
         <button
           type="submit"
           className={cn(
-            'bg-primary text-primary-foreground shrink-0 rounded-lg px-4 font-semibold',
-            large ? 'h-11 text-base' : 'h-9 text-sm'
+            'bg-primary text-primary-foreground hover:bg-primary/88 shrink-0 rounded-full font-semibold',
+            large ? 'h-12 px-6 text-base' : 'h-10 px-5 text-sm'
           )}
         >
           Search
@@ -198,7 +198,7 @@ export function ListingSearchBox({ baseState, initialQuery = null, size = 'defau
         role="listbox"
         aria-label="Listing suggestions"
         hidden={!showList}
-        className="bg-popover text-popover-foreground border-border absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-lg border p-1 shadow-lg"
+        className="bg-popover text-popover-foreground border-border absolute inset-x-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-2xl border p-1.5 shadow-lg"
       >
         {alternativesCopy && (
           <li role="presentation" className="px-3 pt-2 pb-1 text-xs">

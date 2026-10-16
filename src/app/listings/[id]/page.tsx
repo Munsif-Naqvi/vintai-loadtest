@@ -4,6 +4,7 @@ import { getPublishedListingById } from '@/features/listings/queries/get-publish
 import { getListingMedia } from '@/features/listings/queries/get-listing-media'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { ListingDetail } from '@/features/listings/components/listing-detail'
+import { getLiveSessionPresentingListing } from '@/features/live-sessions/queries/get-live-listings'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -25,7 +26,10 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
     notFound()
   }
 
-  const media = await getListingMedia(supabase, id)
+  const [media, liveSession] = await Promise.all([
+    getListingMedia(supabase, id),
+    getLiveSessionPresentingListing(supabase, id),
+  ])
 
   const mediaWithUrls = media.map((item) => ({
     id: item.id,
@@ -43,6 +47,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       cover={cover}
       secondaryImages={secondaryImages}
       viewerRole={viewerProfile?.role ?? null}
+      liveSession={liveSession}
     />
   )
 }

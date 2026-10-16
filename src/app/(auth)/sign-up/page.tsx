@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Logo } from '@/components/layout/logo'
 import { AppShell } from '@/components/layout/app-shell'
 import { Card, CardContent } from '@/components/ui/card'
 import { SignUpForm } from '@/features/auth/components/SignUpForm'
@@ -8,11 +9,9 @@ import { SignUpForm } from '@/features/auth/components/SignUpForm'
 export default function SignUpPage() {
   return (
     <AppShell>
-      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-sm flex-col justify-center gap-6 px-4 py-12">
+      <div className="mx-auto flex min-h-[calc(100svh-56px)] lg:min-h-[calc(100svh-64px)] max-w-sm flex-col justify-center gap-6 px-4 py-12">
         <div className="flex flex-col items-center gap-1.5">
-          <p className="text-xl font-extrabold tracking-tight">
-            Vint<span className="text-brand-amber">AI</span>
-          </p>
+          <Logo className="text-2xl" />
           <p className="text-muted-foreground text-center text-xs">
             Live wholesale vintage marketplace, UK & Europe
           </p>

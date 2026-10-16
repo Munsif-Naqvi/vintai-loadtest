@@ -11,6 +11,7 @@ interface SearchResultsProps {
   state: ListingSearchUrlState
   page: number
   coverUrlByListingId: Map<string, string>
+  liveListingIds?: ReadonlySet<string>
 }
 
 function SearchIcon() {
@@ -69,7 +70,7 @@ function SearchPagination({ state, page, total, limit }: { state: ListingSearchU
 
 // Renders one SearchPageView. Errors and every empty state are distinct:
 // a failed search never says "no listings".
-export function SearchResults({ view, state, page, coverUrlByListingId }: SearchResultsProps) {
+export function SearchResults({ view, state, page, coverUrlByListingId, liveListingIds }: SearchResultsProps) {
   switch (view.kind) {
     case "empty_catalogue":
       return (
@@ -102,11 +103,11 @@ export function SearchResults({ view, state, page, coverUrlByListingId }: Search
       return (
         <div className="flex flex-col gap-4">
           <p className="text-muted-foreground text-sm" aria-live="polite">
-            {total === 1 ? "1 listing" : `${total} listings`}
+            <span className="text-foreground font-semibold">{total === 1 ? "1 listing" : `${total} listings`}</span>
             {state.query ? ` for ${quoted(state.query)}` : ""}
             {total > items.length ? ` · showing ${first}–${last}` : ""}
           </p>
-          <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} />
+          <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
           <SearchPagination state={state} page={page} total={total} limit={limit} />
         </div>
       )
@@ -128,7 +129,7 @@ export function SearchResults({ view, state, page, coverUrlByListingId }: Search
                 {total > items.length ? ` \u00b7 showing ${offset + 1}\u2013${offset + items.length}` : ""}
               </p>
             </div>
-            <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} />
+            <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
             <SearchPagination state={state} page={page} total={total} limit={limit} />
           </section>
         </div>
@@ -208,7 +209,7 @@ export function SearchResults({ view, state, page, coverUrlByListingId }: Search
                     : `Not matches for ${quoted(state.query)}: the newest listings on VintAI.`}
                 </p>
               </div>
-              <ListingGrid listings={view.fallback} coverUrlByListingId={coverUrlByListingId} />
+              <ListingGrid listings={view.fallback} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
             </section>
           )}
         </div>

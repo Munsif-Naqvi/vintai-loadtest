@@ -68,7 +68,7 @@ export function UserMenu({ displayName, roleLabel }: UserMenuProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu for ${displayName ?? roleLabel}`}
-        className="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 items-center justify-center rounded-md text-xs font-bold"
+        className="bg-primary text-primary-foreground focus-visible:ring-ring/50 flex size-10 items-center justify-center rounded-full text-sm font-bold outline-none focus-visible:ring-3"
       >
         {getInitials(displayName, roleLabel)}
       </button>
@@ -77,7 +77,7 @@ export function UserMenu({ displayName, roleLabel }: UserMenuProps) {
         <div
           role="menu"
           className={cn(
-            "bg-popover text-popover-foreground absolute top-10 right-0 z-50 w-48 overflow-hidden rounded-lg border border-border shadow-lg"
+            "bg-popover text-popover-foreground absolute top-12 right-0 z-50 w-56 overflow-hidden rounded-lg border border-border shadow-lg"
           )}
         >
           <div className="border-b border-border px-3.5 py-3">

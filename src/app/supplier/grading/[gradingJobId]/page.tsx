@@ -68,7 +68,7 @@ export default async function GradingCapturePage({ params }: GradingCapturePageP
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">AI Grading</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">AI Grading</h1>
         <p className="text-muted-foreground text-sm">Capture three images for this inspection.</p>
       </div>
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -34,10 +34,12 @@ export function BuyNowForm({
 }: BuyNowFormProps) {
   const router = useRouter()
   const [quantity, setQuantity] = useState(1)
+  // The form can render twice on a page (pinned phone bar + desktop column).
+  const quantityLabelId = useId()
 
   if (availableQuantity < 1) {
     return (
-      <Button type="button" disabled className="w-full">
+      <Button type="button" size="lg" disabled className="w-full">
         Sold Out
       </Button>
     )
@@ -45,13 +47,13 @@ export function BuyNowForm({
 
   if (viewerRole === null) {
     return (
-      <div className="bg-warning-muted flex flex-col gap-3 rounded-lg p-4">
-        <p className="text-sm">Sign in as a reseller to buy this item.</p>
+      <div className="bg-linen flex flex-col gap-3 rounded-2xl p-4">
+        <p className="text-sm font-medium">Sign in as a reseller to buy this item.</p>
         <div className="flex gap-2">
-          <Link href="/sign-in" className={buttonVariants({ variant: 'secondary', className: 'flex-1' })}>
+          <Link href="/sign-in" className={buttonVariants({ variant: 'outline', size: 'lg', className: 'flex-1' })}>
             Sign in
           </Link>
-          <Link href="/sign-up" className={buttonVariants({ variant: 'amber', className: 'flex-1' })}>
+          <Link href="/sign-up" className={buttonVariants({ size: 'lg', className: 'flex-1' })}>
             Sign up
           </Link>
         </div>
@@ -61,7 +63,7 @@ export function BuyNowForm({
 
   if (viewerRole === 'supplier') {
     return (
-      <div className="bg-warning-muted flex flex-col gap-3 rounded-lg p-4">
+      <div className="bg-linen flex flex-col gap-3 rounded-2xl p-4">
         <div className="flex flex-col gap-1">
           <p className="text-sm font-medium">Only resellers can make purchases.</p>
           <p className="text-muted-foreground text-sm">
@@ -69,7 +71,7 @@ export function BuyNowForm({
             reseller account using a different email address.
           </p>
         </div>
-        <Link href="/sign-up" className={buttonVariants({ variant: 'amber', className: 'w-full' })}>
+        <Link href="/sign-up" className={buttonVariants({ size: 'lg', className: 'w-full' })}>
           Sign up as a reseller
         </Link>
         <Link
@@ -108,25 +110,30 @@ export function BuyNowForm({
     setQuantity(Math.min(Math.max(parsed, 1), availableQuantity))
   }
 
+  const total = formatPrice(unitPrice * clampedQuantity)
+
   return (
-    <div className="flex flex-col gap-3">
-      {/* No stepper when only one item is in stock. */}
-      {availableQuantity > 1 && (
-        <div className="flex items-center justify-between gap-3">
-          <span id="buy-now-quantity-label" className="text-sm font-medium">
-            Quantity
-          </span>
-          <div className="flex items-center gap-1.5" role="group" aria-labelledby="buy-now-quantity-label">
-            <Button
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        {/* No stepper when only one item is in stock. */}
+        {availableQuantity > 1 && (
+          <div
+            className="border-input flex h-12 shrink-0 items-center rounded-full border"
+            role="group"
+            aria-labelledby={quantityLabelId}
+          >
+            <span id={quantityLabelId} className="sr-only">
+              Quantity
+            </span>
+            <button
               type="button"
-              variant="outline"
-              size="icon-sm"
               aria-label="Decrease quantity"
               disabled={clampedQuantity <= 1}
               onClick={decrement}
+              className="hover:bg-muted flex size-11 items-center justify-center rounded-full text-lg disabled:opacity-30"
             >
               −
-            </Button>
+            </button>
             <Input
               type="number"
               inputMode="numeric"
@@ -136,37 +143,35 @@ export function BuyNowForm({
               value={clampedQuantity}
               aria-label="Quantity"
               onChange={(event) => handleQuantityInput(event.target.value)}
-              className="h-8 w-14 text-center"
+              className="h-10 w-10 border-0 p-0 text-center font-semibold [appearance:textfield] focus-visible:ring-0 [&::-webkit-inner-spin-button]:appearance-none"
             />
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="icon-sm"
               aria-label="Increase quantity"
               disabled={clampedQuantity >= availableQuantity}
               onClick={increment}
+              className="hover:bg-muted flex size-11 items-center justify-center rounded-full text-lg disabled:opacity-30"
             >
               +
-            </Button>
+            </button>
           </div>
-        </div>
-      )}
+        )}
 
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">Total</span>
-        <span className="font-semibold" aria-live="polite">
-          {formatPrice(unitPrice * clampedQuantity)}
-        </span>
+        <Button
+          type="button"
+          size="lg"
+          className="min-w-0 flex-1"
+          onClick={() => router.push(`/checkout/listing/${listingId}?${checkoutParams.toString()}`)}
+        >
+          Buy now · {total}
+        </Button>
       </div>
-
-      <Button
-        type="button"
-        variant="amber"
-        className="w-full"
-        onClick={() => router.push(`/checkout/listing/${listingId}?${checkoutParams.toString()}`)}
-      >
-        Buy Now
-      </Button>
+      <p className="sr-only" aria-live="polite">
+        Total {total}
+      </p>
+      <p className="text-muted-foreground text-center text-xs">
+        Fixed price. You&apos;ll confirm your shipping address before paying.
+      </p>
     </div>
   )
 }

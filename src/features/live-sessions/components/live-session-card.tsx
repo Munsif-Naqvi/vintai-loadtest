@@ -30,18 +30,17 @@ export function LiveSessionCard({ sessionId, title, availability, presenting }: 
   return (
     <Link
       href={`/live/${sessionId}/watch`}
-      className="group focus-visible:ring-ring block overflow-hidden rounded-xl outline-none focus-visible:ring-3"
+      className="group focus-visible:ring-ring/50 block overflow-hidden rounded-2xl outline-none focus-visible:ring-3"
     >
-      <Card className="gap-0 overflow-hidden py-0 transition-colors group-hover:border-foreground/30">
-        <div className="bg-sidebar relative flex aspect-video items-center justify-center overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
+      <Card className="gap-0 overflow-hidden rounded-2xl py-0 transition-colors group-hover:border-foreground/30">
+        <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-[linear-gradient(160deg,var(--primary),var(--sidebar))]">
           {availability === "live" ? (
-            <div className="absolute top-2.5 left-2.5 flex items-center gap-1 rounded-full bg-destructive px-2.5 py-0.5 text-[11px] font-bold text-white">
-              <span className="size-1.5 animate-pulse rounded-full bg-white" />
+            <div className="bg-live text-live-foreground absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide">
+              <span className="size-1.5 rounded-full bg-white motion-safe:animate-pulse" />
               LIVE
             </div>
           ) : (
-            <div className="bg-brand-amber text-brand-amber-foreground absolute top-2.5 left-2.5 flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold">
+            <div className="bg-gold text-gold-foreground absolute top-2.5 left-2.5 flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold">
               {availability === "starting_soon" ? "Starting soon" : "Reconnecting…"}
             </div>
           )}
@@ -50,9 +49,9 @@ export function LiveSessionCard({ sessionId, title, availability, presenting }: 
           </div>
         </div>
 
-        <div className="flex flex-col gap-1 p-3.5">
-          <p className="truncate text-sm font-semibold">{title}</p>
-          <p className="text-muted-foreground truncate text-xs">
+        <div className="flex flex-col gap-1 p-4">
+          <p className="truncate text-[15px] font-semibold">{title}</p>
+          <p className="text-muted-foreground truncate text-sm">
             {presenting
               ? `Now presenting: ${presenting.title} · ${formatPrice(presenting.price)}`
               : "Nothing presenting yet"}

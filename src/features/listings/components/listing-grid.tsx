@@ -17,6 +17,8 @@ interface ListingGridProps {
   mobileCarouselLimit?: number
   // Names the carousel and its controls for assistive tech.
   carouselLabel?: string
+  // Listings presented in a live session right now ("Live now" flag).
+  liveListingIds?: ReadonlySet<string>
 }
 
 function BoxIcon() {
@@ -28,7 +30,14 @@ function BoxIcon() {
   )
 }
 
-export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCarouselLimit, carouselLabel = "Listings" }: ListingGridProps) {
+export function ListingGrid({
+  listings,
+  coverUrlByListingId,
+  compact,
+  mobileCarouselLimit,
+  carouselLabel = "Listings",
+  liveListingIds,
+}: ListingGridProps) {
   if (listings.length === 0) {
     return (
       <EmptyState
@@ -52,7 +61,11 @@ export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCaro
               index >= mobileCarouselLimit && "hidden sm:block"
             )}
           >
-            <ListingCard listing={listing} coverUrl={coverUrlByListingId.get(listing.id) ?? null} />
+            <ListingCard
+              listing={listing}
+              coverUrl={coverUrlByListingId.get(listing.id) ?? null}
+              isLive={liveListingIds?.has(listing.id) ?? false}
+            />
           </div>
         ))}
       </ListingCarousel>
@@ -62,7 +75,7 @@ export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCaro
   return (
     <div
       className={cn(
-        "grid gap-4",
+        "grid gap-x-4 gap-y-7 content:gap-x-5 content:gap-y-8",
         compact
           ? "grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]"
           : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
@@ -73,6 +86,7 @@ export function ListingGrid({ listings, coverUrlByListingId, compact, mobileCaro
           key={listing.id}
           listing={listing}
           coverUrl={coverUrlByListingId.get(listing.id) ?? null}
+          isLive={liveListingIds?.has(listing.id) ?? false}
         />
       ))}
     </div>

@@ -45,7 +45,7 @@ export default async function SupplierListingsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold">Listings</h1>
+          <h1 className="text-3xl font-extrabold content:text-4xl">Listings</h1>
           <p className="text-muted-foreground text-sm">
             Every Listing you've created, newest first. 
           </p>

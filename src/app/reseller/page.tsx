@@ -16,10 +16,7 @@ const RECENT_ORDERS_LIMIT = 5
 
 function SectionHead({ title }: { title: string }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <div className="bg-primary h-[3px] w-4.5 rounded-full" />
-      <p className="text-muted-foreground text-[11px] font-bold tracking-wide uppercase">{title}</p>
-    </div>
+    <h2 className="text-xl font-bold content:text-2xl">{title}</h2>
   )
 }
 
@@ -43,9 +40,9 @@ export default async function ResellerPage() {
   const recentOrders = getRecentOrders(orders, RECENT_ORDERS_LIMIT)
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-xl font-bold">Dashboard</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Dashboard</h1>
         <p className="text-muted-foreground text-sm">
           Welcome back, {profile.display_name ?? 'Reseller'}.
         </p>

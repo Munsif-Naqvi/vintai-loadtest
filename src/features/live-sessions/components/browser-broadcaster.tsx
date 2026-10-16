@@ -530,7 +530,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
 
       {state === 'idle' && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 p-6">
-          <Button type="button" variant="amber" onClick={() => startCamera()}>
+          <Button type="button" onClick={() => startCamera()}>
             Enable Camera
           </Button>
         </div>
@@ -616,7 +616,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
             </button>
 
             {(state === 'ready' || state === 'connection_lost') && (
-              <Button type="button" variant="amber" size="sm" onClick={startBroadcast}>
+              <Button type="button" variant="live" size="sm" onClick={startBroadcast}>
                 {state === 'connection_lost' ? 'Reconnect' : 'Start Broadcasting'}
               </Button>
             )}

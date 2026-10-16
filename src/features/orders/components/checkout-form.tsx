@@ -161,7 +161,7 @@ function PaymentForm({
 
       <Button
         type="button"
-        variant="amber"
+        size="lg"
         onClick={handleSubmit}
         disabled={!stripe || !elements || flowState === 'authorizing'}
       >

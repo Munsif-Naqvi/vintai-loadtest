@@ -32,7 +32,7 @@ export default async function SupplierOrdersPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-bold">Orders</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Orders</h1>
         <p className="text-muted-foreground text-sm">
           Every order across your listings, newest first.
         </p>

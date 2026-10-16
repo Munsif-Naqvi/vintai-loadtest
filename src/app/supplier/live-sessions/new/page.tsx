@@ -12,7 +12,7 @@ export default function NewLiveSessionPage() {
       </Link>
 
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Schedule Live Session</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Schedule Live Session</h1>
         <p className="text-muted-foreground text-sm">
           It will be created with Scheduled status.
         </p>

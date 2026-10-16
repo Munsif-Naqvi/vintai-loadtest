@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/utils/utils'
@@ -14,8 +14,9 @@ import {
   type ListingSearchUrlState,
   type SearchSort,
 } from '../validation/search-listings'
+import type { PublicBrand } from '../queries/get-public-brands'
 
-type Panel = 'category' | 'grade' | 'price' | 'sort'
+type Panel = 'category' | 'grade' | 'price' | 'sort' | 'brand'
 
 export function sortLabel(sort: SearchSort, hasQuery: boolean): string {
   switch (sort) {
@@ -45,14 +46,28 @@ interface SearchFilterChipsProps {
   supplierName?: string | null
   // Lets tests render a panel open; the app starts with all closed.
   defaultOpenPanel?: Panel | null
+  // Brands of public listings, for the Brand chip (hidden when empty).
+  brands?: PublicBrand[]
+}
+
+const PANEL_TITLE: Record<Panel, string> = {
+  category: 'Category',
+  grade: 'Grade',
+  price: 'Price',
+  sort: 'Sort by',
+  brand: 'Brand',
 }
 
 // Filters and sort for /listings as one compact chip row: horizontally
 // scrollable on small screens, wrapping on wider ones. Every option is a
 // link to the resulting URL (built by buildSearchHref, which never keeps
 // `page`), so filter changes reset pagination, keep the query, and work
-// with refresh, sharing and back/forward.
-export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel = null }: SearchFilterChipsProps) {
+// with refresh, sharing and back/forward. Below `sm` an open panel is a
+// bottom sheet; from `sm` up it sits under the chips.
+//
+// Brand is a search, not a separate filter: picking one sets the query to
+// the brand name, which search_listings() recognizes as a brand constraint.
+export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel = null, brands = [] }: SearchFilterChipsProps) {
   const router = useRouter()
   const id = useId()
   const [openPanel, setOpenPanel] = useState<Panel | null>(defaultOpenPanel)
@@ -67,6 +82,19 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
   }
 
   const close = () => setOpenPanel(null)
+
+  useEffect(() => {
+    if (openPanel === null) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpenPanel(null)
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [openPanel])
+
+  const activeBrand = state.query
+    ? (brands.find((brand) => brand.name.toLowerCase() === state.query?.trim().toLowerCase()) ?? null)
+    : null
 
   function applyPrice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -92,9 +120,9 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
 
   const chipClass = (active: boolean, expanded = false) =>
     cn(
-      'inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-sm font-medium whitespace-nowrap transition-colors',
-      active ? 'border-primary bg-primary/10 text-foreground' : 'border-border bg-card text-foreground hover:bg-muted',
-      expanded && 'ring-ring/50 ring-2'
+      'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors sm:h-10',
+      active ? 'border-foreground bg-foreground text-background' : 'border-input bg-background text-foreground hover:border-foreground',
+      expanded && 'ring-ring/50 ring-3'
     )
 
   const chipButton = (panel: Panel, label: string, active: boolean) => (
@@ -106,7 +134,7 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
       className={chipClass(active, openPanel === panel)}
     >
       {label}
-      <span aria-hidden="true" className="text-muted-foreground text-xs">
+      <span aria-hidden="true" className="text-xs opacity-60">
         &#9662;
       </span>
     </button>
@@ -119,11 +147,16 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
       onClick={close}
       aria-current={selected ? 'true' : undefined}
       className={cn(
-        'inline-flex h-8 items-center rounded-full border px-3 text-sm whitespace-nowrap',
-        selected ? 'border-primary bg-primary/10 font-semibold' : 'border-border hover:bg-muted'
+        'flex h-12 items-center justify-between gap-3 border-b border-border px-1 text-base last:border-b-0 sm:inline-flex sm:h-9 sm:rounded-full sm:border sm:px-3.5 sm:text-sm sm:last:border-b',
+        selected ? 'font-semibold sm:border-foreground sm:bg-foreground sm:text-background' : 'sm:border-input sm:hover:border-foreground'
       )}
     >
       {label}
+      {selected && (
+        <span aria-hidden="true" className="text-primary sm:hidden">
+          ✓
+        </span>
+      )}
     </Link>
   )
 
@@ -132,7 +165,7 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
       <div
         role="group"
         aria-label="Filters and sorting"
-        className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        className="scrollbar-none relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
         {state.supplierId && (
           // Only set from a supplier profile's View All; removing it keeps
@@ -151,6 +184,7 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
         {chipButton('category', state.category ?? 'Category', state.category !== null)}
         {chipButton('grade', state.grade ? `Grade ${state.grade}` : 'Grade', state.grade !== null)}
         {chipButton('price', price ?? 'Price', price !== null)}
+        {brands.length > 0 && chipButton('brand', activeBrand ? `Brand: ${activeBrand.name}` : 'Brand', activeBrand !== null)}
         <Link
           href={buildSearchHref({ ...state, inStockOnly: !state.inStockOnly }, 1)}
           aria-pressed={state.inStockOnly}
@@ -166,9 +200,29 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
         )}
       </div>
 
-      <div id={panelId} hidden={openPanel === null} className="border-border bg-card rounded-xl border p-3">
+      {openPanel !== null && (
+        <button
+          type="button"
+          aria-label="Close filters"
+          onClick={close}
+          className="bg-foreground/40 fixed inset-0 z-40 sm:hidden"
+        />
+      )}
+      <div
+        id={panelId}
+        hidden={openPanel === null}
+        role="dialog"
+        aria-label={openPanel ? PANEL_TITLE[openPanel] : undefined}
+        className="bg-background fixed inset-x-0 bottom-0 z-50 max-h-[75svh] overflow-y-auto rounded-t-3xl px-4 pt-3 pb-8 shadow-2xl sm:static sm:z-auto sm:max-h-none sm:overflow-visible sm:rounded-2xl sm:border sm:border-border sm:p-3 sm:shadow-none"
+      >
+        <div className="flex items-center justify-between pb-1 sm:hidden">
+          <p className="text-lg font-semibold">{openPanel ? PANEL_TITLE[openPanel] : ''}</p>
+          <button type="button" onClick={close} aria-label="Close" className="hover:bg-muted flex size-11 items-center justify-center rounded-full text-lg">
+            ✕
+          </button>
+        </div>
         {openPanel === 'category' && (
-          <div className="flex flex-wrap gap-2" aria-label="Category">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-2" aria-label="Category">
             {optionLink(buildSearchHref({ ...state, category: null }, 1), 'All categories', state.category === null)}
             {LISTING_CATEGORIES.map((category) =>
               optionLink(buildSearchHref({ ...state, category }, 1), category, state.category === category)
@@ -177,14 +231,23 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
         )}
 
         {openPanel === 'grade' && (
-          <div className="flex flex-wrap gap-2" aria-label="Grade">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-2" aria-label="Grade">
             {optionLink(buildSearchHref({ ...state, grade: null }, 1), 'Any grade', state.grade === null)}
             {LISTING_GRADES.map((grade) => optionLink(buildSearchHref({ ...state, grade }, 1), `Grade ${grade}`, state.grade === grade))}
           </div>
         )}
 
+        {openPanel === 'brand' && (
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-2" aria-label="Brand">
+            {optionLink(buildSearchHref({ ...state, query: activeBrand ? null : state.query }, 1), 'Any brand', activeBrand === null)}
+            {brands.map((brand) =>
+              optionLink(buildSearchHref({ ...state, query: brand.name }, 1), brand.name, activeBrand?.name === brand.name)
+            )}
+          </div>
+        )}
+
         {openPanel === 'sort' && (
-          <div className="flex flex-wrap gap-2" aria-label="Sort by">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-2" aria-label="Sort by">
             {SEARCH_SORTS.map((sort) => optionLink(buildSearchHref({ ...state, sort }, 1), sortLabel(sort, hasQuery), state.sort === sort))}
           </div>
         )}
@@ -201,7 +264,7 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
                 max={SEARCH_PRICE_MAX}
                 step="0.01"
                 defaultValue={state.minPrice ?? ''}
-                className="border-input h-8 w-28 rounded-lg border bg-transparent px-2 text-base md:text-sm"
+                className="border-input h-11 w-32 rounded-xl border bg-transparent px-3 text-base sm:h-9 md:text-sm"
               />
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium">
@@ -214,17 +277,17 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
                 max={SEARCH_PRICE_MAX}
                 step="0.01"
                 defaultValue={state.maxPrice ?? ''}
-                className="border-input h-8 w-28 rounded-lg border bg-transparent px-2 text-base md:text-sm"
+                className="border-input h-11 w-32 rounded-xl border bg-transparent px-3 text-base sm:h-9 md:text-sm"
               />
             </label>
-            <button type="submit" className="bg-primary text-primary-foreground h-8 rounded-lg px-3 text-sm font-semibold">
+            <button type="submit" className="bg-primary text-primary-foreground h-11 rounded-full px-5 text-sm font-semibold sm:h-9">
               Apply
             </button>
             {price !== null && (
               <Link
                 href={buildSearchHref({ ...state, minPrice: null, maxPrice: null }, 1)}
                 onClick={close}
-                className="text-muted-foreground h-8 px-2 text-sm leading-8 underline"
+                className="text-muted-foreground flex h-11 items-center px-2 text-sm underline sm:h-9"
               >
                 Clear price
               </Link>

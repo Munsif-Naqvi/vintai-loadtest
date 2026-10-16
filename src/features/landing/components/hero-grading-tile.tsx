@@ -53,19 +53,21 @@ export function HeroGradingTile() {
   const done = phase === "done"
 
   return (
+    // Phones: a compact sideways card (photo left, result right) so the
+    // hero stays short. From lg: the tall tile beside the headline.
     <div
       ref={tileRef}
-      className="ml-auto flex w-full max-w-[300px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-card shadow-2xl"
+      className="bg-card text-card-foreground flex w-full overflow-hidden rounded-2xl shadow-2xl lg:ml-auto lg:max-w-[320px] lg:flex-col"
     >
       <div
-        className="relative aspect-[4/5] overflow-hidden"
+        className="relative w-28 shrink-0 overflow-hidden sm:w-36 lg:aspect-[4/5] lg:w-auto"
         style={{
           background:
             "radial-gradient(120% 90% at 50% 32%, #28563E 0%, #173425 52%, #0B1B12 100%)",
         }}
       >
-        <div className="absolute inset-0 flex items-center justify-center p-8">
-          <div className="relative flex aspect-[3/4] h-full max-w-full items-center justify-center overflow-hidden rounded-xl bg-white/10 shadow-[0_26px_54px_rgba(0,0,0,0.58)]">
+        <div className="absolute inset-0 flex items-center justify-center p-3 lg:px-8 lg:pt-10 lg:pb-14">
+          <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-lg bg-white/10 shadow-[0_26px_54px_rgba(0,0,0,0.58)] lg:aspect-[3/4] lg:w-auto lg:max-w-full lg:rounded-xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/hero-garment.webp"
@@ -76,12 +78,12 @@ export function HeroGradingTile() {
           </div>
         </div>
 
-        <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-destructive px-2.5 py-1 text-[10.5px] font-extrabold tracking-wide text-white">
+        <div className="bg-live absolute top-2 left-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide text-white lg:top-3 lg:left-3 lg:gap-1.5 lg:px-2.5 lg:py-1 lg:text-[10.5px]">
           <span className="motion-safe:animate-pulse size-1.5 rounded-full bg-white" />
           LIVE
         </div>
         {/* Simulated figure, not a real viewer count. */}
-        <div className="absolute top-3 right-3 rounded-md bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white/90">
+        <div className="absolute top-3 right-3 hidden rounded-md bg-black/55 px-2.5 py-1 font-mono text-[11px] font-semibold text-white/90 lg:block">
           128 watching
         </div>
 
@@ -94,8 +96,8 @@ export function HeroGradingTile() {
           </div>
         )}
 
-        <div className="absolute right-3 bottom-3 left-3 flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-lg border border-white/20 bg-primary text-[11px] font-extrabold text-white">
+        <div className="absolute right-3 bottom-3 left-3 hidden items-center gap-2 lg:flex">
+          <div className="bg-primary flex size-7 items-center justify-center rounded-lg border border-white/20 text-[11px] font-extrabold text-white">
             DK
           </div>
           <div className="min-w-0">
@@ -103,29 +105,27 @@ export function HeroGradingTile() {
               DENIMKING WHOLESALE
             </div>
             <div className="truncate text-[10px] text-white/80 drop-shadow">
-              BALE OPENING, PREMIUM 90S DENIM
+              Bale opening, premium 90s denim
             </div>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5 p-4">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-2.5 p-3 sm:p-4">
         <div>
-          <p className="text-[10px] font-bold tracking-wider text-muted-foreground">
+          <p className="text-muted-foreground font-mono text-[9.5px] font-medium tracking-[0.12em]">
             PRESENTING NOW
           </p>
           <p className="mt-0.5 text-sm font-bold">
-            Vintage Denim Jacket <span className="font-medium text-muted-foreground">·</span> Grade A
+            Vintage denim jacket <span className="text-muted-foreground font-medium">· Grade A</span>
           </p>
         </div>
 
         {pending && (
-          <div className="rounded-lg border border-border bg-background p-2.5">
+          <div className="border-border bg-linen rounded-xl border p-2.5">
             <div className="flex items-center gap-1.5">
               <span className="motion-safe:animate-pulse size-1.5 rounded-full bg-emerald-500" />
-              <span className="text-[11px] font-bold tracking-wide text-emerald-600">
-                VINTAI GRADING
-              </span>
+              <span className="text-primary text-[11px] font-bold tracking-wide">VINTAI GRADING</span>
               <span className="ml-auto flex gap-0.5">
                 {[0, 1, 2].map((i) => (
                   <span
@@ -136,32 +136,30 @@ export function HeroGradingTile() {
                 ))}
               </span>
             </div>
-            <p className="mt-1 text-[11.5px] text-muted-foreground">
+            <p className="text-muted-foreground mt-1 hidden text-[11.5px] sm:block">
               Analysing fabric, wear and stitching against declared grade…
             </p>
           </div>
         )}
 
         {done && (
-          <div className="flex gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
-            <div className="flex-1 rounded-lg border border-border bg-background p-2">
-              <p className="text-[9px] font-bold tracking-wide text-muted-foreground">
-                SUPPLIER DECLARED
-              </p>
+          <div className="flex flex-col gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 sm:flex-row">
+            <div className="border-border flex-1 rounded-xl border p-2">
+              <p className="text-muted-foreground font-mono text-[9px] font-medium tracking-wide">SUPPLIER DECLARED</p>
               <div className="mt-1 flex items-center gap-1.5">
-                <span className="flex size-6 items-center justify-center rounded-md bg-success-muted text-[13px] font-black text-success">
+                <span className="bg-gold-muted text-gold-ink border-gold/50 flex size-6 items-center justify-center rounded-md border text-[13px] font-black">
                   A
                 </span>
                 <span className="text-xs font-semibold">Grade A</span>
               </div>
             </div>
-            <div className="flex-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2">
-              <p className="text-[9px] font-bold tracking-wide text-emerald-600">VINTAI VERIFIED</p>
+            <div className="border-success/30 bg-primary-muted flex-1 rounded-xl border p-2">
+              <p className="text-primary font-mono text-[9px] font-medium tracking-wide">VINTAI CHECK</p>
               <div className="mt-1 flex items-center gap-1.5">
-                <span className="flex size-6 items-center justify-center rounded-md bg-success-muted text-[13px] font-black text-success">
+                <span className="bg-primary text-primary-foreground flex size-6 items-center justify-center rounded-md text-[13px] font-black">
                   ✓
                 </span>
-                <span className="text-xs font-semibold text-emerald-600">Match · 94%</span>
+                <span className="text-primary text-xs font-semibold">Match · 94%</span>
               </div>
             </div>
           </div>

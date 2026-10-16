@@ -20,7 +20,7 @@ export default async function SuppliersPage({ searchParams }: SuppliersPageProps
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-bold">Suppliers</h1>
+        <h1 className="text-3xl font-extrabold content:text-4xl">Suppliers</h1>
         <p className="text-muted-foreground text-sm">Find a supplier, see who&apos;s live, and browse their stock.</p>
       </div>
       <SupplierDirectory state={state} view={view} />
