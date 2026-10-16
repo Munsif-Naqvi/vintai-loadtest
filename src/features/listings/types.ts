@@ -62,6 +62,13 @@ export interface PublicListing {
   supplier_display_name: string | null
 }
 
+// The fields a listing card displays. Both PublicListing and
+// ListingSearchItem satisfy it, so search results reuse the same card.
+export type ListingCardData = Pick<
+  PublicListing,
+  'id' | 'title' | 'brand' | 'price' | 'declared_grade' | 'status' | 'supplier_display_name'
+>
+
 export interface PublicListingCover {
   listing_id: string
   storage_path: string

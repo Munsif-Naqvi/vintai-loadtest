@@ -148,3 +148,37 @@ export function toSuggestInput(query: string): ListingSearchInput {
     offset: 0,
   }
 }
+
+// The URL state of a search, as parseListingSearchParams() reads it.
+export type ListingSearchUrlState = Pick<
+  ListingSearchInput,
+  'query' | 'category' | 'grade' | 'minPrice' | 'maxPrice' | 'inStockOnly' | 'sort'
+>
+
+export function hasActiveSearchFilters(state: ListingSearchUrlState): boolean {
+  return (
+    state.category !== null ||
+    state.grade !== null ||
+    state.minPrice !== null ||
+    state.maxPrice !== null ||
+    state.inStockOnly
+  )
+}
+
+// The inverse of parseListingSearchParams(): a /search URL for a state.
+// Defaults are left out, so URLs stay short and one state has one URL.
+// `page` is only written when > 1; links that change the query, filters
+// or sort simply omit it, which is what resets pagination to page one.
+export function buildSearchHref(state: Partial<ListingSearchUrlState>, page = 1): string {
+  const params = new URLSearchParams()
+  if (state.query) params.set('q', state.query)
+  if (state.category) params.set('category', state.category)
+  if (state.grade) params.set('grade', state.grade)
+  if (state.minPrice !== null && state.minPrice !== undefined) params.set('min', String(state.minPrice))
+  if (state.maxPrice !== null && state.maxPrice !== undefined) params.set('max', String(state.maxPrice))
+  if (state.inStockOnly) params.set('stock', '1')
+  if (state.sort && state.sort !== 'relevance') params.set('sort', state.sort)
+  if (page > 1) params.set('page', String(page))
+  const query = params.toString()
+  return query ? `/search?${query}` : '/search'
+}

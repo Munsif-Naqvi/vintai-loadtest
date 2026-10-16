@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { formatPrice } from "@/lib/currency"
-import type { PublicListing } from "../types"
+import type { ListingCardData } from "../types"
 import type { ListingGrade } from "../validation/create-listing"
 
 const GRADE_TONE: Record<ListingGrade, "success" | "info" | "warning"> = {
@@ -12,7 +12,7 @@ const GRADE_TONE: Record<ListingGrade, "success" | "info" | "warning"> = {
 }
 
 interface ListingCardProps {
-  listing: PublicListing
+  listing: ListingCardData
   coverUrl: string | null
 }
 

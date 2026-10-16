@@ -1,10 +1,10 @@
 import { cn } from "@/utils/utils"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ListingCard } from "./listing-card"
-import type { PublicListing } from "../types"
+import type { ListingCardData } from "../types"
 
 interface ListingGridProps {
-  listings: PublicListing[]
+  listings: ListingCardData[]
   coverUrlByListingId: Map<string, string>
   // Opt-in denser auto-fill grid (landing page preview), from `sm` up
   // only: below that, minmax(190px) fits one card on a phone, so it keeps

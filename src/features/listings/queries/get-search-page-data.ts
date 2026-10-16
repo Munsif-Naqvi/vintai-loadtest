@@ -1,0 +1,88 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { searchListings } from './search-listings'
+import { hasActiveSearchFilters, type ListingSearchInput } from '../validation/search-listings'
+import type { ListingSearchItem, ListingSearchPage } from '../types'
+
+export const SEARCH_FALLBACK_LIMIT = 8
+
+// What the /search page should show. Every database call goes through
+// searchListings()'s explicit ok/error result, so a failure is always
+// `error`, never one of the empty states.
+export type SearchPageView =
+  // No query and no filters: nothing to search for yet.
+  | { kind: 'prompt' }
+  // The main search failed; recoverable by retrying the same URL.
+  | { kind: 'error' }
+  | { kind: 'results'; page: ListingSearchPage }
+  // Matches exist, but the requested page is beyond them.
+  | { kind: 'past_end'; total: number; lastPage: number }
+  // The query has relevant matches, but the active filters exclude all
+  // of them. No recommendations: they would contradict the filters.
+  | { kind: 'filtered_out' }
+  // The query has no relevant matches at all. `fallback` holds recently
+  // added listings that satisfy every active filter (possibly none);
+  // `filtersActive` lets the page word the message accordingly.
+  | { kind: 'no_matches'; fallback: ListingSearchItem[]; filtersActive: boolean }
+  // No query, and the filters alone match nothing.
+  | { kind: 'no_filter_matches' }
+
+function withoutFilters(input: ListingSearchInput): ListingSearchInput {
+  return { ...input, category: null, grade: null, minPrice: null, maxPrice: null, inStockOnly: false }
+}
+
+export async function getSearchPageData(
+  supabase: SupabaseClient,
+  input: ListingSearchInput
+): Promise<SearchPageView> {
+  const filtersActive = hasActiveSearchFilters(input)
+
+  if (input.query === null && !filtersActive) {
+    return { kind: 'prompt' }
+  }
+
+  const main = await searchListings(supabase, input)
+  if (!main.ok) {
+    return { kind: 'error' }
+  }
+
+  const { total, items, limit } = main.data
+  if (total > 0) {
+    return items.length > 0
+      ? { kind: 'results', page: main.data }
+      : { kind: 'past_end', total, lastPage: Math.ceil(total / limit) }
+  }
+
+  if (input.query === null) {
+    return { kind: 'no_filter_matches' }
+  }
+
+  // Zero results for a query. Decide whether the query itself had relevant
+  // matches that the filters removed (no fallback), or none at all.
+  if (filtersActive) {
+    const unfiltered = await searchListings(supabase, { ...withoutFilters(input), sort: 'relevance', limit: 1, offset: 0 })
+    if (!unfiltered.ok) {
+      // Can't tell which case applies, so claim neither and recommend
+      // nothing: a plain "no matches with these filters" state.
+      return { kind: 'no_matches', fallback: [], filtersActive }
+    }
+    if (unfiltered.data.total > 0) {
+      return { kind: 'filtered_out' }
+    }
+  }
+
+  // The query has no relevant matches. Recommend recently added listings,
+  // restricted by the same filters, so nothing shown violates them.
+  const fallback = await searchListings(supabase, {
+    ...input,
+    query: null,
+    sort: 'newest',
+    limit: SEARCH_FALLBACK_LIMIT,
+    offset: 0,
+  })
+
+  return {
+    kind: 'no_matches',
+    fallback: fallback.ok ? fallback.data.items : [],
+    filtersActive,
+  }
+}
