@@ -30,7 +30,7 @@ export function ListingCard({ listing, coverUrl, isLive = false }: ListingCardPr
   return (
     <Link
       href={`/listings/${listing.id}`}
-      className="group focus-visible:ring-ring/50 flex flex-col gap-3 rounded-2xl outline-none focus-visible:ring-3"
+      className="group focus-visible:ring-ring/50 relative flex flex-col gap-3 rounded-2xl outline-none focus-visible:ring-3"
     >
       <div className="bg-well group-hover:bg-muted relative aspect-[4/5] w-full overflow-hidden rounded-2xl transition-colors">
         {coverUrl ? (

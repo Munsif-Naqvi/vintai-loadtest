@@ -102,7 +102,7 @@ export default async function HomePage() {
           {brands.length > 0 && (
             <nav aria-label="Brands on VintAI" className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
               <p className="text-muted-foreground text-sm">Brands on VintAI</p>
-              <ul className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+              <ul className="scrollbar-none relative -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
                 {brands.map((brand) => (
                   <li key={brand.name} className="shrink-0">
                     <Link

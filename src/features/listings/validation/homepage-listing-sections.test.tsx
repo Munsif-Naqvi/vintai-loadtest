@@ -295,7 +295,7 @@ describe('Mobile carousel controls and View All button', () => {
     render({ newArrivals: section('New Arrivals', 12, '/listings?sort=newest'), categories: [], failedCategories: [] })
 
   it('hides the scrollbar but keeps the row scrollable', () => {
-    expect(html()).toContain('class="scrollbar-none flex snap-x snap-proximity gap-3 overflow-x-auto')
+    expect(html()).toContain('class="scrollbar-none relative flex snap-x snap-proximity gap-3 overflow-x-auto')
   })
 
   it('renders ‹ counter › in that order, centred, mobile only, under the row', () => {

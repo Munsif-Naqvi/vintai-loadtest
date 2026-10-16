@@ -77,7 +77,7 @@ export function LiveDiscoverySections({
   // Below sm each section is one swipeable row (cards ~80% wide, so the
   // next one peeks in) instead of a tall stack; from sm up, a grid.
   const gridClassName = cn(
-    "scrollbar-none -mx-4 flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 *:w-[80%] *:shrink-0 *:snap-start sm:mx-0 sm:grid sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:*:w-auto",
+    "scrollbar-none relative -mx-4 flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 *:w-[80%] *:shrink-0 *:snap-start sm:mx-0 sm:grid sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:*:w-auto",
     compact ? "sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" : "sm:grid-cols-2 lg:grid-cols-3"
   )
 

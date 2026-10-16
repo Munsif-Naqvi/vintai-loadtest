@@ -63,7 +63,9 @@ const arrowClass =
   "text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full text-xl leading-none outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-30"
 
 // The homepage's mobile listing row: scrolls horizontally (scrollbar
-// hidden), with ‹ n / total › controls underneath. From `sm` up the row is
+// hidden), with ‹ n / total › controls underneath. The row is `relative`
+// so absolutely positioned bits inside cards (e.g. sr-only text) are
+// clipped by it instead of widening the page. From `sm` up the row is
 // the normal grid and the controls are hidden.
 export function ListingCarousel({ total, label, children }: ListingCarouselProps) {
   const rowRef = useRef<HTMLDivElement>(null)
@@ -109,7 +111,7 @@ export function ListingCarousel({ total, label, children }: ListingCarouselProps
         ref={rowRef}
         role="region"
         aria-label={label}
-        className="scrollbar-none flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-1 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-4"
+        className="scrollbar-none relative flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-1 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-4"
       >
         {children}
       </div>

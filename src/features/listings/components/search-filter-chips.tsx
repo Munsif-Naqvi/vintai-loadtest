@@ -165,7 +165,7 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
       <div
         role="group"
         aria-label="Filters and sorting"
-        className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        className="scrollbar-none relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
         {state.supplierId && (
           // Only set from a supplier profile's View All; removing it keeps
