@@ -17,6 +17,7 @@ export async function getMoreFromSupplier(
     query: null,
     category: null,
     supplierId,
+    brand: null,
     grade: null,
     minPrice: null,
     maxPrice: null,

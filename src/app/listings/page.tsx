@@ -15,7 +15,7 @@ import { ListingSearchBox } from '@/features/listings/components/listing-search-
 import { SearchFilterChips } from '@/features/listings/components/search-filter-chips'
 import { SearchResults } from '@/features/listings/components/search-results'
 import { getPublicSupplierById } from '@/features/suppliers/queries/search-suppliers'
-import { getPublicBrands } from '@/features/listings/queries/get-public-brands'
+import { getAvailableCuratedBrands } from '@/features/listings/queries/get-available-curated-brands'
 import { getLiveListingIds } from '@/features/live-sessions/queries/get-live-listings'
 
 const STORAGE_BUCKET = 'listing-media'
@@ -63,7 +63,7 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
   const [view, supplierLookup, brandsResult, liveListingIds] = await Promise.all([
     getSearchPageData(supabase, input),
     input.supplierId ? getPublicSupplierById(supabase, input.supplierId) : Promise.resolve(null),
-    getPublicBrands(supabase, 30),
+    getAvailableCuratedBrands(supabase),
     getLiveListingIds(supabase),
   ])
   const supplierName = supplierLookup?.ok ? (supplierLookup.supplier?.display_name ?? null) : null
@@ -91,7 +91,7 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
       </div>
       {/* Keyed by query so a back/forward navigation resets the input to the URL. */}
       <ListingSearchBox key={query ?? ''} baseState={baseState} initialQuery={query} />
-      <SearchFilterChips state={input} supplierName={supplierName} brands={brandsResult.ok ? brandsResult.brands : []} />
+      <SearchFilterChips state={input} supplierName={supplierName} brands={brandsResult.ok ? brandsResult.brands.map(({ slug, name }) => ({ slug, name })) : []} />
       <SearchResults
         view={view}
         state={input}

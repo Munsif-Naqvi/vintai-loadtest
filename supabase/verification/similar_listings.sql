@@ -129,7 +129,14 @@ values
   ('5141a000-0000-4000-8000-000000000023', '5141a000-0000-4000-8000-00000000000c',
    'Mixed vintage bale', 'Assorted branded items, mixed grade.', 'Various', 'Others', 50, 200, 3, 'Published', 'C', now() - interval '3 day'),
   ('5141a000-0000-4000-8000-000000000024', '5141a000-0000-4000-8000-00000000000c',
-   'Workwear chore jackets', 'Canvas chore jackets, French workwear.', 'Unbranded', 'Jackets & Coats', 25, 450, 0, 'OutOfStock', 'B', now() - interval '4 day');
+   'Workwear chore jackets', 'Canvas chore jackets, French workwear.', 'Unbranded', 'Jackets & Coats', 25, 450, 0, 'OutOfStock', 'B', now() - interval '4 day'),
+  -- Q1/Q2 share only a quantity multiplier ("50x") in the title plus
+  -- description words: different category and garment, so not similar
+  -- (migration 20261019130000 re-applies the quantity-term exclusion).
+  ('5141a000-0000-4000-8000-000000000031', '5141a000-0000-4000-8000-00000000000b',
+   'Nike tees 50x', 'Summer festival colours.', 'Nike', 'Shirts & T-Shirts', 50, 300, 3, 'Published', 'A', now() - interval '5 day'),
+  ('5141a000-0000-4000-8000-000000000032', '5141a000-0000-4000-8000-00000000000c',
+   'Puma caps 50x', 'Summer festival colours.', 'Puma', 'Others', 50, 200, 3, 'Published', 'A', now() - interval '6 day');
 
 -- ---------------------------------------------------------------------------
 -- Checks
@@ -184,6 +191,9 @@ begin
   -- ===== Other references =====
   r := pg_temp.similar('anon', null, c2, 10);
   perform pg_temp.check(pg_temp.ids(r) = array[a3], 'jeans -> only the trousers in the same category (denim jackets are not similar enough)');
+  r := pg_temp.similar('anon', null, '5141a000-0000-4000-8000-000000000031', 10);
+  perform pg_temp.check(not ('5141a000-0000-4000-8000-000000000032'::uuid = any(pg_temp.ids(r))),
+    'a shared quantity multiplier ("50x") is not a title match: caps are not similar to tees');
   r := pg_temp.similar('anon', null, c3, 10);
   perform pg_temp.check(r -> 'reference' is not null and (r ->> 'total')::int = 0 and jsonb_array_length(r -> 'items') = 0,
     'a generic "Others" bale has no similar items (empty, not padded)');

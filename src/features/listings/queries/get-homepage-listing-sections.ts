@@ -40,6 +40,7 @@ function browseInput(sort: SearchSort, limit: number, category: ListingCategory 
     query: null,
     category,
     supplierId: null,
+    brand: null,
     grade: null,
     minPrice: null,
     maxPrice: null,

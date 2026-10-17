@@ -14,7 +14,7 @@ import {
   type ListingSearchUrlState,
   type SearchSort,
 } from '../validation/search-listings'
-import type { PublicBrand } from '../queries/get-public-brands'
+import { getCuratedBrand, type CuratedBrand } from '../data/curated-brands'
 
 type Panel = 'category' | 'grade' | 'price' | 'sort' | 'brand'
 
@@ -46,8 +46,9 @@ interface SearchFilterChipsProps {
   supplierName?: string | null
   // Lets tests render a panel open; the app starts with all closed.
   defaultOpenPanel?: Panel | null
-  // Brands of public listings, for the Brand chip (hidden when empty).
-  brands?: PublicBrand[]
+  // Curated brands with public listings, for the Brand chip (hidden when
+  // empty and no brand is selected).
+  brands?: Pick<CuratedBrand, 'slug' | 'name'>[]
 }
 
 const PANEL_TITLE: Record<Panel, string> = {
@@ -65,8 +66,8 @@ const PANEL_TITLE: Record<Panel, string> = {
 // with refresh, sharing and back/forward. Below `sm` an open panel is a
 // bottom sheet; from `sm` up it sits under the chips.
 //
-// Brand is a search, not a separate filter: picking one sets the query to
-// the brand name, which search_listings() recognizes as a brand constraint.
+// Brand is a curated-brand filter (?brand=<slug>), matched exactly with the
+// brand's aliases by search_listings(); other brands are found by search.
 export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel = null, brands = [] }: SearchFilterChipsProps) {
   const router = useRouter()
   const id = useId()
@@ -92,9 +93,9 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [openPanel])
 
-  const activeBrand = state.query
-    ? (brands.find((brand) => brand.name.toLowerCase() === state.query?.trim().toLowerCase()) ?? null)
-    : null
+  // Labelled from the registry, so a selected brand shows even when it has
+  // no listings right now (and so isn't offered in the panel).
+  const activeBrand = getCuratedBrand(state.brand)
 
   function applyPrice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -184,7 +185,7 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
         {chipButton('category', state.category ?? 'Category', state.category !== null)}
         {chipButton('grade', state.grade ? `Grade ${state.grade}` : 'Grade', state.grade !== null)}
         {chipButton('price', price ?? 'Price', price !== null)}
-        {brands.length > 0 && chipButton('brand', activeBrand ? `Brand: ${activeBrand.name}` : 'Brand', activeBrand !== null)}
+        {(brands.length > 0 || activeBrand) && chipButton('brand', activeBrand ? `Brand: ${activeBrand.name}` : 'Brand', activeBrand !== null)}
         <Link
           href={buildSearchHref({ ...state, inStockOnly: !state.inStockOnly }, 1)}
           aria-pressed={state.inStockOnly}
@@ -239,9 +240,9 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
 
         {openPanel === 'brand' && (
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-2" aria-label="Brand">
-            {optionLink(buildSearchHref({ ...state, query: activeBrand ? null : state.query }, 1), 'Any brand', activeBrand === null)}
+            {optionLink(buildSearchHref({ ...state, brand: null }, 1), 'Any brand', activeBrand === null)}
             {brands.map((brand) =>
-              optionLink(buildSearchHref({ ...state, query: brand.name }, 1), brand.name, activeBrand?.name === brand.name)
+              optionLink(buildSearchHref({ ...state, brand: brand.slug }, 1), brand.name, activeBrand?.slug === brand.slug)
             )}
           </div>
         )}

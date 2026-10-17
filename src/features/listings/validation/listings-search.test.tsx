@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ searchListings: vi.fn(), covers: vi.fn(), push
 vi.mock('../queries/search-listings', () => ({ searchListings: mocks.searchListings }))
 vi.mock('../queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
 vi.mock('@/features/suppliers/queries/search-suppliers', () => ({ getPublicSupplierById: mocks.supplierById }))
-vi.mock('../queries/get-public-brands', () => ({ getPublicBrands: async () => ({ ok: true, brands: [] }) }))
+vi.mock('../queries/get-available-curated-brands', () => ({ getAvailableCuratedBrands: async () => ({ ok: true, brands: [] }) }))
 vi.mock('@/features/live-sessions/queries/get-live-listings', () => ({ getLiveListingIds: async () => new Set<string>() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
@@ -149,7 +149,7 @@ describe('/listings page', () => {
     mocks.searchListings.mockResolvedValue(ok([item('1')]))
     const html = await renderListings({ q: 'levis', category: 'Shorts', grade: 'B', min: '10', max: '200', stock: '1', sort: 'newest', page: '1' })
     expect(mocks.searchListings.mock.calls[0][1]).toEqual({
-      query: 'levis', category: 'Shorts', supplierId: null, grade: 'B', minPrice: 10, maxPrice: 200,
+      query: 'levis', category: 'Shorts', supplierId: null, brand: null, grade: 'B', minPrice: 10, maxPrice: 200,
       inStockOnly: true, sort: 'newest', limit: SEARCH_PAGE_SIZE, offset: 0, scope: 'direct',
     })
     expect(html).toContain('value="levis"') // search box

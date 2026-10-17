@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { publicListingItemSchema } from './public-listing-item-schema'
 import { listingSearchInputSchema, type ListingSearchInput } from '../validation/search-listings'
+import { brandMatchNames, getCuratedBrand } from '../data/curated-brands'
 import type { ListingSearchResult } from '../types'
 
 // Shared by autocomplete and the full results page. Matching, ranking and
@@ -9,8 +10,11 @@ import type { ListingSearchResult } from '../types'
 // INVOKER, so RLS still applies); this module only validates, maps the
 // arguments, and checks the response before handing it on.
 
-// Exact argument names of public.search_listings().
+// Exact argument names of public.search_listings(). A brand filter is
+// sent as the brand's names (canonical + aliases); the database matches
+// them exactly against the normalized stored brand.
 export function buildSearchListingsArgs(input: ListingSearchInput) {
+  const brand = getCuratedBrand(input.brand)
   return {
     p_query: input.query,
     p_category: input.category,
@@ -23,6 +27,7 @@ export function buildSearchListingsArgs(input: ListingSearchInput) {
     p_offset: input.offset,
     p_scope: input.scope,
     p_supplier_id: input.supplierId,
+    p_brands: brand ? brandMatchNames(brand) : null,
   }
 }
 
