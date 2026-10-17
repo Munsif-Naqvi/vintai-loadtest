@@ -35,14 +35,16 @@ interface SupplierCardProps {
   liveListingIds?: ReadonlySet<string>
 }
 
-// One supplier: the profile link (avatar, name, live/upcoming status) and,
-// when they have public listings, a preview of up to four of them with a
-// View all link to /listings?supplier=<id> (newest first, as previewed).
+// One supplier: the profile link (avatar, name, live/upcoming status; room
+// for more supplier details later) and, when they have public listings, a
+// preview of up to four of them ending in a View all link to
+// /listings?supplier=<id> (newest first, as previewed).
 // The card itself is not a link, so the listing cards (each its own link)
 // are never nested inside another link.
 function SupplierCard({ entry, previews, coverUrlByListingId, liveListingIds }: SupplierCardProps) {
   const name = supplierDisplayName(entry.supplier.display_name)
   const shown = previews.slice(0, SUPPLIER_PREVIEW_LIMIT)
+  const viewAllHref = buildSearchHref({ supplierId: entry.supplier.id, sort: "newest" })
   return (
     <li>
       <Card
@@ -62,25 +64,36 @@ function SupplierCard({ entry, previews, coverUrlByListingId, liveListingIds }: 
               <SupplierStatusBadge live={entry.live} upcoming={entry.upcoming} />
             </div>
           </Link>
-          {shown.length > 0 && (
-            <Link
-              href={buildSearchHref({ supplierId: entry.supplier.id, sort: "newest" })}
-              className={buttonVariants({ variant: "outline", size: "sm", className: "w-full sm:w-fit" })}
-            >
-              View all listings<span className="sr-only"> from {name}</span>
-            </Link>
-          )}
         </div>
         {shown.length > 0 && (
-          <div className="min-w-0 flex-1">
-            <ListingGrid
-              listings={shown}
-              coverUrlByListingId={coverUrlByListingId}
-              mobileCarouselLimit={SUPPLIER_PREVIEW_LIMIT}
-              carouselLabel={`Listings from ${name}`}
-              carouselRowClassName="sm:grid-cols-4"
-              liveListingIds={liveListingIds}
-            />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <ListingGrid
+                  listings={shown}
+                  coverUrlByListingId={coverUrlByListingId}
+                  mobileCarouselLimit={SUPPLIER_PREVIEW_LIMIT}
+                  carouselLabel={`Listings from ${name}`}
+                  carouselRowClassName="sm:grid-cols-4"
+                  liveListingIds={liveListingIds}
+                />
+              </div>
+              {/* From sm up: an arrow at the end of the row. */}
+              <Link
+                href={viewAllHref}
+                aria-label={`View all listings from ${name}`}
+                className="border-border hover:border-foreground focus-visible:ring-ring/50 hidden size-11 shrink-0 items-center justify-center rounded-full border bg-background text-lg outline-none transition-colors focus-visible:ring-3 sm:flex"
+              >
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+            {/* Phones: the row scrolls sideways, so a text link under it. */}
+            <Link
+              href={viewAllHref}
+              className="focus-visible:ring-ring/50 self-end rounded-sm text-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3 sm:hidden"
+            >
+              View all listings<span className="sr-only"> from {name}</span> <span aria-hidden="true">→</span>
+            </Link>
           </div>
         )}
       </Card>

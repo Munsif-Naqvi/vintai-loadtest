@@ -296,9 +296,9 @@ describe('SupplierDirectory rendering', () => {
     expect(html).toContain(`href="/suppliers/${ID(1)}"`)
     expect(html).toContain('Denim King')
     expect(html).toContain('Live now')
-    expect(html).toContain('Starting soon')
-    expect(html).toContain('Reconnecting…')
-    expect(html).toContain('Upcoming · ')
+    expect(html).toContain('Going live soon')
+    expect(html).toContain('Live · reconnecting…')
+    expect(html).toMatch(/>Going live <time/) // followed by the scheduled date and time
     expect(html).toContain('<img src="https://proj.supabase.co/storage/v1/object/public/avatars/x/avatar"')
     expect(html).toContain('>DK<')
     expect(html).toContain('Unnamed supplier')
@@ -504,7 +504,12 @@ describe('SupplierDirectory listing previews', () => {
     const html = render([entry(hit(1, 'Denim King'))], new Map([[ID(1), [preview(1)]]]))
     expect(buildSearchHref({ supplierId: ID(1), sort: 'newest' })).toBe(`/listings?supplier=${ID(1)}&sort=newest`)
     expect(html).toContain(`href="/listings?supplier=${ID(1)}&amp;sort=newest"`)
-    expect(html).toMatch(/>View all listings<span class="sr-only"> from Denim King<\/span><\/a>/)
+    // An arrow at the end of the row (sm up) and a text link under it (phones), both named.
+    expect(html).toMatch(/<a aria-label="View all listings from Denim King"[^>]*sm:flex[^>]*href="\/listings\?supplier=[^"]+&amp;sort=newest">/)
+    expect(html).toMatch(/sm:hidden" href="\/listings\?supplier=[^"]+&amp;sort=newest">View all listings<span class="sr-only"> from Denim King<\/span>/)
+    // Not in the supplier details column (name, status, future details).
+    const details = html.slice(html.indexOf(`href="/suppliers/${ID(1)}"`), html.indexOf('role="region"'))
+    expect(details).not.toContain('View all listings')
   })
 
   it('a supplier without public listings shows no preview block and no View all', () => {
