@@ -2,7 +2,7 @@ const STEPS = [
   {
     number: "01",
     title: "Watch a drop",
-    body: "Verified suppliers across the UK and Europe open bales on camera and present items one at a time.",
+    body: "Verified suppliers open bales on camera and present items one at a time.",
   },
   {
     number: "02",
