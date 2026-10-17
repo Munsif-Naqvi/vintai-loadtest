@@ -29,7 +29,7 @@ describe('getPublicLivePlaybackInfo — viewer-facing, no ownership check', () =
     const supabase = makeSupabase({ status: 'Live', cloudflare_stream_id: 'cf-uid-1' })
 
     // Note: only sessionId is passed — no supplierId parameter exists on
-    // this function at all, unlike getLivePlaybackInfo.
+    // this function at all.
     const result = await getPublicLivePlaybackInfo(supabase as any, 'session-1')
 
     expect(result).toEqual({

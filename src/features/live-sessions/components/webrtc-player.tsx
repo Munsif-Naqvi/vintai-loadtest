@@ -283,7 +283,6 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
       <div className="aspect-[3/2] w-full overflow-hidden rounded-md bg-black">
         {/* Starts muted so autoplay is allowed; the unmute button below
             provides the user gesture browsers require for audio. */}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <video
           ref={videoRef}
           autoPlay

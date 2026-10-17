@@ -119,7 +119,7 @@ export default async function HomePage() {
             <div className="flex flex-col gap-1">
               <h2 className="text-2xl font-bold content:text-3xl">Live & Upcoming</h2>
               <p className="text-muted-foreground text-sm content:text-[15px]">
-                What's streaming right now, and what's coming up.
+                What&apos;s streaming right now, and what&apos;s coming up.
               </p>
             </div>
             <Link href="/live" className={buttonVariants({ variant: 'outline', className: 'hidden sm:inline-flex' })}>

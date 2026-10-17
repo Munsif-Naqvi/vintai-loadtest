@@ -1,6 +1,6 @@
 'use client'
 
-import { startTransition, useActionState, useEffect, useState, useTransition, type RefObject } from 'react'
+import { startTransition, useActionState, useState, useTransition, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { startLiveGradingJob } from '../actions/start-live-grading-job'
@@ -89,14 +89,19 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     })
   }
 
-  useEffect(() => {
+  // Apply each new action result during render (not in an effect).
+  const [prevStartState, setPrevStartState] = useState(startState)
+  if (startState !== prevStartState) {
+    setPrevStartState(startState)
     if (startState?.success) {
       setIsInspecting(true)
       setGradingJobId(startState.gradingJobId)
     }
-  }, [startState])
+  }
 
-  useEffect(() => {
+  const [prevCaptureState, setPrevCaptureState] = useState(captureState)
+  if (captureState !== prevCaptureState) {
+    setPrevCaptureState(captureState)
     if (captureState?.success) {
       setCapturedCount(captureState.imageNumber)
       setCaptureError(null)
@@ -109,7 +114,7 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     } else if (captureState?.success === false) {
       setCaptureError(captureState.error)
     }
-  }, [captureState])
+  }
 
   async function handleCapture() {
     setCaptureError(null)

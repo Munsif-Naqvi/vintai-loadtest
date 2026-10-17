@@ -145,7 +145,7 @@ export function UpcomingListingsManager({
 
       {upcoming.length === 0 && remainingToSelect.length === 0 && (
         <p className="text-xs text-muted-foreground">
-          You don't have any listings to select from yet.
+          You don&apos;t have any listings to select from yet.
         </p>
       )}
 

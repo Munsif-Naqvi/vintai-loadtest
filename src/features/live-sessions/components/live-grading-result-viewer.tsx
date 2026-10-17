@@ -41,10 +41,12 @@ export function LiveGradingResultViewer({
   const [isGradingInProgress, setIsGradingInProgress] = useState(false)
  
   // A result belongs to its presentation; clear it when that changes.
-  useEffect(() => {
+  const [prevPresentationId, setPrevPresentationId] = useState(activePresentationId)
+  if (activePresentationId !== prevPresentationId) {
+    setPrevPresentationId(activePresentationId)
     setResult(null)
     setIsGradingInProgress(false)
-  }, [activePresentationId])
+  }
  
   useEffect(() => {
     if (!activePresentationId) {

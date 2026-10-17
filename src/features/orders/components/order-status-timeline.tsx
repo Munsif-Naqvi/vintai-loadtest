@@ -127,7 +127,7 @@ export function OrderStatusTimeline({ status, role, className }: OrderStatusTime
           <div>
             <p className="text-destructive text-sm font-semibold">Payment Failed</p>
             <p className="text-muted-foreground text-xs">
-              Payment for this order did not succeed. It won't proceed to Paid, Shipped, or
+              Payment for this order did not succeed. It won&apos;t proceed to Paid, Shipped, or
               Completed.
             </p>
           </div>
