@@ -1,3 +1,5 @@
+import { ScrollToSectionOnArrival } from "@/components/layout/hash-link"
+
 const STEPS = [
   {
     number: "01",
@@ -20,7 +22,15 @@ const STEPS = [
 export function HowItWorks() {
   return (
     // Target of the nav's /#how link; scroll-mt clears the sticky header.
-    <section id="how" aria-labelledby="how-heading" className="flex scroll-mt-24 flex-col gap-6 content:gap-8">
+    // tabIndex -1: HashLink moves focus here, so keyboard users continue
+    // from the section, as with a native anchor jump.
+    <section
+      id="how"
+      tabIndex={-1}
+      aria-labelledby="how-heading"
+      className="flex scroll-mt-24 flex-col gap-6 outline-none content:gap-8"
+    >
+      <ScrollToSectionOnArrival id="how" />
       <div className="flex flex-col gap-1.5">
         <p className="text-gold-ink font-mono text-xs font-medium tracking-[0.14em]">HOW IT WORKS</p>
         <h2 id="how-heading" className="text-3xl font-bold content:text-4xl">

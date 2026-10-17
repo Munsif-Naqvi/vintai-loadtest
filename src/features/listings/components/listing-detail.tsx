@@ -21,6 +21,9 @@ interface ListingDetailProps {
   viewerRole: "supplier" | "reseller" | null
   // The live session presenting this listing right now, if any.
   liveSession?: { id: string; title: string } | null
+  // The supplier's public profile (/suppliers/[id]), when they have one:
+  // "Sold by" then links there. Listing detail only; cards never link it.
+  supplierHref?: string | null
   // Sections under the listing ("More from this supplier", "Similar
   // items"). Rendered before the phone's pinned Buy Now bar, so it stays
   // pinned while they're scrolled.
@@ -54,6 +57,7 @@ export function ListingDetail({
   secondaryImages,
   viewerRole,
   liveSession = null,
+  supplierHref = null,
   related,
 }: ListingDetailProps) {
   const isOutOfStock = listing.status === "OutOfStock"
@@ -141,7 +145,17 @@ export function ListingDetail({
             <h1 className="text-3xl leading-[1.08] font-extrabold sm:text-4xl">{listing.title}</h1>
             {listing.supplier_display_name && (
               <p className="text-muted-foreground text-sm">
-                Sold by <span className="text-foreground font-semibold">{listing.supplier_display_name}</span>
+                Sold by{" "}
+                {supplierHref ? (
+                  <Link
+                    href={supplierHref}
+                    className="text-foreground focus-visible:ring-ring/50 rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-3"
+                  >
+                    {listing.supplier_display_name}
+                  </Link>
+                ) : (
+                  <span className="text-foreground font-semibold">{listing.supplier_display_name}</span>
+                )}
               </p>
             )}
           </div>

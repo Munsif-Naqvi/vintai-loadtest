@@ -45,6 +45,10 @@ Public listing reads now include the supplier's public `display_name` (`PublicLi
 
 Supplier-level discovery lives in the public supplier directory (`/suppliers`, `/suppliers/[id]`, `src/features/suppliers`): `search_suppliers()` (migration `20261017120000_supplier_directory.sql`) returns only id, `display_name` and `avatar_url` of Verified, active suppliers, and live/upcoming status comes from `fetchSupplierSessionStatuses()` using `deriveBuyerAvailability()`. A profile's "View all" opens `/listings?supplier=<id>`, the `p_supplier_id` filter of `search_listings()`, which composes with the query, category, grade, price, stock and sort parameters.
 
+## Supplier Directory Previews
+
+- `/suppliers` shows up to 4 of each supplier's newest public listings (Published/OutOfStock), with View all listings → `/listings?supplier=<id>&sort=newest` (the profile's own View All). `getSupplierListingPreviews()` reads every supplier in one request (per 100 suppliers): `users` with `listings!supplier_id(...)` embedded, filtered to public statuses, ordered `created_at desc, id desc` and limited to 4 per supplier by PostgREST (`listings.limit=4`), so only card fields and at most 4 rows per supplier are read. Covers and "Live now" flags are one lookup each for all previews. No migration. A supplier with no public listings shows no preview block.
+
 ## Curated Brands
 
 - **Registry** — `src/features/listings/data/curated-brands.ts`: slug (the `/listings?brand=` value), canonical name, aliases, optional logo (a file under `public/brands/`, never a remote URL) and an `active` flag. Adding a brand is one entry (plus its logo file); the carousel, the form selector and the filter all read the registry.

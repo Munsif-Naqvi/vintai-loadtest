@@ -10,6 +10,8 @@ import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-p
 import { ListingDetail } from '@/features/listings/components/listing-detail'
 import { RelatedListings } from '@/features/listings/components/related-listings'
 import { getLiveSessionsByListing } from '@/features/live-sessions/queries/get-live-listings'
+import { getPublicSupplierById } from '@/features/suppliers/queries/search-suppliers'
+import { supplierProfileHref } from '@/features/suppliers/validation/supplier-directory'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -35,13 +37,18 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
 
   // A fixed number of bounded queries, all in parallel. "More from this
   // supplier" and "Similar items" are extras: a failure just leaves the
-  // section out.
-  const [media, liveSessionsByListing, moreFromSupplier, similar] = await Promise.all([
+  // section out. The supplier lookup decides whether "Sold by" links to
+  // their profile: only when the profile is public (a Verified, active
+  // supplier), so the link never leads to a 404; a failed lookup leaves
+  // the plain name.
+  const [media, liveSessionsByListing, moreFromSupplier, similar, publicSupplier] = await Promise.all([
     getListingMedia(supabase, id),
     getLiveSessionsByListing(supabase),
     getMoreFromSupplier(supabase, { supplierId, excludeListingId: listing.id, limit: LISTING_PAGE_SECTION_LIMIT }),
     getSimilarListings(supabase, listing.id, { limit: LISTING_PAGE_SECTION_LIMIT }),
+    getPublicSupplierById(supabase, supplierId),
   ])
+  const supplierHref = publicSupplier.ok && publicSupplier.supplier ? supplierProfileHref(publicSupplier.supplier.id) : null
 
   const moreFromSupplierListings = moreFromSupplier.ok ? moreFromSupplier.listings : []
   const similarListings = similar.ok ? similar.data.items : []
@@ -68,6 +75,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       secondaryImages={secondaryImages}
       viewerRole={viewerProfile?.role ?? null}
       liveSession={liveSessionsByListing.get(listing.id) ?? null}
+      supplierHref={supplierHref}
       related={
         <RelatedListings
           listingId={listing.id}

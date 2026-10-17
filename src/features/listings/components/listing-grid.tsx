@@ -21,6 +21,8 @@ interface ListingGridProps {
   liveListingIds?: ReadonlySet<string>
   // Carousel only: grid columns from `lg` up (default 4).
   desktopColumns?: 3 | 4
+  // Carousel only: extra row classes (see ListingCarousel).
+  carouselRowClassName?: string
 }
 
 function BoxIcon() {
@@ -40,6 +42,7 @@ export function ListingGrid({
   carouselLabel = "Listings",
   liveListingIds,
   desktopColumns,
+  carouselRowClassName,
 }: ListingGridProps) {
   if (listings.length === 0) {
     return (
@@ -59,6 +62,7 @@ export function ListingGrid({
         total={Math.min(listings.length, mobileCarouselLimit)}
         label={carouselLabel}
         desktopColumns={desktopColumns}
+        rowClassName={carouselRowClassName}
       >
         {listings.map((listing, index) => (
           <div
