@@ -9,9 +9,10 @@ export default function Loading() {
       </div>
       <Skeleton className="h-10 w-full" />
       <Skeleton className="h-8 w-24 rounded-full" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <Skeleton key={index} className="h-[72px] w-full rounded-xl" />
+      {/* One supplier per row, each with room for its listing preview. */}
+      <div className="flex flex-col gap-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Skeleton key={index} className="h-64 w-full rounded-2xl" />
         ))}
       </div>
     </div>

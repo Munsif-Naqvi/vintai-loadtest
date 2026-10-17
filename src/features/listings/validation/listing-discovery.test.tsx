@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   liveIds: vi.fn(),
   liveByListing: vi.fn(),
   notFound: vi.fn(),
+  supplierById: vi.fn(),
 }))
 vi.mock('../queries/search-listings', () => ({ searchListings: mocks.searchListings }))
 vi.mock('../queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
@@ -30,7 +31,7 @@ vi.mock('../queries/get-published-listing-by-id', () => ({
   getPublishedListingWithSupplier: mocks.listingWithSupplier,
   getPublishedListingById: vi.fn(),
 }))
-vi.mock('@/features/suppliers/queries/search-suppliers', () => ({ getPublicSupplierById: async () => null }))
+vi.mock('@/features/suppliers/queries/search-suppliers', () => ({ getPublicSupplierById: mocks.supplierById }))
 vi.mock('@/features/auth/server/get-current-user-profile', () => ({ getCurrentUserProfile: mocks.profile }))
 vi.mock('@/features/live-sessions/queries/get-public-live-sessions', () => ({
   getPublicLiveSessions: mocks.liveSessions,
@@ -128,6 +129,7 @@ beforeEach(() => {
   mocks.liveIds.mockResolvedValue(new Set())
   mocks.liveByListing.mockResolvedValue(new Map())
   mocks.listingWithSupplier.mockResolvedValue({ listing: reference, supplierId: SUPPLIER_ID })
+  mocks.supplierById.mockResolvedValue({ ok: true, supplier: { id: SUPPLIER_ID, display_name: 'Northgate Vintage', avatar_url: null } })
 })
 
 describe('similar_to URL parameter', () => {
@@ -367,6 +369,26 @@ describe('/listings/[id] page', () => {
     expect(mocks.searchListings).not.toHaveBeenCalled()
   })
 
+  it('"Sold by" links the supplier name to their public profile', async () => {
+    mocks.searchListings.mockResolvedValue(searchOk([]))
+    mocks.rpc.mockResolvedValue(rpcPage([]))
+    const html = await renderPage()
+    expect(mocks.supplierById).toHaveBeenCalledWith(expect.anything(), SUPPLIER_ID)
+    expect(html).toMatch(new RegExp(`Sold by <a [^>]*href="/suppliers/${SUPPLIER_ID}"[^>]*>Northgate Vintage</a>`))
+    expect(html).toMatch(/Sold by <a [^>]*class="[^"]*focus-visible:ring-3/)
+  })
+
+  it('"Sold by" stays plain text when the supplier has no public profile or the lookup fails', async () => {
+    mocks.searchListings.mockResolvedValue(searchOk([]))
+    mocks.rpc.mockResolvedValue(rpcPage([]))
+    for (const lookup of [{ ok: true, supplier: null }, { ok: false }]) {
+      mocks.supplierById.mockResolvedValue(lookup)
+      const html = await renderPage()
+      expect(html).toContain('Sold by <span class="text-foreground font-semibold">Northgate Vintage</span>')
+      expect(html).not.toContain('href="/suppliers/')
+    }
+  })
+
   it('flags live cards and shows the live banner from the same read', async () => {
     mocks.liveByListing.mockResolvedValue(new Map([[REF_ID, { id: 's1', title: 'Friday drop' }], [uuid(3), { id: 's1', title: 'Friday drop' }]]))
     mocks.searchListings.mockResolvedValue(searchOk([]))
@@ -374,6 +396,17 @@ describe('/listings/[id] page', () => {
     const html = await renderPage()
     expect(html).toContain('Friday drop')
     expect(html).toContain('Live now')
+  })
+})
+
+describe('browse listing cards', () => {
+  it('stay one link to the listing; the supplier name is plain text, never a profile link', async () => {
+    mocks.searchListings.mockResolvedValue(searchOk([item(uuid(2), { title: 'Plain result', supplier_display_name: 'Northgate Vintage' })]))
+    const html = renderToStaticMarkup(await ListingsPage({ searchParams: Promise.resolve({}) }))
+    expect(html).toContain('Northgate Vintage')
+    expect(html).not.toContain('href="/suppliers/')
+    const card = html.slice(html.indexOf(`href="/listings/${uuid(2)}"`))
+    expect(card.slice(0, card.indexOf('</a>'))).not.toContain('<a ')
   })
 })
 

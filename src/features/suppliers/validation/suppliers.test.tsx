@@ -12,7 +12,12 @@ const mocks = vi.hoisted(() => ({
   presenting: vi.fn(),
   searchListings: vi.fn(),
   covers: vi.fn(),
+  previews: vi.fn(),
   notFound: vi.fn(),
+}))
+vi.mock('@/features/listings/queries/get-supplier-listing-previews', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getSupplierListingPreviews: mocks.previews,
 }))
 vi.mock('../queries/search-suppliers', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -54,6 +59,7 @@ import { authorizeRoute } from '@/features/auth/routing/authorize-route'
 import { buildSearchHref, parseListingSearchParams } from '@/features/listings/validation/search-listings'
 import type { Profile } from '@/features/auth/types'
 import SuppliersPage from '@/app/suppliers/page'
+import type { ListingCardData } from '@/features/listings/types'
 import SupplierProfilePage from '@/app/suppliers/[id]/page'
 
 const actual = () => vi.importActual<typeof SearchSuppliersModule>('../queries/search-suppliers')
@@ -79,6 +85,7 @@ const sessionsOk = (entries: [number, ReturnType<typeof liveStatus> | ReturnType
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset()
   mocks.covers.mockResolvedValue([])
+  mocks.previews.mockResolvedValue({ ok: true, bySupplierId: new Map() })
   mocks.presenting.mockImplementation(async (_: unknown, sessions: { id: string; title: string; availability: string }[]) =>
     sessions.map((session) => ({ ...session, presenting: null }))
   )
@@ -289,9 +296,9 @@ describe('SupplierDirectory rendering', () => {
     expect(html).toContain(`href="/suppliers/${ID(1)}"`)
     expect(html).toContain('Denim King')
     expect(html).toContain('Live now')
-    expect(html).toContain('Starting soon')
-    expect(html).toContain('Reconnecting…')
-    expect(html).toContain('Upcoming · ')
+    expect(html).toContain('Going live soon')
+    expect(html).toContain('Live · reconnecting…')
+    expect(html).toMatch(/>Going live <time/) // followed by the scheduled date and time
     expect(html).toContain('<img src="https://proj.supabase.co/storage/v1/object/public/avatars/x/avatar"')
     expect(html).toContain('>DK<')
     expect(html).toContain('Unnamed supplier')
@@ -336,6 +343,193 @@ describe('/suppliers page', () => {
     expect(mocks.searchSuppliers.mock.calls[0][1]).toBe('Denim King')
     expect(html).toContain('>Suppliers</h1>')
     expect(html).toContain('Denim King')
+  })
+
+  it('loads previews once for every listed supplier, and covers once for every preview', async () => {
+    mocks.searchSuppliers.mockResolvedValue({ ok: true, suppliers: [hit(1, 'Denim King'), hit(2, 'Retro Rack'), hit(3, 'Bale House')] })
+    mocks.sessions.mockResolvedValue(sessionsOk([]))
+    mocks.previews.mockResolvedValue({ ok: true, bySupplierId: new Map([[ID(1), [preview(1), preview(2)]], [ID(3), [preview(3)]]]) })
+    const html = renderToStaticMarkup(await SuppliersPage({ searchParams: Promise.resolve({}) }))
+    expect(mocks.previews).toHaveBeenCalledTimes(1)
+    expect(mocks.previews.mock.calls[0][1]).toEqual([ID(1), ID(2), ID(3)])
+    expect(mocks.covers).toHaveBeenCalledTimes(1)
+    expect(mocks.covers.mock.calls[0][1]).toEqual([preview(1).id, preview(2).id, preview(3).id])
+    expect(html).toContain('Preview 2')
+  })
+
+  it('a preview failure still lists every supplier, without previews', async () => {
+    mocks.searchSuppliers.mockResolvedValue({ ok: true, suppliers: [hit(1, 'Denim King')] })
+    mocks.sessions.mockResolvedValue(sessionsOk([]))
+    mocks.previews.mockResolvedValue({ ok: false })
+    const html = renderToStaticMarkup(await SuppliersPage({ searchParams: Promise.resolve({}) }))
+    expect(html).toContain('Denim King')
+    expect(html).not.toContain('View all listings')
+  })
+})
+
+// ---------------------------------------------------------------------------
+
+const preview = (n: number, patch: Partial<ListingCardData> = {}): ListingCardData => ({
+  id: `11111111-0000-4000-8000-${String(n).padStart(12, '0')}`, title: `Preview ${n}`, brand: 'Carhartt', price: 100 + n,
+  declared_grade: 'A', status: 'Published', available_quantity: 3, pieces_per_bale: 20, created_at: iso(-n * 60_000),
+  supplier_display_name: 'Denim King', ...patch,
+})
+
+describe('getSupplierListingPreviews (real implementation)', () => {
+  const real = () =>
+    vi.importActual<typeof import('@/features/listings/queries/get-supplier-listing-previews')>(
+      '@/features/listings/queries/get-supplier-listing-previews'
+    )
+
+  // A fake client recording each request's chained calls; every request
+  // resolves to the next queued response.
+  function fakeClient(responses: { data: unknown; error: unknown }[]) {
+    const requests: unknown[][][] = []
+    const client = {
+      from: (table: string) => {
+        const calls: unknown[][] = [['from', table]]
+        requests.push(calls)
+        const response = responses[requests.length - 1] ?? { data: [], error: null }
+        const chain: Record<string, unknown> = {}
+        for (const method of ['select', 'in', 'order', 'limit']) {
+          chain[method] = (...args: unknown[]) => (calls.push([method, ...args]), chain)
+        }
+        chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(response).then(resolve)
+        return chain
+      },
+    }
+    return { client: client as never, requests }
+  }
+
+  const row = (n: number, name: string | null, listings: Record<string, unknown>[]) => ({ id: ID(n), display_name: name, listings })
+  const dbListing = (n: number, status = 'Published') => {
+    const rest: Partial<ListingCardData> = preview(n, { status: status as ListingCardData['status'] })
+    delete rest.supplier_display_name
+    return rest
+  }
+
+  it('one request for the whole directory: 4 newest public listings per supplier, card fields only', async () => {
+    const { getSupplierListingPreviews } = await real()
+    const { client, requests } = fakeClient([{ data: [row(1, 'Denim King', [dbListing(1), dbListing(2)]), row(2, 'Retro Rack', [])], error: null }])
+    const result = await getSupplierListingPreviews(client, [ID(1), ID(2), ID(1)])
+
+    expect(requests).toHaveLength(1)
+    const calls = requests[0]
+    expect(calls).toContainEqual(['from', 'users'])
+    expect(calls).toContainEqual(['select', 'id, display_name, listings!supplier_id(id, title, brand, price, declared_grade, status, available_quantity, pieces_per_bale, created_at)'])
+    expect(calls).toContainEqual(['in', 'id', [ID(1), ID(2)]]) // deduplicated
+    expect(calls).toContainEqual(['in', 'listings.status', ['Published', 'OutOfStock']])
+    expect(calls).toContainEqual(['order', 'created_at', { referencedTable: 'listings', ascending: false }])
+    expect(calls).toContainEqual(['order', 'id', { referencedTable: 'listings', ascending: false }])
+    expect(calls).toContainEqual(['limit', 4, { referencedTable: 'listings' }])
+
+    expect(result.ok && result.bySupplierId.get(ID(1))?.map((item) => [item.title, item.supplier_display_name])).toEqual([
+      ['Preview 1', 'Denim King'],
+      ['Preview 2', 'Denim King'],
+    ])
+    // No listings: no entry, so no preview block.
+    expect(result.ok && result.bySupplierId.has(ID(2))).toBe(false)
+  })
+
+  it('never more than four per supplier, whatever comes back', async () => {
+    const { getSupplierListingPreviews } = await real()
+    const { client } = fakeClient([{ data: [row(1, 'A', [1, 2, 3, 4, 5, 6].map((n) => dbListing(n)))], error: null }])
+    const result = await getSupplierListingPreviews(client, [ID(1)])
+    expect(result.ok && result.bySupplierId.get(ID(1))).toHaveLength(4)
+  })
+
+  it('a Draft or Archived row is refused (the whole result fails), never shown', async () => {
+    const { getSupplierListingPreviews } = await real()
+    for (const status of ['Draft', 'Archived']) {
+      const { client } = fakeClient([{ data: [row(1, 'A', [dbListing(1, status)])], error: null }])
+      expect(await getSupplierListingPreviews(client, [ID(1)])).toEqual({ ok: false })
+    }
+  })
+
+  it('large directories are split into a few requests of 100, not one per supplier', async () => {
+    const { getSupplierListingPreviews } = await real()
+    const ids = Array.from({ length: 250 }, (_, index) => ID(index + 1))
+    const { client, requests } = fakeClient([])
+    await getSupplierListingPreviews(client, ids)
+    expect(requests).toHaveLength(3)
+    expect(requests.map((calls) => (calls.find(([method, column]) => method === 'in' && column === 'id')![2] as string[]).length)).toEqual([100, 100, 50])
+  })
+
+  it('no suppliers: no request; a failed request is ok:false', async () => {
+    const { getSupplierListingPreviews } = await real()
+    const empty = fakeClient([])
+    expect(await getSupplierListingPreviews(empty.client, [])).toEqual({ ok: true, bySupplierId: new Map() })
+    expect(empty.requests).toHaveLength(0)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failing = fakeClient([{ data: null, error: { code: 'x', message: 'boom' } }])
+    expect(await getSupplierListingPreviews(failing.client, [ID(1)])).toEqual({ ok: false })
+  })
+})
+
+describe('SupplierDirectory listing previews', () => {
+  const view = (entries: SupplierDirectoryEntry[]) => ({ kind: 'ok' as const, sessionsAvailable: true, entries })
+  const render = (entries: SupplierDirectoryEntry[], previews: Map<string, ListingCardData[]>) =>
+    renderToStaticMarkup(
+      <SupplierDirectory
+        state={{ query: null, liveOnly: false }}
+        view={view(entries)}
+        previewsBySupplierId={previews}
+        coverUrlByListingId={new Map([[preview(1).id, 'https://cdn.test/cover-1.jpg']])}
+      />
+    )
+  const supplierBlock = (html: string, n: number) => {
+    const start = html.indexOf(`href="/suppliers/${ID(n)}"`)
+    const end = html.indexOf('</li>', start)
+    return html.slice(start, end)
+  }
+
+  it('shows up to four listing cards per supplier, each linking to its listing, with covers', () => {
+    const html = render(
+      [entry(hit(1, 'Denim King')), entry(hit(2, 'Retro Rack'))],
+      new Map([
+        [ID(1), [1, 2, 3, 4, 5].map((n) => preview(n))],
+        [ID(2), [preview(6)]],
+      ])
+    )
+    const denim = supplierBlock(html, 1)
+    for (const n of [1, 2, 3, 4]) expect(denim).toContain(`href="/listings/${preview(n).id}"`)
+    expect(denim).not.toContain(preview(5).id)
+    expect(denim).toContain('<img src="https://cdn.test/cover-1.jpg" alt="Preview 1"')
+    // Fewer than four renders just those.
+    const retro = supplierBlock(html, 2)
+    expect(retro.match(/href="\/listings\/[^"?]+"/g)).toHaveLength(1)
+  })
+
+  it('View all listings opens /listings filtered to the supplier, newest first, with an accessible name', () => {
+    const html = render([entry(hit(1, 'Denim King'))], new Map([[ID(1), [preview(1)]]]))
+    expect(buildSearchHref({ supplierId: ID(1), sort: 'newest' })).toBe(`/listings?supplier=${ID(1)}&sort=newest`)
+    expect(html).toContain(`href="/listings?supplier=${ID(1)}&amp;sort=newest"`)
+    // An arrow at the end of the row (sm up) and a text link under it (phones), both named.
+    expect(html).toMatch(/<a aria-label="View all listings from Denim King"[^>]*sm:flex[^>]*href="\/listings\?supplier=[^"]+&amp;sort=newest">/)
+    expect(html).toMatch(/sm:hidden" href="\/listings\?supplier=[^"]+&amp;sort=newest">View all listings<span class="sr-only"> from Denim King<\/span>/)
+    // Not in the supplier details column (name, status, future details).
+    const details = html.slice(html.indexOf(`href="/suppliers/${ID(1)}"`), html.indexOf('role="region"'))
+    expect(details).not.toContain('View all listings')
+  })
+
+  it('a supplier without public listings shows no preview block and no View all', () => {
+    const html = render([entry(hit(1, 'Denim King')), entry(hit(2, 'Retro Rack'))], new Map([[ID(1), [preview(1)]]]))
+    const retro = supplierBlock(html, 2)
+    expect(retro).toContain('Retro Rack')
+    expect(retro).not.toContain('View all listings')
+    expect(retro).not.toContain('/listings')
+    expect(retro).not.toContain('role="region"')
+  })
+
+  it('profile links stay, and no link is ever nested inside another', () => {
+    const html = render([entry(hit(1, 'Denim King'), liveStatus(1))], new Map([[ID(1), [1, 2, 3, 4].map((n) => preview(n))]]))
+    expect(html).toContain(`href="/suppliers/${ID(1)}"`)
+    expect(html).toContain('Live now')
+    let depth = 0
+    for (const tag of html.match(/<a\b|<\/a>/g) ?? []) {
+      depth += tag === '</a>' ? -1 : 1
+      expect(depth).toBeLessThanOrEqual(1)
+    }
   })
 })
 

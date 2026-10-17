@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import Link from "next/link"
+import { HashLink } from "./hash-link"
 import { usePathname } from "next/navigation"
 
 import { cn } from "@/utils/utils"
@@ -49,7 +49,7 @@ export function NavLinks({ items }: NavLinksProps) {
       {items.map((item) => {
         const active = isActive(pathname, item.href)
         return (
-          <Link
+          <HashLink
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
@@ -62,7 +62,7 @@ export function NavLinks({ items }: NavLinksProps) {
           >
             {item.liveDot && <LiveDot />}
             {item.label}
-          </Link>
+          </HashLink>
         )
       })}
     </nav>
@@ -120,7 +120,7 @@ export function MobileNavMenu({ items }: NavLinksProps) {
           {items.map((item) => {
             const active = isActive(pathname, item.href)
             return (
-              <Link
+              <HashLink
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
@@ -132,7 +132,7 @@ export function MobileNavMenu({ items }: NavLinksProps) {
               >
                 {item.liveDot && <LiveDot />}
                 {item.label}
-              </Link>
+              </HashLink>
             )
           })}
         </nav>

@@ -1,4 +1,4 @@
-import Link from "next/link"
+import { HashLink } from "./hash-link"
 import { Logo } from "./logo"
 
 // Static links to real public routes only, same for every role.
@@ -22,13 +22,13 @@ export function Footer() {
           </div>
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 content:flex content:flex-wrap content:gap-x-7">
             {FOOTER_LINKS.map((link) => (
-              <Link
+              <HashLink
                 key={link.href}
                 href={link.href}
                 className="text-muted-foreground hover:text-foreground flex h-10 items-center text-sm font-medium"
               >
                 {link.label}
-              </Link>
+              </HashLink>
             ))}
           </nav>
         </div>
