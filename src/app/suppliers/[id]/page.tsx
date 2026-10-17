@@ -44,6 +44,7 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
       query: null,
       category: null,
       supplierId: supplier.id,
+      brand: null,
       grade: null,
       minPrice: null,
       maxPrice: null,

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { LISTING_CATEGORIES, LISTING_GRADES } from './create-listing'
+import { getCuratedBrand } from '../data/curated-brands'
 
 // Shared input rules for listing search (autocomplete and the full results
 // page). The bounds mirror public.search_listings() in
@@ -65,6 +66,11 @@ export const listingSearchInputSchema = z
     category: z.enum(LISTING_CATEGORIES).nullable(),
     // Only one supplier's listings (the supplier profile's View All).
     supplierId: z.string().regex(SUPPLIER_ID_PATTERN).nullable(),
+    // One curated brand (its slug), matched with its aliases.
+    brand: z
+      .string()
+      .refine((slug) => getCuratedBrand(slug) !== null, 'Unknown brand.')
+      .nullable(),
     grade: z.enum(LISTING_GRADES).nullable(),
     minPrice: price.nullable(),
     maxPrice: price.nullable(),
@@ -104,6 +110,7 @@ function parseEnum<T extends readonly string[]>(options: T, value: string | unde
 //   q        trimmed, whitespace collapsed, cut to 100 characters; blank = no query
 //   category / grade   must be a known value, otherwise ignored
 //   supplier must be a supplier id (uuid), otherwise ignored
+//   brand    a curated brand slug (case-insensitive), otherwise ignored
 //   min / max          numbers within 0..10,000,000; if min > max both are ignored
 //   stock    "1" or "true" = in-stock only
 //   sort     known sort, otherwise relevance
@@ -130,6 +137,7 @@ export function parseListingSearchParams(raw: RawSearchParams): ListingSearchInp
     query: rawQuery === '' ? null : rawQuery,
     category: parseEnum(LISTING_CATEGORIES, first(raw.category)),
     supplierId: isSupplierId(first(raw.supplier)) ? first(raw.supplier)!.toLowerCase() : null,
+    brand: getCuratedBrand(first(raw.brand)?.trim().toLowerCase())?.slug ?? null,
     grade: parseEnum(LISTING_GRADES, first(raw.grade)),
     minPrice,
     maxPrice,
@@ -166,6 +174,7 @@ export function toSuggestInput(query: string): ListingSearchInput {
     query,
     category: null,
     supplierId: null,
+    brand: null,
     grade: null,
     minPrice: null,
     maxPrice: null,
@@ -180,13 +189,14 @@ export function toSuggestInput(query: string): ListingSearchInput {
 // The URL state of a search, as parseListingSearchParams() reads it.
 export type ListingSearchUrlState = Pick<
   ListingSearchInput,
-  'query' | 'category' | 'supplierId' | 'grade' | 'minPrice' | 'maxPrice' | 'inStockOnly' | 'sort'
+  'query' | 'category' | 'supplierId' | 'brand' | 'grade' | 'minPrice' | 'maxPrice' | 'inStockOnly' | 'sort'
 >
 
 export function hasActiveSearchFilters(state: ListingSearchUrlState): boolean {
   return (
     state.category !== null ||
     state.supplierId !== null ||
+    state.brand !== null ||
     state.grade !== null ||
     state.minPrice !== null ||
     state.maxPrice !== null ||
@@ -204,6 +214,7 @@ export function buildSearchHref(state: Partial<ListingSearchUrlState>, page = 1)
   if (state.query) params.set('q', state.query)
   if (state.category) params.set('category', state.category)
   if (state.supplierId) params.set('supplier', state.supplierId)
+  if (state.brand) params.set('brand', state.brand)
   if (state.grade) params.set('grade', state.grade)
   if (state.minPrice !== null && state.minPrice !== undefined) params.set('min', String(state.minPrice))
   if (state.maxPrice !== null && state.maxPrice !== undefined) params.set('max', String(state.maxPrice))

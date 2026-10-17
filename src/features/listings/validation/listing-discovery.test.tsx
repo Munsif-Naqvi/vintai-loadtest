@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../queries/search-listings', () => ({ searchListings: mocks.searchListings }))
 vi.mock('../queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
-vi.mock('../queries/get-public-brands', () => ({ getPublicBrands: async () => ({ ok: true, brands: [] }) }))
+vi.mock('../queries/get-available-curated-brands', () => ({ getAvailableCuratedBrands: async () => ({ ok: true, brands: [] }) }))
 vi.mock('../queries/get-listing-media', () => ({ getListingMedia: mocks.media }))
 vi.mock('../queries/get-published-listing-by-id', () => ({
   getPublishedListingWithSupplier: mocks.listingWithSupplier,
@@ -263,7 +263,7 @@ describe('getMoreFromSupplier', () => {
     await getMoreFromSupplier(client, { supplierId: SUPPLIER_ID, excludeListingId: REF_ID, limit: 4 })
     const [, input] = mocks.searchListings.mock.calls[0] as [unknown, ListingSearchInput]
     expect(input).toEqual({
-      query: null, category: null, supplierId: SUPPLIER_ID, grade: null, minPrice: null, maxPrice: null,
+      query: null, category: null, supplierId: SUPPLIER_ID, brand: null, grade: null, minPrice: null, maxPrice: null,
       inStockOnly: false, sort: 'relevance', limit: 5, offset: 0, scope: 'direct',
     })
   })
@@ -449,7 +449,7 @@ describe('/live page listings', () => {
     mocks.searchListings.mockResolvedValue(searchOk(six, 6))
     await getLivePageListings({} as never)
     expect(mocks.searchListings.mock.calls[0][1]).toEqual({
-      query: null, category: null, supplierId: null, grade: null, minPrice: null, maxPrice: null,
+      query: null, category: null, supplierId: null, brand: null, grade: null, minPrice: null, maxPrice: null,
       inStockOnly: false, sort: 'relevance', limit: 6, offset: 0, scope: 'direct',
     })
   })

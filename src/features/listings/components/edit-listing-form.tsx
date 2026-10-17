@@ -8,6 +8,8 @@ import { Field } from '@/components/ui/field'
 import { Card, CardContent } from '@/components/ui/card'
 import { updateListing } from '../actions/update-listing'
 import { LISTING_CATEGORIES } from '../validation/create-listing'
+import { initialBrandSelection } from '../validation/listing-brand'
+import { ListingBrandField } from './listing-brand-field'
 import { PublishListingButton } from './publish-listing-button'
 import { ArchiveListingButton } from './archive-listing-button'
 import { RestoreListingButton } from './restore-listing-button'
@@ -40,9 +42,11 @@ export function EditListingForm({ listing }: EditListingFormProps) {
             </Field>
 
             <div className="grid grid-cols-1 gap-3 content:grid-cols-2">
-              <Field label="Brand" htmlFor="brand" required>
-                <Input id="brand" name="brand" type="text" defaultValue={listing.brand} required />
-              </Field>
+              <ListingBrandField
+                selectClassName={NATIVE_FIELD_CLASS}
+                initial={initialBrandSelection(listing.brand)}
+                storedBrand={listing.brand}
+              />
 
               <Field label="Category" htmlFor="category" required>
                 <select

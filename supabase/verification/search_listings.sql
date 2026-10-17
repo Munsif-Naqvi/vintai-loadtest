@@ -1,8 +1,10 @@
 -- Verification script for public.search_listings()
 -- (migrations 20261015214210_listing_search_sql.sql,
--- 20261016120000_brand_constrained_search.sql and
--- 20261017120000_supplier_directory.sql, which added p_supplier_id; its
--- checks are in supabase/verification/search_suppliers.sql)
+-- 20261016120000_brand_constrained_search.sql,
+-- 20261017120000_supplier_directory.sql, which added p_supplier_id (its
+-- checks are in supabase/verification/search_suppliers.sql), and
+-- 20261019120000_curated_brand_discovery.sql, which added p_brands (its
+-- checks are in supabase/verification/curated_brands.sql))
 --
 -- Repeatable and self-cleaning: everything runs in one transaction that
 -- is rolled back at the end, so no test rows remain. Plain SQL (no psql
@@ -262,18 +264,20 @@ begin
   perform pg_temp.check(v_keys = array['interpretation','items','limit','offset','scope','total'], 'envelope is {interpretation, items, limit, offset, scope, total}');
 
   -- Privileges and function settings.
-  perform pg_temp.check(has_function_privilege('anon', 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid)', 'execute'), 'anon may execute search_listings');
-  perform pg_temp.check(has_function_privilege('authenticated', 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid)', 'execute'), 'authenticated may execute search_listings');
+  perform pg_temp.check(has_function_privilege('anon', 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid,text[])', 'execute'), 'anon may execute search_listings');
+  perform pg_temp.check(has_function_privilege('authenticated', 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid,text[])', 'execute'), 'authenticated may execute search_listings');
   perform pg_temp.check(not exists (
     select 1 from pg_proc p, aclexplode(p.proacl) a
-    where p.oid = 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid)'::regprocedure
+    where p.oid = 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid,text[])'::regprocedure
       and a.grantee = 0), 'PUBLIC has no execute grant on search_listings');
   perform pg_temp.check(to_regprocedure('public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer)') is null,
     'the old 9-argument search_listings overload is gone');
   perform pg_temp.check(to_regprocedure('public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text)') is null,
     'the old 10-argument search_listings overload is gone (20261017120000 added p_supplier_id)');
+  perform pg_temp.check(to_regprocedure('public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid)') is null,
+    'the old 11-argument search_listings overload is gone (20261019120000 added p_brands)');
   perform pg_temp.check((select not prosecdef and provolatile = 's' and 'search_path=""' = any(proconfig)
-    from pg_proc where oid = 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid)'::regprocedure),
+    from pg_proc where oid = 'public.search_listings(text,text,text,numeric,numeric,boolean,text,integer,integer,text,uuid,text[])'::regprocedure),
     'search_listings is SECURITY INVOKER, STABLE, with an empty search_path');
 
   -- A verified supplier can still insert (generated columns call search_normalize as that role).

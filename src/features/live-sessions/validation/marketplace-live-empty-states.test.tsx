@@ -153,7 +153,7 @@ vi.mock('@/features/listings/queries/get-homepage-listing-sections', async (impo
   getHomepageListingSections: mocks.listingSections,
 }))
 vi.mock('@/features/listings/queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
-vi.mock('@/features/listings/queries/get-public-brands', () => ({ getPublicBrands: async () => ({ ok: true, brands: [] }) }))
+vi.mock('@/features/listings/queries/get-available-curated-brands', () => ({ getAvailableCuratedBrands: async () => ({ ok: true, brands: [] }) }))
 vi.mock('@/features/live-sessions/queries/get-live-listings', () => ({ getLiveListingIdsForSessions: async () => new Set<string>() }))
 vi.mock('@/features/live-sessions/queries/get-live-sessions-with-presenting', () => ({
   getLiveSessionsWithPresenting: async (_: unknown, sessions: { id: string; title: string; availability: string }[]) =>

@@ -19,6 +19,7 @@ export async function getLivePageListings(supabase: SupabaseClient): Promise<Liv
     query: null,
     category: null,
     supplierId: null,
+    brand: null,
     grade: null,
     minPrice: null,
     maxPrice: null,

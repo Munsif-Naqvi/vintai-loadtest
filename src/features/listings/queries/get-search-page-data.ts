@@ -31,7 +31,7 @@ export type SearchPageView =
   | { kind: 'no_filter_matches' }
 
 function withoutFilters(input: ListingSearchInput): ListingSearchInput {
-  return { ...input, category: null, supplierId: null, grade: null, minPrice: null, maxPrice: null, inStockOnly: false }
+  return { ...input, category: null, supplierId: null, brand: null, grade: null, minPrice: null, maxPrice: null, inStockOnly: false }
 }
 
 export async function getSearchPageData(

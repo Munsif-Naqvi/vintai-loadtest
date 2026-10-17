@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createListingSchema } from '../validation/create-listing'
+import { resolveBrandInput } from '../validation/listing-brand'
 import type { CreateListingResult } from '../types'
 
 // The proxy already restricts this to verified suppliers; the identity
@@ -11,10 +12,19 @@ export async function createListing(
   _previousState: CreateListingResult | null,
   formData: FormData
 ): Promise<CreateListingResult> {
+  // The brand selector (or, without it, the plain brand field).
+  const brand = resolveBrandInput(
+    { choice: formData.get('brand_choice'), other: formData.get('brand_other'), brand: formData.get('brand') },
+    { allowKeep: false }
+  )
+  if (!brand.ok || !('brand' in brand)) {
+    return { success: false, error: brand.ok ? 'Please choose a brand.' : brand.error }
+  }
+
   const parsed = createListingSchema.safeParse({
     title: formData.get('title'),
     description: formData.get('description'),
-    brand: formData.get('brand'),
+    brand: brand.brand,
     category: formData.get('category'),
     pieces_per_bale: formData.get('pieces_per_bale'),
     price: formData.get('price'),

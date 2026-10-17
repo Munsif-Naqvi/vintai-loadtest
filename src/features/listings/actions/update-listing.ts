@@ -3,20 +3,34 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createListingSchema } from '../validation/create-listing'
+import { resolveBrandInput } from '../validation/listing-brand'
 import type { CreateListingResult } from '../types'
 
 // Reuses createListingSchema. id, supplier_id and status never come from
 // the client; status is computed server-side below. Bound with listingId
 // via .bind(null, listingId) at the call site.
+//
+// Brand: "keep" (the edit form's default for a legacy value) leaves the
+// stored brand untouched: the column isn't written at all.
 export async function updateListing(
   listingId: string,
   _previousState: CreateListingResult | null,
   formData: FormData
 ): Promise<CreateListingResult> {
-  const parsed = createListingSchema.safeParse({
+  const brand = resolveBrandInput(
+    { choice: formData.get('brand_choice'), other: formData.get('brand_other'), brand: formData.get('brand') },
+    { allowKeep: true }
+  )
+  if (!brand.ok) {
+    return { success: false, error: brand.error }
+  }
+  const keepBrand = !('brand' in brand)
+  const schema = keepBrand ? createListingSchema.omit({ brand: true }) : createListingSchema
+
+  const parsed = schema.safeParse({
     title: formData.get('title'),
     description: formData.get('description'),
-    brand: formData.get('brand'),
+    ...(keepBrand ? {} : { brand: brand.brand }),
     category: formData.get('category'),
     pieces_per_bale: formData.get('pieces_per_bale'),
     price: formData.get('price'),

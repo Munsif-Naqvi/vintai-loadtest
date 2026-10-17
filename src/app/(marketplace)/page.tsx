@@ -11,7 +11,8 @@ import {
 } from '@/features/live-sessions/queries/get-public-live-sessions'
 import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
 import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
-import { getPublicBrands } from '@/features/listings/queries/get-public-brands'
+import { getAvailableCuratedBrands } from '@/features/listings/queries/get-available-curated-brands'
+import { BrandCarousel } from '@/features/listings/components/brand-carousel'
 import { buildSearchHref } from '@/features/listings/validation/search-listings'
 import { LiveDiscoverySections } from '@/features/live-sessions/components/live-discovery-sections'
 import { buttonVariants } from '@/components/ui/button'
@@ -23,7 +24,6 @@ import { SupplierBand } from '@/features/landing/components/supplier-band'
 
 const STORAGE_BUCKET = 'listing-media'
 const LIVE_SESSIONS_PREVIEW_COUNT = 3
-const HOMEPAGE_BRAND_COUNT = 10
 
 export default async function HomePage() {
   const supabase = await createClient()
@@ -33,7 +33,7 @@ export default async function HomePage() {
     getHomepageListingSections(supabase),
     fetchPublicLiveSessions(supabase),
     fetchPublicUpcomingLiveSessions(supabase),
-    getPublicBrands(supabase, HOMEPAGE_BRAND_COUNT),
+    getAvailableCuratedBrands(supabase),
   ])
 
   // A failed fetch renders exactly as before (nothing for that section);
@@ -68,8 +68,17 @@ export default async function HomePage() {
     getLiveListingIdsForSessions(supabase, liveSessions),
   ])
 
-  // A failed brand lookup just hides the chips.
-  const brands = brandsResult.ok ? brandsResult.brands : []
+  // Curated brands with at least one public listing, each linking to its
+  // /listings?brand= filter. A failed lookup (or none qualifying) just
+  // leaves the section out.
+  const brands = brandsResult.ok
+    ? brandsResult.brands.map((brand) => ({
+        slug: brand.slug,
+        name: brand.name,
+        logo: brand.logo,
+        href: buildSearchHref({ brand: brand.slug }),
+      }))
+    : []
 
   const coverUrlByListingId = new Map(
     covers.map((cover) => [
@@ -99,24 +108,11 @@ export default async function HomePage() {
           <div className="max-w-3xl">
             <ListingSearchBox size="large" />
           </div>
-          {brands.length > 0 && (
-            <nav aria-label="Brands on VintAI" className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-              <p className="text-muted-foreground text-sm">Brands on VintAI</p>
-              <ul className="scrollbar-none relative -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-                {brands.map((brand) => (
-                  <li key={brand.name} className="shrink-0">
-                    <Link
-                      href={buildSearchHref({ query: brand.name })}
-                      className="bg-muted hover:bg-primary-muted hover:text-primary flex h-10 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors"
-                    >
-                      {brand.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
         </section>
+
+        {brands.length > 0 && (
+          <BrandCarousel title="Shop by brand" description="Featured brands with listings on VintAI right now." brands={brands} />
+        )}
 
         <section id="live" className="flex flex-col gap-5">
           <div className="flex flex-wrap items-end justify-between gap-3">

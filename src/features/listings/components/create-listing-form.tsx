@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { createListing } from '../actions/create-listing'
 import { getListingMediaWithUrls } from '../actions/get-listing-media-with-urls'
 import { ListingMediaManager } from './listing-media-manager'
+import { ListingBrandField } from './listing-brand-field'
 import { LISTING_CATEGORIES } from '../validation/create-listing'
 import type { CreateListingResult, ListingMedia } from '../types'
 
@@ -94,9 +95,7 @@ export function CreateListingForm() {
             </Field>
 
             <div className="grid grid-cols-1 gap-3 content:grid-cols-2">
-              <Field label="Brand" htmlFor="brand" required>
-                <Input id="brand" name="brand" type="text" required />
-              </Field>
+              <ListingBrandField selectClassName={NATIVE_FIELD_CLASS} />
 
               <Field label="Category" htmlFor="category" required>
                 <select

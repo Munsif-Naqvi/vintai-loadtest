@@ -15,6 +15,7 @@ const BASE: ListingSearchInput = {
   query: 'levis',
   category: null,
   supplierId: null,
+  brand: null,
   grade: null,
   minPrice: null,
   maxPrice: null,
@@ -107,7 +108,7 @@ describe('listingSearchInputSchema (mirrors search_listings bounds)', () => {
 describe('parseListingSearchParams (lenient URL parsing)', () => {
   it('defaults: no query, no filters, relevance, page 1', () => {
     expect(parseListingSearchParams({})).toEqual({
-      query: null, category: null, supplierId: null, grade: null, minPrice: null, maxPrice: null,
+      query: null, category: null, supplierId: null, brand: null, grade: null, minPrice: null, maxPrice: null,
       inStockOnly: false, sort: 'relevance', limit: SEARCH_PAGE_SIZE, offset: 0, page: 1, scope: 'direct',
     })
   })
@@ -119,7 +120,7 @@ describe('parseListingSearchParams (lenient URL parsing)', () => {
         min: '100', max: '450.50', stock: '1', sort: 'price_asc', page: '3',
       })
     ).toEqual({
-      query: 'denim jackets', category: 'Jackets & Coats', supplierId: '5eb5c000-0000-4000-8000-000000000001', grade: 'B', minPrice: 100, maxPrice: 450.5,
+      query: 'denim jackets', category: 'Jackets & Coats', supplierId: '5eb5c000-0000-4000-8000-000000000001', brand: null, grade: 'B', minPrice: 100, maxPrice: 450.5,
       inStockOnly: true, sort: 'price_asc', limit: SEARCH_PAGE_SIZE, offset: 2 * SEARCH_PAGE_SIZE, page: 3, scope: 'direct',
     })
   })
@@ -129,7 +130,7 @@ describe('parseListingSearchParams (lenient URL parsing)', () => {
       category: 'Hats', supplier: 'not-a-uuid', grade: 'Z', min: 'abc', max: '-5', stock: 'yes', sort: 'random', page: 'two',
     })
     expect(parsed).toMatchObject({
-      category: null, supplierId: null, grade: null, minPrice: null, maxPrice: null,
+      category: null, supplierId: null, brand: null, grade: null, minPrice: null, maxPrice: null,
       inStockOnly: false, sort: 'relevance', page: 1, offset: 0,
     })
   })
@@ -196,12 +197,12 @@ describe('buildSearchListingsArgs', () => {
   it('maps every field to the exact search_listings argument name', () => {
     expect(
       buildSearchListingsArgs({
-        query: 'denim', category: 'Shorts', supplierId: '5eb5c000-0000-4000-8000-000000000001', grade: 'A', minPrice: 10, maxPrice: 99.5,
+        query: 'denim', category: 'Shorts', supplierId: '5eb5c000-0000-4000-8000-000000000001', brand: null, grade: 'A', minPrice: 10, maxPrice: 99.5,
         inStockOnly: true, sort: 'newest', limit: 5, offset: 48, scope: 'alternatives',
       })
     ).toEqual({
       p_query: 'denim', p_category: 'Shorts', p_grade: 'A', p_min_price: 10, p_max_price: 99.5,
-      p_in_stock_only: true, p_sort: 'newest', p_limit: 5, p_offset: 48, p_scope: 'alternatives', p_supplier_id: '5eb5c000-0000-4000-8000-000000000001',
+      p_in_stock_only: true, p_sort: 'newest', p_limit: 5, p_offset: 48, p_scope: 'alternatives', p_supplier_id: '5eb5c000-0000-4000-8000-000000000001', p_brands: null,
     })
   })
 

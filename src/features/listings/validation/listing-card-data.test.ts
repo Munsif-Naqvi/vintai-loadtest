@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { getListingFlag, NEW_LISTING_DAYS } from './listing-flag'
-import { groupBrands } from '../queries/get-public-brands'
 import { formatPricePerPiece } from '@/lib/currency'
 
 const NOW = Date.parse('2026-10-16T12:00:00.000Z')
@@ -32,32 +31,6 @@ describe('getListingFlag: one flag per card, first match wins', () => {
     expect(getListingFlag(listing({ created_at: fresh, available_quantity: 1 }), { nowMs: NOW })).toBe('last_one')
     expect(getListingFlag(listing({ created_at: fresh, status: 'OutOfStock', available_quantity: 0 }), { nowMs: NOW })).toBe('sold_out')
     expect(getListingFlag(listing({ status: 'OutOfStock', available_quantity: 0 }), { nowMs: NOW, isLive: true })).toBe('live')
-  })
-})
-
-describe('groupBrands', () => {
-  const row = (brand: string, compact: string | null) => ({ brand, search_brand_compact: compact })
-
-  it('merges spellings by the normalized brand and names a group by its most common spelling', () => {
-    const brands = groupBrands(
-      [row("Levi's", 'levis'), row('Levis', 'levis'), row("Levi's", 'levis'), row('Nike', 'nike')],
-      10
-    )
-    expect(brands).toEqual([
-      { name: "Levi's", listingCount: 3 },
-      { name: 'Nike', listingCount: 1 },
-    ])
-  })
-
-  it('orders by listing count, then name, and applies the limit', () => {
-    const brands = groupBrands([row('Zara', 'zara'), row('Adidas', 'adidas'), row('Nike', 'nike'), row('Nike', 'nike')], 2)
-    expect(brands.map((brand) => brand.name)).toEqual(['Nike', 'Adidas'])
-  })
-
-  it('skips blank brands and falls back to the lowercased name without a normalized key', () => {
-    expect(groupBrands([row('  ', 'x'), row('Carhartt', null), row('carhartt', null), row('Carhartt', null)], 5)).toEqual([
-      { name: 'Carhartt', listingCount: 3 },
-    ])
   })
 })
 
