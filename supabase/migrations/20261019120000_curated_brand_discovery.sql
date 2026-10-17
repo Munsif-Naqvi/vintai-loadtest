@@ -29,6 +29,13 @@
 -- 1. search_listings with p_brands
 -- =========================================================================
 
+-- Load pg_trgm before creating a function that SETs its parameters. A
+-- function-level SET of pg_trgm.* is only permitted for a non-superuser
+-- (as Supabase runs migrations) once the library is loaded in the session;
+-- otherwise CREATE FUNCTION fails with "permission denied to set parameter
+-- pg_trgm.similarity_threshold" (see 20261016120000_brand_constrained_search.sql).
+select extensions.similarity('', '');
+
 drop function if exists public.search_listings(text, text, text, numeric, numeric, boolean, text, integer, integer, text, uuid);
 
 create or replace function public.search_listings(
