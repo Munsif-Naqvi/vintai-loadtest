@@ -6,7 +6,6 @@ vi.mock('../queries/get-public-live-sessions', () => ({ fetchPublicLiveSessions:
 import {
   getLiveListingIds,
   getLiveListingIdsForSessions,
-  getLiveSessionPresentingListing,
 } from '../queries/get-live-listings'
 
 // A fake client whose presentations query records its filters and resolves
@@ -62,27 +61,5 @@ describe('getLiveListingIds', () => {
     const { client, calls } = fakeClient({ data: [], error: null })
     expect((await getLiveListingIds(client)).size).toBe(0)
     expect(calls).toHaveLength(0)
-  })
-})
-
-describe('getLiveSessionPresentingListing', () => {
-  it('returns the live session presenting this listing', async () => {
-    mocks.live.mockResolvedValue({ ok: true, sessions: [session('a', 'live'), session('b', 'live')] })
-    const { client, calls } = fakeClient({ data: [{ live_session_id: 'b' }], error: null })
-    expect(await getLiveSessionPresentingListing(client, 'l9')).toEqual({ id: 'b', title: 'Session b' })
-    expect(calls).toContainEqual({ method: 'eq', args: ['listing_id', 'l9'] })
-    expect(calls).toContainEqual({ method: 'in', args: ['live_session_id', ['a', 'b']] })
-  })
-
-  it('null when nothing presents it, when no session is live, or on failure', async () => {
-    mocks.live.mockResolvedValue({ ok: true, sessions: [session('a', 'live')] })
-    expect(await getLiveSessionPresentingListing(fakeClient({ data: [], error: null }).client, 'l9')).toBeNull()
-    expect(await getLiveSessionPresentingListing(fakeClient({ data: null, error: {} }).client, 'l9')).toBeNull()
-
-    mocks.live.mockResolvedValue({ ok: true, sessions: [session('a', 'starting_soon')] })
-    expect(await getLiveSessionPresentingListing(fakeClient({ data: [{ live_session_id: 'a' }], error: null }).client, 'l9')).toBeNull()
-
-    mocks.live.mockResolvedValue({ ok: false })
-    expect(await getLiveSessionPresentingListing(fakeClient({ data: [], error: null }).client, 'l9')).toBeNull()
   })
 })

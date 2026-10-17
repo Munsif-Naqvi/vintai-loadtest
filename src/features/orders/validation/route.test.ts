@@ -31,7 +31,7 @@ function makeStripe(options: {
 }
 
 function makeSupabaseWithRpcs(rpcResults: Record<string, { data: unknown; error: unknown }>) {
-  const rpc = vi.fn((fn: string, args: unknown) => {
+  const rpc = vi.fn((fn: string, _args: unknown) => {
     const result = rpcResults[fn]
     return Promise.resolve(result ?? { data: null, error: null })
   })

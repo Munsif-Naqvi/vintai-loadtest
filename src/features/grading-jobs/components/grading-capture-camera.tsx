@@ -77,14 +77,23 @@ export function GradingCaptureCamera({
     }
   }
 
-  // Stop the camera once all three shots exist.
-  useEffect(() => {
-    if (isComplete || isReadyToSubmit) {
-      streamRef.current?.getTracks().forEach((track) => track.stop())
-      streamRef.current = null
+  // Stop the camera once all three shots exist. State is adjusted during
+  // render; the effect only stops the stream.
+  const allShotsTaken = isComplete || isReadyToSubmit
+  const [prevAllShotsTaken, setPrevAllShotsTaken] = useState(allShotsTaken)
+  if (allShotsTaken !== prevAllShotsTaken) {
+    setPrevAllShotsTaken(allShotsTaken)
+    if (allShotsTaken) {
       setCameraStarted(false)
     }
-  }, [isComplete, isReadyToSubmit])
+  }
+
+  useEffect(() => {
+    if (allShotsTaken) {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
+  }, [allShotsTaken])
 
   useEffect(() => {
     return () => {
@@ -93,7 +102,10 @@ export function GradingCaptureCamera({
     }
   }, [])
 
-  useEffect(() => {
+  // Apply each new action result during render (not in an effect).
+  const [prevState, setPrevState] = useState(state)
+  if (state !== prevState) {
+    setPrevState(state)
     if (state?.success) {
       setCapturedCount(state.imageNumber)
       if (state.complete) {
@@ -103,7 +115,7 @@ export function GradingCaptureCamera({
         setGradingResult(state.grading)
       }
     }
-  }, [state])
+  }
 
   async function handleCapture() {
     const video = videoRef.current
@@ -225,7 +237,6 @@ export function GradingCaptureCamera({
       <div className="relative mx-auto aspect-[3/4] w-full max-w-[calc((100svh-16rem-env(safe-area-inset-bottom,0px))*3/4)] overflow-hidden rounded-md bg-muted content:max-w-[calc((100svh-16.75rem-env(safe-area-inset-bottom,0px))*3/4)]">
         {/* Always mounted: startCamera() sets srcObject before any state
             update could mount it. */}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <video
           ref={videoRef}
           autoPlay

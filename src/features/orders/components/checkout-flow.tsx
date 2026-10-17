@@ -169,8 +169,8 @@ export function CheckoutFlow({
             )}
             {addressRecognized === false && (
               <p className="text-muted-foreground mt-2 text-sm">
-                We couldn't automatically verify this address, but your order will still
-                proceed. Please double-check it's correct.
+                We couldn&apos;t automatically verify this address, but your order will still
+                proceed. Please double-check it&apos;s correct.
               </p>
             )}
           </CardContent>

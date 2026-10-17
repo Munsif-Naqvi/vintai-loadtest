@@ -127,7 +127,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
           ) : (
             <p className="text-muted-foreground text-sm">
               This session is currently {session.status}. Broadcasting, grading, and presenting
-              are only available once it's Live.
+              are only available once it&apos;s Live.
             </p>
           )}
         </div>

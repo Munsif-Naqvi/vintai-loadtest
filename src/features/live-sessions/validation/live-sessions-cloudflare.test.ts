@@ -20,7 +20,6 @@ import { endLiveSession } from '../actions/end-live-session'
 import { goLiveNow } from '../actions/go-live-now'
 
 const VERIFIED_SUPPLIER = { id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }
-const OTHER_SUPPLIER = { id: 'supplier-2', role: 'supplier', supplier_verification_status: 'Verified' }
 const RESELLER = { id: 'reseller-1', role: 'reseller', supplier_verification_status: 'NotApplied' }
 const UNVERIFIED_SUPPLIER = { id: 'supplier-3', role: 'supplier', supplier_verification_status: 'Pending' }
 
@@ -152,7 +151,6 @@ describe('startLiveSession — Cloudflare integration', () => {
       },
     })
     vi.mocked(createClient).mockResolvedValue(supabase as any)
-    const updateSpy = vi.spyOn(supabase.from(), 'update' as any)
 
     const result = await startLiveSession('session-1', null, new FormData())
 

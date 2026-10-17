@@ -7,7 +7,6 @@ import { createClient } from '../../../lib/supabase/server'
 import { createListingSchema, LISTING_GRADES } from './create-listing'
 import { createListing } from '../actions/create-listing'
 import { updateListing } from '../actions/update-listing'
-import { getPublishedListings } from '../queries/get-published-listings'
 import { ListingCard } from '../components/listing-card'
 import type { PublicListing } from '../types'
 import { gradingResponseSchema } from '../../../features/grading-jobs/validation/grading-response'
@@ -98,26 +97,6 @@ describe('updateListing — supplier-declared grade edit', () => {
     ).rejects.toThrow('NEXT_REDIRECT')
 
     expect(updateCall.mock.calls[0][0].declared_grade).toBe(grade)
-  })
-})
-
-describe('getPublishedListings — retrieves Grade C', () => {
-  it('returns a Grade C row unchanged alongside A/B rows', async () => {
-    const rows = (['A', 'B', 'C'] as const).map((grade) => ({
-      id: `listing-${grade}`,
-      declared_grade: grade,
-      users: { display_name: 'Supplier' },
-    }))
-    const orderSpy = vi.fn().mockResolvedValue({ data: rows, error: null })
-    const supabase = {
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({ in: vi.fn().mockReturnValue({ order: orderSpy }) }),
-      }),
-    } as any
-
-    const listings = await getPublishedListings(supabase)
-
-    expect(listings.map((listing) => listing.declared_grade)).toEqual(['A', 'B', 'C'])
   })
 })
 

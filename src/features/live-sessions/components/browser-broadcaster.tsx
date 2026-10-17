@@ -175,7 +175,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       return () => {
         stopEverything()
       }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
   async function acquireCameraWithRetry(deviceId: string): Promise<MediaStream> {

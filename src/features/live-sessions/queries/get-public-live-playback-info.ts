@@ -2,8 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getLiveInput } from '@/lib/cloudflare/stream'
 import type { LivePlaybackInfo } from './get-live-playback-info'
 
-// Public counterpart to getLivePlaybackInfo (which is owner-scoped),
-// relying on live_sessions_select_public RLS. The WHEP URL isn't a
+// Viewer-facing playback info, relying on live_sessions_select_public RLS
+// (no ownership check). The WHEP URL isn't a
 // secret: it's meant to be viewable by anyone watching.
 export async function getPublicLivePlaybackInfo(
   supabase: SupabaseClient,

@@ -42,36 +42,6 @@ export interface LiveSessionPresentingListing {
   title: string
 }
 
-// The live session presenting this listing right now, or null.
-export async function getLiveSessionPresentingListing(
-  supabase: SupabaseClient,
-  listingId: string,
-  nowMs: number = Date.now()
-): Promise<LiveSessionPresentingListing | null> {
-  const result = await fetchPublicLiveSessions(supabase, nowMs)
-  if (!result.ok) return null
-
-  const live = result.sessions.filter((session) => session.availability === 'live')
-  if (live.length === 0) return null
-
-  const { data, error } = await supabase
-    .from('presentations')
-    .select('live_session_id')
-    .eq('listing_id', listingId)
-    .in(
-      'live_session_id',
-      live.map((session) => session.id)
-    )
-    .is('ended_at', null)
-    .limit(1)
-
-  if (error || !data || data.length === 0) return null
-
-  const sessionId = (data[0] as { live_session_id: string }).live_session_id
-  const session = live.find((candidate) => candidate.id === sessionId)
-  return session ? { id: session.id, title: session.title } : null
-}
-
 // Every listing presented live right now, with the session presenting it,
 // from one sessions read and one presentations read. For pages that need
 // both a listing's live banner and "Live now" flags on other cards (the
