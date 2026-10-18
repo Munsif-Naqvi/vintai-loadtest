@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   supplierById: vi.fn(),
   listingReviews: vi.fn(),
   supplierReviews: vi.fn(),
+  listingRatings: vi.fn(),
 }))
 vi.mock('../queries/search-listings', () => ({ searchListings: mocks.searchListings }))
 vi.mock('../queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
@@ -36,6 +37,7 @@ vi.mock('../queries/get-published-listing-by-id', () => ({
 vi.mock('@/features/reviews/queries/get-reviews', () => ({
   getListingReviews: mocks.listingReviews,
   getSupplierReviews: mocks.supplierReviews,
+  getListingRatings: mocks.listingRatings,
 }))
 vi.mock('@/features/suppliers/queries/search-suppliers', () => ({ getPublicSupplierById: mocks.supplierById }))
 vi.mock('@/features/auth/server/get-current-user-profile', () => ({ getCurrentUserProfile: mocks.profile }))
@@ -137,6 +139,7 @@ beforeEach(() => {
   mocks.listingWithSupplier.mockResolvedValue({ listing: reference, supplierId: SUPPLIER_ID })
   mocks.supplierById.mockResolvedValue({ ok: true, supplier: { id: SUPPLIER_ID, display_name: 'Northgate Vintage', avatar_url: null } })
   mocks.listingReviews.mockResolvedValue({ ok: true, summary: { ratingCount: 0, ratingAverage: null, writtenCount: 0, reviews: [] } })
+  mocks.listingRatings.mockResolvedValue(new Map())
 })
 
 describe('similar_to URL parameter', () => {

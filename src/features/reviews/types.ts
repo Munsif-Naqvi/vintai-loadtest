@@ -54,3 +54,10 @@ export type ReviewField = 'listing_rating' | 'listing_text' | 'supplier_rating' 
 export type SubmitOrderReviewsResult =
   | { success: true; outcome: 'submitted' | 'already_reviewed' }
   | { success: false; error: string; fieldErrors?: Partial<Record<ReviewField, string>> }
+
+// A listing's rating on cards: the same count and unrounded average as its
+// page's review section. Absent for listings without reviews.
+export interface ListingRating {
+  average: number
+  count: number
+}

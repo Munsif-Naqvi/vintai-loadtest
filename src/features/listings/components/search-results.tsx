@@ -5,6 +5,7 @@ import { ListingGrid } from "./listing-grid"
 import { buildSearchHref, type ListingSearchUrlState } from "../validation/search-listings"
 import type { SearchPageView } from "../queries/get-search-page-data"
 import { describeAlternatives } from "./search-alternatives-copy"
+import type { ListingRating } from "@/features/reviews/types"
 
 interface SearchResultsProps {
   view: SearchPageView
@@ -12,6 +13,9 @@ interface SearchResultsProps {
   page: number
   coverUrlByListingId: Map<string, string>
   liveListingIds?: ReadonlySet<string>
+  // Card ratings (★ 4.8 (12)) by listing id; listings without reviews
+  // are absent and show no rating.
+  ratingByListingId?: ReadonlyMap<string, ListingRating>
 }
 
 export function SearchIcon() {
@@ -88,7 +92,7 @@ function SearchPagination({ state, page, total, limit }: { state: ListingSearchU
 
 // Renders one SearchPageView. Errors and every empty state are distinct:
 // a failed search never says "no listings".
-export function SearchResults({ view, state, page, coverUrlByListingId, liveListingIds }: SearchResultsProps) {
+export function SearchResults({ view, state, page, coverUrlByListingId, liveListingIds, ratingByListingId }: SearchResultsProps) {
   switch (view.kind) {
     case "empty_catalogue":
       return (
@@ -125,7 +129,7 @@ export function SearchResults({ view, state, page, coverUrlByListingId, liveList
             {state.query ? ` for ${quoted(state.query)}` : ""}
             {total > items.length ? ` · showing ${first}–${last}` : ""}
           </p>
-          <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
+          <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} ratingByListingId={ratingByListingId} />
           <SearchPagination state={state} page={page} total={total} limit={limit} />
         </div>
       )
@@ -147,7 +151,7 @@ export function SearchResults({ view, state, page, coverUrlByListingId, liveList
                 {total > items.length ? ` \u00b7 showing ${offset + 1}\u2013${offset + items.length}` : ""}
               </p>
             </div>
-            <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
+            <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} ratingByListingId={ratingByListingId} />
             <SearchPagination state={state} page={page} total={total} limit={limit} />
           </section>
         </div>
@@ -227,7 +231,7 @@ export function SearchResults({ view, state, page, coverUrlByListingId, liveList
                     : `Not matches for ${quoted(state.query)}: the newest listings on VintAI.`}
                 </p>
               </div>
-              <ListingGrid listings={view.fallback} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
+              <ListingGrid listings={view.fallback} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} ratingByListingId={ratingByListingId} />
             </section>
           )}
         </div>

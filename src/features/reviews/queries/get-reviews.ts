@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { REVIEW_DISPLAY_LIMIT } from '../validation/submit-order-reviews'
-import type { OwnOrderReviewsResult, ReviewSummaryResult } from '../types'
+import type { ListingRating, OwnOrderReviewsResult, ReviewSummaryResult } from '../types'
 
 const starRating = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
 
@@ -86,4 +86,50 @@ export async function getOwnOrderReviews(supabase: SupabaseClient, orderId: stri
     return { ok: false }
   }
   return { ok: true, listing: parsedListing.data, supplier: parsedSupplier.data }
+}
+
+const RATINGS_BATCH_SIZE = 200
+const ratingRowsSchema = z.array(
+  z.object({
+    listing_id: z.string(),
+    rating_count: z.union([z.number(), z.string()]),
+    rating_average: z.union([z.number(), z.string()]).nullable(),
+  })
+)
+
+// Card ratings for a page of listings, in one call per 200 ids
+// (get_listing_rating_summaries). Listings without reviews are absent.
+// Ratings are a card extra: a failed read logs and returns no ratings, so
+// cards render exactly as before rather than failing the page.
+export async function getListingRatings(
+  supabase: SupabaseClient,
+  listingIds: string[]
+): Promise<Map<string, ListingRating>> {
+  const ids = [...new Set(listingIds)]
+  const ratings = new Map<string, ListingRating>()
+  if (ids.length === 0) return ratings
+
+  const batches: string[][] = []
+  for (let i = 0; i < ids.length; i += RATINGS_BATCH_SIZE) batches.push(ids.slice(i, i + RATINGS_BATCH_SIZE))
+
+  const results = await Promise.all(
+    batches.map((batch) => supabase.rpc('get_listing_rating_summaries', { p_listing_ids: batch }))
+  )
+  for (const { data, error } of results) {
+    if (error) {
+      console.error('get_listing_rating_summaries failed:', error.code, error.message)
+      continue
+    }
+    const parsed = ratingRowsSchema.safeParse(data)
+    if (!parsed.success) {
+      console.error('get_listing_rating_summaries: unexpected response shape')
+      continue
+    }
+    for (const row of parsed.data) {
+      const count = Number(row.rating_count)
+      const average = row.rating_average === null ? Number.NaN : Number(row.rating_average)
+      if (count > 0 && Number.isFinite(average)) ratings.set(row.listing_id, { average, count })
+    }
+  }
+  return ratings
 }

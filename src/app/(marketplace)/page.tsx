@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { getHomepageListingSections } from '@/features/listings/queries/get-homepage-listing-sections'
 import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
+import { getListingRatings } from '@/features/reviews/queries/get-reviews'
 import { HomepageListingSections } from '@/features/listings/components/homepage-listing-sections'
 import {
   fetchPublicLiveSessions,
@@ -62,10 +63,12 @@ export default async function HomePage() {
 
   // Live listing ids come from every live session, not just the preview,
   // so any presented listing in the rows below gets its "Live now" flag.
-  const [liveSessionsWithPresenting, covers, liveListingIds] = await Promise.all([
+  // Card ratings: one batched read for the same listings as the covers.
+  const [liveSessionsWithPresenting, covers, liveListingIds, ratingByListingId] = await Promise.all([
     getLiveSessionsWithPresenting(supabase, liveSessionsPreview),
     getListingCoversByIds(supabase, shownListingIds),
     getLiveListingIdsForSessions(supabase, liveSessions),
+    getListingRatings(supabase, shownListingIds),
   ])
 
   // Curated brands with at least one public listing, each linking to its
@@ -150,6 +153,7 @@ export default async function HomePage() {
           sections={listingSections}
           coverUrlByListingId={coverUrlByListingId}
           liveListingIds={liveListingIds}
+          ratingByListingId={ratingByListingId}
         />
 
         {isSignedOut && <HowItWorks />}

@@ -37,6 +37,8 @@ import { submitOrderReviewsSchema, formatRatingAverage, REVIEW_TEXT_MAX_LENGTH }
 import { submitOrderReviews } from '../actions/submit-order-reviews'
 import { ReviewsSection } from '../components/reviews-section'
 import { OrderReviewCard } from '../components/order-review-card'
+import { RatingSummary } from '../components/rating-summary'
+import { ListingCard } from '@/features/listings/components/listing-card'
 import ResellerOrderDetailPage from '@/app/reseller/orders/[orderId]/page'
 import type { ReviewSummaryResult } from '../types'
 
@@ -349,3 +351,77 @@ describe('/reseller/orders/[orderId] page', () => {
     await expect(renderPage()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 })
+
+// ---------------------------------------------------------------------------
+
+describe('getListingRatings (batched card ratings)', () => {
+  it('no listings: no database call', async () => {
+    const { getListingRatings } = await actualQueries()
+    const rpc = vi.fn()
+    expect((await getListingRatings({ rpc } as never, [])).size).toBe(0)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('one call for a page of listings (deduplicated); rows map to { average, count }', async () => {
+    const { getListingRatings } = await actualQueries()
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ listing_id: 'a', rating_count: 12, rating_average: '4.75' }, { listing_id: 'b', rating_count: '3', rating_average: 2 }],
+      error: null,
+    })
+    const ratings = await getListingRatings({ rpc } as never, ['a', 'b', 'a', 'c'])
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('get_listing_rating_summaries', { p_listing_ids: ['a', 'b', 'c'] })
+    expect([...ratings]).toEqual([['a', { average: 4.75, count: 12 }], ['b', { average: 2, count: 3 }]])
+    expect(ratings.has('c')).toBe(false) // unrated listings are absent
+  })
+
+  it('batches beyond 200 ids, and a failed or malformed read yields no ratings (cards unchanged)', async () => {
+    const { getListingRatings } = await actualQueries()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const rpc = vi.fn().mockResolvedValue({ data: [], error: null })
+    await getListingRatings({ rpc } as never, Array.from({ length: 450 }, (_, i) => `id-${i}`))
+    expect(rpc.mock.calls.map(([, args]) => args.p_listing_ids.length)).toEqual([200, 200, 50])
+    expect((await getListingRatings({ rpc: vi.fn().mockResolvedValue({ data: null, error: { code: 'x', message: 'y' } }) } as never, ['a'])).size).toBe(0)
+    expect((await getListingRatings({ rpc: vi.fn().mockResolvedValue({ data: [{ listing_id: 'a' }], error: null }) } as never, ['a'])).size).toBe(0)
+    expect((await getListingRatings({ rpc: vi.fn().mockResolvedValue({ data: [{ listing_id: 'a', rating_count: 0, rating_average: null }], error: null }) } as never, ['a'])).size).toBe(0)
+    consoleError.mockRestore()
+  })
+})
+
+describe('RatingSummary', () => {
+  const text = (html: string) => html.replace(/<span class="sr-only">.*?<\/span>/g, '').replace(/<[^>]+>/g, '')
+
+  it('compact (cards): ★ 4.8 (12); reviews (supplier header): ★ 4.9 (27 reviews)', () => {
+    expect(text(renderToStaticMarkup(<RatingSummary average={4.75} count={12} />))).toBe('★4.8(12)')
+    expect(text(renderToStaticMarkup(<RatingSummary average={4.87} count={27} variant="reviews" />))).toBe('★4.9(27 reviews)')
+    expect(text(renderToStaticMarkup(<RatingSummary average={5} count={1} variant="reviews" />))).toBe('★5.0(1 review)')
+  })
+
+  it('reads as one phrase for assistive tech', () => {
+    const html = renderToStaticMarkup(<RatingSummary average={4.75} count={12} />)
+    expect(html).toContain('<span class="sr-only">Rated 4.8 out of 5 from 12 reviews</span>')
+    expect(html.match(/aria-hidden="true"/g)).toHaveLength(3)
+  })
+})
+
+describe('ListingCard rating row', () => {
+  const listing = {
+    id: 'l1', title: 'Denim bale', brand: 'Levi’s', price: 120, declared_grade: 'A' as const, status: 'Published' as const,
+    supplier_display_name: 'Vault A', pieces_per_bale: 40, available_quantity: 3, created_at: '2026-01-01T00:00:00Z',
+  }
+
+  it('sits under the price, after the grade, supplier and price', () => {
+    const html = renderToStaticMarkup(<ListingCard listing={listing as never} coverUrl={null} rating={{ average: 4.75, count: 12 }} />)
+    const price = html.indexOf('£120.00')
+    const rating = html.indexOf('Rated 4.8 out of 5 from 12 reviews')
+    expect(price).toBeGreaterThan(html.indexOf('Vault A'))
+    expect(rating).toBeGreaterThan(price)
+  })
+
+  it('no rating: no row at all (no zero, no empty stars)', () => {
+    const html = renderToStaticMarkup(<ListingCard listing={listing as never} coverUrl={null} />)
+    expect(html).not.toContain('★')
+    expect(html).not.toContain('Rated')
+  })
+})
+

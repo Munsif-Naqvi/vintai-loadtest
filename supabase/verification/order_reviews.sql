@@ -1,7 +1,9 @@
 -- Verification script for verified-purchase reviews
--- (migration 20261020120000_order_reviews.sql): submit_order_reviews(),
--- get_listing_reviews(), get_supplier_reviews() and the review tables'
--- constraints and privileges.
+-- (migrations 20261020120000_order_reviews.sql and
+-- 20261021120000_listing_rating_summaries.sql): submit_order_reviews(),
+-- get_listing_reviews(), get_supplier_reviews(),
+-- get_listing_rating_summaries() and the review tables' constraints and
+-- privileges.
 --
 -- Same conventions as supabase/verification/search_listings.sql:
 -- repeatable and self-cleaning (one transaction, rolled back), plain SQL,
@@ -183,7 +185,7 @@ begin
     'authenticated may execute submit_order_reviews');
   perform pg_temp.check(not exists (
     select 1 from pg_proc p, aclexplode(p.proacl) a
-    where p.proname in ('submit_order_reviews', 'get_listing_reviews', 'get_supplier_reviews')
+    where p.proname in ('submit_order_reviews', 'get_listing_reviews', 'get_supplier_reviews', 'get_listing_rating_summaries')
       and p.pronamespace = 'public'::regnamespace and a.grantee = 0),
     'PUBLIC has no execute grant on the review functions');
   perform pg_temp.check((select bool_and(prosecdef and 'search_path=""' = any(proconfig)) from pg_proc
@@ -312,6 +314,24 @@ begin
   perform pg_temp.check(pg_temp.listing_reviews_as_anon(la3) is null, 'archived listing: no public reviews');
   perform pg_temp.check(pg_temp.supplier_reviews_as_anon(sc) is null, 'supplier outside the directory: no public reviews');
   perform pg_temp.check(pg_temp.raises(format('select public.get_listing_reviews(%L, 51)', la1), '22023'), 'page size is bounded');
+
+  -- Batched card summaries: the same numbers as get_listing_reviews(),
+  -- one row per reviewed public listing, nothing for the rest.
+  perform pg_temp.act_as('anon', null);
+  select jsonb_object_agg(listing_id, jsonb_build_object('count', rating_count, 'average', rating_average)) into v
+  from public.get_listing_rating_summaries(array[la1, la2, la3, lb1, '7e71e000-0000-4000-8000-00000000b002', '7e71e000-0000-4000-8000-00000000ffff']::uuid[]);
+  perform pg_temp.reset_role();
+  perform pg_temp.check((select count(*) from jsonb_object_keys(v)) = 3, 'card summaries: only reviewed public listings (none for archived, unreviewed or unknown ids)');
+  perform pg_temp.check((v -> la1::text ->> 'count')::int = (pg_temp.listing_reviews_as_anon(la1) ->> 'rating_count')::int
+    and (v -> la1::text ->> 'average')::numeric = (pg_temp.listing_reviews_as_anon(la1) ->> 'rating_average')::numeric,
+    'card summary equals the listing page''s count and unrounded average');
+  perform pg_temp.check((v -> la2::text ->> 'count')::int = 1 and (v -> la2::text ->> 'average')::numeric = 1
+    and (v -> lb1::text ->> 'average')::numeric = 4, 'card summaries use listing ratings only (supplier ratings never count)');
+  perform pg_temp.check(pg_temp.raises(format('select * from public.get_listing_rating_summaries(%L::uuid[])',
+    (select array_agg(gen_random_uuid()) from generate_series(1, 201))), '22023'), 'card summaries: at most 200 ids per call');
+  perform pg_temp.check(has_function_privilege('anon', 'public.get_listing_rating_summaries(uuid[])', 'execute')
+    and (select prosecdef and 'search_path=""' = any(proconfig) from pg_proc where oid = 'public.get_listing_rating_summaries(uuid[])'::regprocedure),
+    'card summaries: public, SECURITY DEFINER with an empty search_path');
 
   -- Verified purchase is checked at read time: a review whose order is no
   -- longer Completed stops counting (no current flow does this).

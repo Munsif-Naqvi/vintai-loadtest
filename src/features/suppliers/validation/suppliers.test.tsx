@@ -582,6 +582,32 @@ describe('/suppliers/[id] page', () => {
     expect(html).toContain('✓ Verified purchase')
   })
 
+  it('header: the supplier rating (★ average (N reviews)) under the name; the reviews section stays last', async () => {
+    mocks.supplierReviews.mockResolvedValue({
+      ok: true,
+      summary: { ratingCount: 27, ratingAverage: 4.87, writtenCount: 0, reviews: [] },
+    })
+    mocks.searchListings.mockResolvedValue(listingsOk([listing('a')]))
+    const html = await renderProfile()
+    const nameAt = html.indexOf('Denim King</h1>')
+    const ratingAt = html.indexOf('Rated 4.9 out of 5 from 27 reviews')
+    expect(ratingAt).toBeGreaterThan(nameAt)
+    expect(ratingAt).toBeLessThan(html.indexOf('supplier-session-heading'))
+    expect(html).toContain('(27 reviews)')
+    // The detailed section is unchanged and still after the listings.
+    expect(html.indexOf('>Supplier reviews</h2>')).toBeGreaterThan(html.indexOf('href="/listings/a"'))
+    expect(html.match(/Rated 4\.9 out of 5/g)).toHaveLength(2) // header + section summary
+  })
+
+  it('header: no supplier reviews (or a failed read) shows no header rating', async () => {
+    let html = await renderProfile()
+    expect(html).not.toContain('reviews)')
+    expect(html).not.toContain('★')
+    mocks.supplierReviews.mockResolvedValue({ ok: false })
+    html = await renderProfile()
+    expect(html).not.toContain('reviews)')
+  })
+
   it('no supplier reviews: "No reviews yet", never a 0.0 rating', async () => {
     const html = await renderProfile()
     expect(html).toContain('No reviews yet.')

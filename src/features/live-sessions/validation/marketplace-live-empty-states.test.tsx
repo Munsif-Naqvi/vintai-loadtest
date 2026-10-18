@@ -140,6 +140,8 @@ const mocks = vi.hoisted(() => ({
 // The homepage now includes the shared listing search box (a client
 // component that uses the router); a static render needs a stub.
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const listingRatings = vi.hoisted(() => ({ get: vi.fn(async () => new Map()) }))
+vi.mock('@/features/reviews/queries/get-reviews', () => ({ getListingRatings: listingRatings.get }))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
@@ -287,6 +289,21 @@ describe('Homepage listing sections', () => {
     await renderHomePage()
     expect(mocks.covers).toHaveBeenCalledTimes(1)
     expect(mocks.covers.mock.calls[0][1]).toEqual(['a', 'b', 'c'])
+  })
+
+  it('reads card ratings once, batched, for the same listings, and shows them on the cards', async () => {
+    listingRatings.get.mockClear()
+    mocks.listingSections.mockResolvedValue({
+      newArrivals: { title: 'New Arrivals', viewAllHref: '/listings?sort=newest', listings: [listing('a', 'Shorts'), listing('b', 'Others')] },
+      categories: [{ title: 'Shorts', viewAllHref: '/listings?category=Shorts', listings: [listing('a', 'Shorts')] }],
+      failedCategories: [],
+    })
+    listingRatings.get.mockResolvedValueOnce(new Map([['a', { average: 4.8, count: 12 }]]))
+    const html = await renderHomePage()
+    expect(listingRatings.get).toHaveBeenCalledTimes(1)
+    expect(listingRatings.get.mock.calls[0][1]).toEqual(['a', 'b'])
+    // Listing a appears in two sections, rated in both; b has no rating.
+    expect(html.match(/Rated 4\.8 out of 5 from 12 reviews/g)).toHaveLength(2)
   })
 
   it('a failed New Arrivals query shows an error, not the empty catalogue; other sections still render', async () => {

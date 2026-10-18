@@ -5,6 +5,7 @@ import { ListingGrid } from "./listing-grid"
 import { AlertIcon, ResultsPagination, SearchIcon } from "./search-results"
 import { buildSimilarHref } from "../validation/similar-listings"
 import type { SimilarPageView } from "../queries/get-similar-page-data"
+import type { ListingRating } from "@/features/reviews/types"
 
 interface SimilarResultsProps {
   view: SimilarPageView
@@ -13,6 +14,9 @@ interface SimilarResultsProps {
   page: number
   coverUrlByListingId: Map<string, string>
   liveListingIds?: ReadonlySet<string>
+  // Card ratings (★ 4.8 (12)) by listing id; listings without reviews
+  // are absent and show no rating.
+  ratingByListingId?: ReadonlyMap<string, ListingRating>
 }
 
 const browseAllAction = (
@@ -24,7 +28,7 @@ const browseAllAction = (
 // Renders one SimilarPageView (/listings?similar_to=<id>). As with
 // search, a failure never reads as "nothing similar", and an unknown
 // reference never turns into plain browsing.
-export function SimilarResults({ view, listingId, page, coverUrlByListingId, liveListingIds }: SimilarResultsProps) {
+export function SimilarResults({ view, listingId, page, coverUrlByListingId, liveListingIds, ratingByListingId }: SimilarResultsProps) {
   switch (view.kind) {
     case "unavailable_reference":
       return (
@@ -89,7 +93,7 @@ export function SimilarResults({ view, listingId, page, coverUrlByListingId, liv
             {total > items.length ? ` · showing ${offset + 1}–${offset + items.length}` : ""}
             {" · most similar first"}
           </p>
-          <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} />
+          <ListingGrid listings={items} coverUrlByListingId={coverUrlByListingId} liveListingIds={liveListingIds} ratingByListingId={ratingByListingId} />
           <ResultsPagination
             page={page}
             total={total}
