@@ -354,3 +354,19 @@ describe('Mobile carousel controls and View All button', () => {
     expect(carouselPosition([0, 160], 148, 0, 0)).toEqual({ index: 1, atStart: true, atEnd: true })
   })
 })
+
+describe('homepage card ratings', () => {
+  it('each section card shows its own listing rating; unrated cards show none', () => {
+    const html = renderToStaticMarkup(
+      <HomepageListingSections
+        sections={{ newArrivals: section('New Arrivals', 2), categories: [section('Shorts', 1)], failedCategories: [] }}
+        coverUrlByListingId={new Map()}
+        ratingByListingId={new Map([['New Arrivals-0', { average: 4.95, count: 3 }], ['Shorts-0', { average: 2, count: 1 }]])}
+      />
+    )
+    expect(html).toContain('Rated 5.0 out of 5 from 3 reviews')
+    expect(html).toContain('Rated 2.0 out of 5 from 1 review')
+    expect(html.match(/Rated /g)).toHaveLength(2)
+  })
+})
+

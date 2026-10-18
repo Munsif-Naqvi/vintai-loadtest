@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { formatPrice, formatPricePerPiece } from "@/lib/currency"
 import { cn } from "@/utils/utils"
+import { RatingSummary } from "@/features/reviews/components/rating-summary"
+import type { ListingRating } from "@/features/reviews/types"
 import { GradeBadge } from "./grade-badge"
 import { getListingFlag, type ListingFlag } from "../validation/listing-flag"
 import type { ListingCardData } from "../types"
@@ -11,6 +13,9 @@ interface ListingCardProps {
   // True while the listing is presented in a session that is live now.
   // Supplied by the page (live state isn't part of the listing row).
   isLive?: boolean
+  // This listing's own rating (verified listing reviews), shown under the
+  // price; null/absent when it has none, so no zero is ever shown.
+  rating?: ListingRating | null
 }
 
 const FLAG: Record<ListingFlag, { label: string; className: string }> = {
@@ -22,7 +27,7 @@ const FLAG: Record<ListingFlag, { label: string; className: string }> = {
 
 // The whole card is one Link with nothing interactive inside it. One flag
 // at most (see getListingFlag for the order).
-export function ListingCard({ listing, coverUrl, isLive = false }: ListingCardProps) {
+export function ListingCard({ listing, coverUrl, isLive = false, rating = null }: ListingCardProps) {
   const isOutOfStock = listing.status === "OutOfStock"
   const flag = getListingFlag(listing, { isLive })
   const perPiece = formatPricePerPiece(listing.price, listing.pieces_per_bale)
@@ -78,6 +83,7 @@ export function ListingCard({ listing, coverUrl, isLive = false }: ListingCardPr
           </span>
           {perPiece && <span className="text-gold-ink font-mono text-[11px] sm:text-xs">{perPiece}/pc</span>}
         </p>
+        {rating && <RatingSummary average={rating.average} count={rating.count} className="sm:text-[13px]" />}
       </div>
     </Link>
   )

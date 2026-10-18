@@ -11,6 +11,7 @@ import { getSimilarPageData } from '@/features/listings/queries/get-similar-page
 import { SimilarResults } from '@/features/listings/components/similar-results'
 import { getSearchPageData } from '@/features/listings/queries/get-search-page-data'
 import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
+import { getListingRatings } from '@/features/reviews/queries/get-reviews'
 import { ListingSearchBox } from '@/features/listings/components/listing-search-box'
 import { SearchFilterChips } from '@/features/listings/components/search-filter-chips'
 import { SearchResults } from '@/features/listings/components/search-results'
@@ -68,17 +69,19 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
   ])
   const supplierName = supplierLookup?.ok ? (supplierLookup.supplier?.display_name ?? null) : null
 
-  // Covers only for the listings actually shown (results or fallback).
+  // Covers and card ratings only for the listings actually shown
+  // (results or fallback), one batched read each.
   const shown =
     view.kind === 'results' || view.kind === 'alternatives'
       ? view.page.items
       : view.kind === 'no_matches'
         ? view.fallback
         : []
-  const covers = await getListingCoversByIds(
-    supabase,
-    shown.map((listing) => listing.id)
-  )
+  const shownIds = shown.map((listing) => listing.id)
+  const [covers, ratingByListingId] = await Promise.all([
+    getListingCoversByIds(supabase, shownIds),
+    getListingRatings(supabase, shownIds),
+  ])
   const coverUrlByListingId = coverUrls(supabase, covers)
 
   const { query, ...baseState } = input
@@ -98,6 +101,7 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
         page={page}
         coverUrlByListingId={coverUrlByListingId}
         liveListingIds={liveListingIds}
+        ratingByListingId={ratingByListingId}
       />
     </div>
   )
@@ -114,10 +118,11 @@ async function renderSimilarMode(supabase: SupabaseClient, params: SimilarModePa
   const [view, liveListingIds] = await Promise.all([getSimilarPageData(supabase, params), getLiveListingIds(supabase)])
 
   const shown = view.kind === 'results' ? view.page.items : []
-  const covers = await getListingCoversByIds(
-    supabase,
-    shown.map((listing) => listing.id)
-  )
+  const shownIds = shown.map((listing) => listing.id)
+  const [covers, ratingByListingId] = await Promise.all([
+    getListingCoversByIds(supabase, shownIds),
+    getListingRatings(supabase, shownIds),
+  ])
   const reference = 'reference' in view ? view.reference : null
 
   // The ignored search state, as its own /listings URL (back to page one).
@@ -161,6 +166,7 @@ async function renderSimilarMode(supabase: SupabaseClient, params: SimilarModePa
         page={params.page}
         coverUrlByListingId={coverUrls(supabase, covers)}
         liveListingIds={liveListingIds}
+        ratingByListingId={ratingByListingId}
       />
     </div>
   )

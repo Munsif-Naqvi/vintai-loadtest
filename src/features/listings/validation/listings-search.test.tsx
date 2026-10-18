@@ -18,6 +18,8 @@ vi.mock('next/navigation', () => ({
     throw new Error('NEXT_REDIRECT')
   },
 }))
+const listingRatings = vi.hoisted(() => ({ get: vi.fn(async () => new Map()) }))
+vi.mock('@/features/reviews/queries/get-reviews', () => ({ getListingRatings: listingRatings.get }))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn.test/${path}` } }) }) },
@@ -447,6 +449,20 @@ describe('/listings?supplier= (a supplier profile’s View All)', () => {
     await renderListings({ q: 'levis', supplier: 'not-an-id' })
     expect(mocks.searchListings.mock.calls[0][1]).toMatchObject({ supplierId: null })
     expect(mocks.supplierById).not.toHaveBeenCalled()
+  })
+})
+
+describe('/listings card ratings', () => {
+  it('reads ratings once for the shown listings and shows ★ average (count) under the price; unrated cards show none', async () => {
+    mocks.searchListings.mockResolvedValue(ok([item('a1'), item('a2')]))
+    listingRatings.get.mockResolvedValueOnce(new Map([['a1', { average: 4.75, count: 12 }]]))
+    const html = await renderListings({ q: 'levis', category: 'Shorts' })
+    expect(listingRatings.get).toHaveBeenCalledWith(expect.anything(), ['a1', 'a2'])
+    const card = (id: string) => html.slice(html.indexOf(`href="/listings/${id}"`), html.indexOf('</a>', html.indexOf(`href="/listings/${id}"`)))
+    expect(card('a1')).toMatch(/★<\/span><span aria-hidden="true"[^>]*>4\.8<\/span><span aria-hidden="true"[^>]*>\(12\)<\/span>/)
+    expect(card('a1')).toContain('Rated 4.8 out of 5 from 12 reviews')
+    expect(card('a1').indexOf('★')).toBeGreaterThan(card('a1').indexOf('£'))
+    expect(card('a2')).not.toContain('★')
   })
 })
 

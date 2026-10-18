@@ -11,6 +11,8 @@ import type { ListingSearchItem } from "@/features/listings/types"
 import { SupplierAvatar, supplierDisplayName } from "./supplier-avatar"
 import { SupplierStatusBadge } from "./supplier-status-badge"
 import type { PublicSupplier } from "../types"
+import { RatingSummary } from "@/features/reviews/components/rating-summary"
+import type { ListingRating } from "@/features/reviews/types"
 
 // Each section's data, or `ok: false` when its query failed (shown as an
 // error, never as "nothing here").
@@ -29,6 +31,11 @@ interface SupplierProfileProps {
   viewAllHref: string
   // Listings presented in a live session right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
+  // The supplier's own reviews (verified purchases), under the listings.
+  reviews?: React.ReactNode
+  // Header summary from the same supplier-review aggregate; null when the
+  // supplier has no reviews (or it couldn't be loaded), so no zero shows.
+  rating?: ListingRating | null
 }
 
 function SectionError({ children }: { children: React.ReactNode }) {
@@ -80,6 +87,8 @@ export function SupplierProfile({
   coverUrlByListingId,
   viewAllHref,
   liveListingIds,
+  reviews,
+  rating = null,
 }: SupplierProfileProps) {
   const name = supplierDisplayName(supplier.display_name)
   const sessionHeading = sessions.ok && !sessions.live && sessions.upcoming ? "Upcoming session" : "Live session"
@@ -90,6 +99,7 @@ export function SupplierProfile({
         <SupplierAvatar displayName={supplier.display_name} avatarUrl={supplier.avatar_url} size="large" />
         <div className="flex min-w-0 flex-col items-start gap-1.5">
           <h1 className="max-w-full truncate text-3xl font-extrabold content:text-4xl">{name}</h1>
+          {rating && <RatingSummary average={rating.average} count={rating.count} variant="reviews" className="text-sm" />}
           {sessions.ok && <SupplierStatusBadge live={sessions.live} upcoming={sessions.upcoming} />}
         </div>
       </div>
@@ -118,6 +128,8 @@ export function SupplierProfile({
           </>
         )}
       </section>
+
+      {reviews}
     </div>
   )
 }

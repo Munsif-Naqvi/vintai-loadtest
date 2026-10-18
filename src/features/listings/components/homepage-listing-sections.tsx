@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { ListingRail, ViewAllLink } from "./listing-rail"
+import type { ListingRating } from "@/features/reviews/types"
 import {
   HOMEPAGE_MOBILE_LIMIT,
   NEW_ARRIVALS_HREF,
@@ -13,6 +14,9 @@ interface HomepageListingSectionsProps {
   coverUrlByListingId: Map<string, string>
   // Listings presented in a live session right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
+  // Card ratings (★ 4.8 (12)) by listing id; listings without reviews
+  // are absent and show no rating.
+  ratingByListingId?: ReadonlyMap<string, ListingRating>
 }
 
 function ListingSection({
@@ -21,12 +25,14 @@ function ListingSection({
   description,
   coverUrlByListingId,
   liveListingIds,
+  ratingByListingId,
 }: {
   id: string
   section: HomepageListingSection
   description?: string
   coverUrlByListingId: Map<string, string>
   liveListingIds?: ReadonlySet<string>
+  ratingByListingId?: ReadonlyMap<string, ListingRating>
 }) {
   return (
     <ListingRail
@@ -36,6 +42,7 @@ function ListingSection({
       listings={section.listings}
       coverUrlByListingId={coverUrlByListingId}
       liveListingIds={liveListingIds}
+      ratingByListingId={ratingByListingId}
       mobileLimit={HOMEPAGE_MOBILE_LIMIT}
       carouselLabel={section.title}
       viewAll={{ href: section.viewAllHref, label: `View All ${section.title}` }}
@@ -46,7 +53,7 @@ function ListingSection({
 // The homepage's listing discovery: New Arrivals, then one section per
 // category that has public listings (in LISTING_CATEGORIES order). A
 // failed query is reported as such, never rendered as an empty section.
-export function HomepageListingSections({ sections, coverUrlByListingId, liveListingIds }: HomepageListingSectionsProps) {
+export function HomepageListingSections({ sections, coverUrlByListingId, liveListingIds, ratingByListingId }: HomepageListingSectionsProps) {
   const { newArrivals, categories, failedCategories } = sections
 
   return (
@@ -58,6 +65,7 @@ export function HomepageListingSections({ sections, coverUrlByListingId, liveLis
           description="The latest stock published across VintAI's suppliers."
           coverUrlByListingId={coverUrlByListingId}
           liveListingIds={liveListingIds}
+          ratingByListingId={ratingByListingId}
         />
       ) : (
         <section aria-labelledby="home-new-arrivals" className="flex flex-col gap-3">
@@ -78,6 +86,7 @@ export function HomepageListingSections({ sections, coverUrlByListingId, liveLis
           section={section}
           coverUrlByListingId={coverUrlByListingId}
           liveListingIds={liveListingIds}
+          ratingByListingId={ratingByListingId}
         />
       ))}
 

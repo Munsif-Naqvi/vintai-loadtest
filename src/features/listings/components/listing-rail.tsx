@@ -3,6 +3,7 @@ import Link from "next/link"
 import { cn } from "@/utils/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { ListingGrid } from "./listing-grid"
+import type { ListingRating } from "@/features/reviews/types"
 import type { ListingCardData } from "../types"
 
 // Black "View All" button: full width on phones, centred from sm up.
@@ -23,6 +24,9 @@ interface ListingRailProps {
   coverUrlByListingId: Map<string, string>
   // Listings presented in a live session right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
+  // Card ratings (★ 4.8 (12)) by listing id; listings without reviews
+  // are absent and show no rating.
+  ratingByListingId?: ReadonlyMap<string, ListingRating>
   // Phones show at most this many, as one scrollable row.
   mobileLimit: number
   // Names the phone carousel for assistive tech.
@@ -44,6 +48,7 @@ export function ListingRail({
   listings,
   coverUrlByListingId,
   liveListingIds,
+  ratingByListingId,
   mobileLimit,
   carouselLabel,
   desktopColumns,
@@ -64,6 +69,7 @@ export function ListingRail({
         mobileCarouselLimit={mobileLimit}
         carouselLabel={carouselLabel}
         liveListingIds={liveListingIds}
+        ratingByListingId={ratingByListingId}
         desktopColumns={desktopColumns}
       />
       <ViewAllLink href={viewAll.href}>{viewAll.label}</ViewAllLink>

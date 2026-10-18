@@ -7,6 +7,8 @@ import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/g
 import { searchListings } from '@/features/listings/queries/search-listings'
 import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { buildSearchHref } from '@/features/listings/validation/search-listings'
+import { getSupplierReviews } from '@/features/reviews/queries/get-reviews'
+import { ReviewsSection } from '@/features/reviews/components/reviews-section'
 import {
   SupplierProfile,
   type SupplierProfileListings,
@@ -38,7 +40,8 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
 
   // Listings: the same public search /listings uses, filtered to this
   // supplier, newest first, so View All continues the same list.
-  const [sessionStatuses, listingResult] = await Promise.all([
+  // Reviews: direct supplier ratings only (never the listing ratings).
+  const [sessionStatuses, listingResult, reviews] = await Promise.all([
     fetchSupplierSessionStatuses(supabase, { supplierId: supplier.id }),
     searchListings(supabase, {
       query: null,
@@ -54,6 +57,7 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
       offset: 0,
       scope: 'direct',
     }),
+    getSupplierReviews(supabase, supplier.id),
   ])
 
   const status = sessionStatuses.ok ? sessionStatuses.bySupplierId.get(supplier.id) ?? { live: null, upcoming: null } : null
@@ -88,6 +92,12 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
       coverUrlByListingId={coverUrlByListingId}
       viewAllHref={buildSearchHref({ supplierId: supplier.id, sort: 'newest' })}
       liveListingIds={liveListingIds}
+      reviews={<ReviewsSection id="supplier-reviews" title="Supplier reviews" subject="supplier" result={reviews} />}
+      rating={
+        reviews.ok && reviews.summary && reviews.summary.ratingCount > 0 && reviews.summary.ratingAverage !== null
+          ? { average: reviews.summary.ratingAverage, count: reviews.summary.ratingCount }
+          : null
+      }
     />
   )
 }

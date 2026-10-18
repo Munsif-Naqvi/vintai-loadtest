@@ -3,6 +3,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { ListingCard } from "./listing-card"
 import { ListingCarousel } from "./listing-carousel"
 import type { ListingCardData } from "../types"
+import type { ListingRating } from "@/features/reviews/types"
 
 interface ListingGridProps {
   listings: ListingCardData[]
@@ -19,6 +20,9 @@ interface ListingGridProps {
   carouselLabel?: string
   // Listings presented in a live session right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
+  // Card ratings (★ 4.8 (12)) by listing id; listings without reviews
+  // are absent and show no rating.
+  ratingByListingId?: ReadonlyMap<string, ListingRating>
   // Carousel only: grid columns from `lg` up (default 4).
   desktopColumns?: 3 | 4
   // Carousel only: extra row classes (see ListingCarousel).
@@ -41,6 +45,7 @@ export function ListingGrid({
   mobileCarouselLimit,
   carouselLabel = "Listings",
   liveListingIds,
+  ratingByListingId,
   desktopColumns,
   carouselRowClassName,
 }: ListingGridProps) {
@@ -76,6 +81,7 @@ export function ListingGrid({
               listing={listing}
               coverUrl={coverUrlByListingId.get(listing.id) ?? null}
               isLive={liveListingIds?.has(listing.id) ?? false}
+              rating={ratingByListingId?.get(listing.id) ?? null}
             />
           </div>
         ))}
@@ -98,6 +104,7 @@ export function ListingGrid({
           listing={listing}
           coverUrl={coverUrlByListingId.get(listing.id) ?? null}
           isLive={liveListingIds?.has(listing.id) ?? false}
+          rating={ratingByListingId?.get(listing.id) ?? null}
         />
       ))}
     </div>

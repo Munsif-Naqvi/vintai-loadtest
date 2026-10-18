@@ -6,6 +6,7 @@ import { SupplierDirectory } from '@/features/suppliers/components/supplier-dire
 import { getSupplierListingPreviews } from '@/features/listings/queries/get-supplier-listing-previews'
 import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
+import { getSupplierRatings } from '@/features/reviews/queries/get-reviews'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -23,16 +24,19 @@ interface SuppliersPageProps {
 // preview read (getSupplierListingPreviews), one cover lookup for every
 // previewed listing, and one read of which of them are live now. Previews
 // are an extra: if they fail, suppliers are still listed, without them.
+// Supplier ratings (beside each name) are one batched read in parallel
+// with the previews; a supplier without reviews shows none.
 export default async function SuppliersPage({ searchParams }: SuppliersPageProps) {
   const state = parseSupplierDirectoryParams(await searchParams)
   const supabase = await createClient()
   const view = await getSupplierDirectory(supabase, state)
 
   const entries = view.kind === 'ok' ? view.entries : []
-  const previews = await getSupplierListingPreviews(
-    supabase,
-    entries.map((entry) => entry.supplier.id)
-  )
+  const supplierIds = entries.map((entry) => entry.supplier.id)
+  const [previews, ratingBySupplierId] = await Promise.all([
+    getSupplierListingPreviews(supabase, supplierIds),
+    getSupplierRatings(supabase, supplierIds),
+  ])
   const previewsBySupplierId = previews.ok ? previews.bySupplierId : new Map()
   const previewIds = [...previewsBySupplierId.values()].flat().map((listing) => listing.id)
   const liveSessions = entries.flatMap((entry) => (entry.live ? [entry.live] : []))
@@ -60,6 +64,7 @@ export default async function SuppliersPage({ searchParams }: SuppliersPageProps
         previewsBySupplierId={previewsBySupplierId}
         coverUrlByListingId={coverUrlByListingId}
         liveListingIds={liveListingIds}
+        ratingBySupplierId={ratingBySupplierId}
       />
     </div>
   )
