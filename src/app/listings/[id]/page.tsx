@@ -12,6 +12,8 @@ import { RelatedListings } from '@/features/listings/components/related-listings
 import { getLiveSessionsByListing } from '@/features/live-sessions/queries/get-live-listings'
 import { getPublicSupplierById } from '@/features/suppliers/queries/search-suppliers'
 import { supplierProfileHref } from '@/features/suppliers/validation/supplier-directory'
+import { getListingReviews } from '@/features/reviews/queries/get-reviews'
+import { ReviewsSection } from '@/features/reviews/components/reviews-section'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -40,13 +42,15 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
   // section out. The supplier lookup decides whether "Sold by" links to
   // their profile: only when the profile is public (a Verified, active
   // supplier), so the link never leads to a 404; a failed lookup leaves
-  // the plain name.
-  const [media, liveSessionsByListing, moreFromSupplier, similar, publicSupplier] = await Promise.all([
+  // the plain name. Reviews are this listing's own (verified purchases);
+  // a failure shows an error in that section only.
+  const [media, liveSessionsByListing, moreFromSupplier, similar, publicSupplier, reviews] = await Promise.all([
     getListingMedia(supabase, id),
     getLiveSessionsByListing(supabase),
     getMoreFromSupplier(supabase, { supplierId, excludeListingId: listing.id, limit: LISTING_PAGE_SECTION_LIMIT }),
     getSimilarListings(supabase, listing.id, { limit: LISTING_PAGE_SECTION_LIMIT }),
     getPublicSupplierById(supabase, supplierId),
+    getListingReviews(supabase, listing.id),
   ])
   const supplierHref = publicSupplier.ok && publicSupplier.supplier ? supplierProfileHref(publicSupplier.supplier.id) : null
 
@@ -77,14 +81,19 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       liveSession={liveSessionsByListing.get(listing.id) ?? null}
       supplierHref={supplierHref}
       related={
-        <RelatedListings
+        <>
+          <div className="mt-12 border-t border-border pt-10 content:mt-16">
+            <ReviewsSection id="listing-reviews" title="Listing reviews" subject="listing" result={reviews} />
+          </div>
+          <RelatedListings
           listingId={listing.id}
           supplier={{ id: supplierId, displayName: listing.supplier_display_name }}
           moreFromSupplier={moreFromSupplierListings}
           similar={similarListings}
           coverUrlByListingId={coverUrlByListingId}
           liveListingIds={new Set(liveSessionsByListing.keys())}
-        />
+          />
+        </>
       }
     />
   )

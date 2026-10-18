@@ -10,6 +10,8 @@ import type { Order } from "../types"
 
 interface ResellerOrderDetailProps {
   order: Order
+  // The review card (Completed orders only; composed by the page).
+  review?: React.ReactNode
 }
 
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -22,7 +24,7 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
 }
 
 // Presentational. The completion card shows only for Shipped orders.
-export function ResellerOrderDetail({ order }: ResellerOrderDetailProps) {
+export function ResellerOrderDetail({ order, review }: ResellerOrderDetailProps) {
   const countryDisplayName = order.country ? getCountryName(order.country) ?? order.country : null
 
   return (
@@ -116,6 +118,8 @@ export function ResellerOrderDetail({ order }: ResellerOrderDetailProps) {
           </CardContent>
         </Card>
       )}
+
+      {review}
     </div>
   )
 }

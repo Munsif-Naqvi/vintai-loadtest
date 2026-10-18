@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   covers: vi.fn(),
   previews: vi.fn(),
   notFound: vi.fn(),
+  supplierReviews: vi.fn(),
+  listingReviews: vi.fn(),
 }))
 vi.mock('@/features/listings/queries/get-supplier-listing-previews', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -33,6 +35,10 @@ vi.mock('@/features/live-sessions/queries/get-live-sessions-with-presenting', ()
 vi.mock('@/features/listings/queries/search-listings', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   searchListings: mocks.searchListings,
+}))
+vi.mock('@/features/reviews/queries/get-reviews', () => ({
+  getSupplierReviews: mocks.supplierReviews,
+  getListingReviews: mocks.listingReviews,
 }))
 vi.mock('@/features/listings/queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
 vi.mock('@/features/live-sessions/queries/get-live-listings', () => ({ getLiveListingIdsForSessions: async () => new Set<string>() }))
@@ -554,6 +560,41 @@ describe('/suppliers/[id] page', () => {
     mocks.getPublicSupplierById.mockResolvedValue({ ok: true, supplier: { id: ID(1), display_name: 'Denim King', avatar_url: null } })
     mocks.sessions.mockResolvedValue(sessionsOk([]))
     mocks.searchListings.mockResolvedValue(listingsOk([]))
+    mocks.supplierReviews.mockResolvedValue({ ok: true, summary: { ratingCount: 0, ratingAverage: null, writtenCount: 0, reviews: [] } })
+  })
+
+  it('shows the supplier’s own reviews (direct supplier ratings), never listing reviews', async () => {
+    mocks.supplierReviews.mockResolvedValue({
+      ok: true,
+      summary: {
+        ratingCount: 3, ratingAverage: 4, writtenCount: 1,
+        reviews: [{ id: 'r1', rating: 5, body: 'Fast, friendly supplier.', created_at: iso(0), reviewer_initial: 'J', verified_purchase: true }],
+      },
+    })
+    const html = await renderProfile()
+    expect(mocks.supplierReviews).toHaveBeenCalledWith(expect.anything(), ID(1))
+    expect(mocks.listingReviews).not.toHaveBeenCalled()
+    expect(html).toContain('>Supplier reviews</h2>')
+    expect(html).not.toContain('Listing reviews')
+    expect(html).toContain('>4.0</span>')
+    expect(html).toContain('3 ratings from verified purchases of this supplier')
+    expect(html).toContain('Fast, friendly supplier.')
+    expect(html).toContain('✓ Verified purchase')
+  })
+
+  it('no supplier reviews: "No reviews yet", never a 0.0 rating', async () => {
+    const html = await renderProfile()
+    expect(html).toContain('No reviews yet.')
+    expect(html).not.toContain('0.0')
+  })
+
+  it('a failed review read shows an error in that section only', async () => {
+    mocks.supplierReviews.mockResolvedValue({ ok: false })
+    mocks.searchListings.mockResolvedValue(listingsOk([listing('a')]))
+    const html = await renderProfile()
+    expect(html).toContain('Reviews couldn&#x27;t be loaded right now')
+    expect(html).not.toContain('No reviews yet.')
+    expect(html).toContain('href="/listings/a"')
   })
 
   it('404s for unknown, ineligible and malformed ids', async () => {

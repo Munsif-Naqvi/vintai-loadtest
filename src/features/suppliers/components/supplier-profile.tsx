@@ -29,6 +29,8 @@ interface SupplierProfileProps {
   viewAllHref: string
   // Listings presented in a live session right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
+  // The supplier's own reviews (verified purchases), under the listings.
+  reviews?: React.ReactNode
 }
 
 function SectionError({ children }: { children: React.ReactNode }) {
@@ -80,6 +82,7 @@ export function SupplierProfile({
   coverUrlByListingId,
   viewAllHref,
   liveListingIds,
+  reviews,
 }: SupplierProfileProps) {
   const name = supplierDisplayName(supplier.display_name)
   const sessionHeading = sessions.ok && !sessions.live && sessions.upcoming ? "Upcoming session" : "Live session"
@@ -118,6 +121,8 @@ export function SupplierProfile({
           </>
         )}
       </section>
+
+      {reviews}
     </div>
   )
 }

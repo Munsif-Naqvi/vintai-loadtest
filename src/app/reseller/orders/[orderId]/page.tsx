@@ -3,6 +3,8 @@ import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-p
 import { createClient } from '@/lib/supabase/server'
 import { getOwnedOrder } from '@/features/orders/queries/get-owned-order'
 import { ResellerOrderDetail } from '@/features/orders/components/reseller-order-detail'
+import { getOwnOrderReviews } from '@/features/reviews/queries/get-reviews'
+import { OrderReviewCard } from '@/features/reviews/components/order-review-card'
 
 interface ResellerOrderDetailPageProps {
   params: Promise<{ orderId: string }>
@@ -32,9 +34,16 @@ export default async function ResellerOrderDetailPage({
     notFound()
   }
 
+  // Completed purchases can be reviewed once (submit_order_reviews()
+  // re-checks the status, ownership and duplicates on the server).
+  const reviews = order.status === 'Completed' ? await getOwnOrderReviews(supabase, order.id) : null
+
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4">
-      <ResellerOrderDetail order={order} />
+      <ResellerOrderDetail
+        order={order}
+        review={reviews ? <OrderReviewCard orderId={order.id} reviews={reviews} /> : null}
+      />
     </div>
   )
 }

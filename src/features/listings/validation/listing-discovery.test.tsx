@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   liveByListing: vi.fn(),
   notFound: vi.fn(),
   supplierById: vi.fn(),
+  listingReviews: vi.fn(),
+  supplierReviews: vi.fn(),
 }))
 vi.mock('../queries/search-listings', () => ({ searchListings: mocks.searchListings }))
 vi.mock('../queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
@@ -30,6 +32,10 @@ vi.mock('../queries/get-listing-media', () => ({ getListingMedia: mocks.media })
 vi.mock('../queries/get-published-listing-by-id', () => ({
   getPublishedListingWithSupplier: mocks.listingWithSupplier,
   getPublishedListingById: vi.fn(),
+}))
+vi.mock('@/features/reviews/queries/get-reviews', () => ({
+  getListingReviews: mocks.listingReviews,
+  getSupplierReviews: mocks.supplierReviews,
 }))
 vi.mock('@/features/suppliers/queries/search-suppliers', () => ({ getPublicSupplierById: mocks.supplierById }))
 vi.mock('@/features/auth/server/get-current-user-profile', () => ({ getCurrentUserProfile: mocks.profile }))
@@ -130,6 +136,7 @@ beforeEach(() => {
   mocks.liveByListing.mockResolvedValue(new Map())
   mocks.listingWithSupplier.mockResolvedValue({ listing: reference, supplierId: SUPPLIER_ID })
   mocks.supplierById.mockResolvedValue({ ok: true, supplier: { id: SUPPLIER_ID, display_name: 'Northgate Vintage', avatar_url: null } })
+  mocks.listingReviews.mockResolvedValue({ ok: true, summary: { ratingCount: 0, ratingAverage: null, writtenCount: 0, reviews: [] } })
 })
 
 describe('similar_to URL parameter', () => {
@@ -335,6 +342,35 @@ describe('RelatedListings', () => {
 describe('/listings/[id] page', () => {
   const renderPage = async (id = REF_ID) =>
     renderToStaticMarkup(await ListingDetailPage({ params: Promise.resolve({ id }) }))
+
+  it('shows this listing’s own reviews (listing ratings only), never supplier reviews', async () => {
+    mocks.searchListings.mockResolvedValue(searchOk([]))
+    mocks.rpc.mockResolvedValue(rpcPage([]))
+    mocks.listingReviews.mockResolvedValue({
+      ok: true,
+      summary: {
+        ratingCount: 3, ratingAverage: 14 / 3, writtenCount: 1,
+        reviews: [{ id: 'r1', rating: 5, body: 'As described.', created_at: '2026-10-18T10:00:00Z', reviewer_initial: 'J', verified_purchase: true }],
+      },
+    })
+    const html = await renderPage()
+    expect(mocks.listingReviews).toHaveBeenCalledWith(expect.anything(), REF_ID)
+    expect(mocks.supplierReviews).not.toHaveBeenCalled()
+    expect(html).toContain('>Listing reviews</h2>')
+    expect(html).not.toContain('Supplier reviews')
+    expect(html).toContain('>4.7</span>') // 4.666... shown to one decimal
+    expect(html).toContain('3 ratings from verified purchases of this listing')
+    expect(html).toContain('As described.')
+    expect(html).toContain('Carhartt Detroit jackets') // the listing itself is unchanged
+  })
+
+  it('no listing reviews: "No reviews yet", never 0.0', async () => {
+    mocks.searchListings.mockResolvedValue(searchOk([]))
+    mocks.rpc.mockResolvedValue(rpcPage([]))
+    const html = await renderPage()
+    expect(html).toContain('No reviews yet.')
+    expect(html).not.toMatch(/>0\.0</)
+  })
 
   it('shows the listing, then both sections, from one batched cover lookup', async () => {
     mocks.searchListings.mockResolvedValue(searchOk([item(REF_ID), item(uuid(2), { title: 'Supplier jackets' })]))
