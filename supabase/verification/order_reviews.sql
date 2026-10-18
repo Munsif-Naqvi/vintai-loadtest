@@ -1,6 +1,7 @@
 -- Verification script for verified-purchase reviews
--- (migrations 20261020120000_order_reviews.sql and
--- 20261021120000_rating_summaries.sql): submit_order_reviews(),
+-- (migrations 20261020120000_order_reviews.sql,
+-- 20261021120000_listing_rating_summaries.sql and
+-- 20261022120000_supplier_rating_summaries.sql): submit_order_reviews(),
 -- get_listing_reviews(), get_supplier_reviews(),
 -- get_listing_rating_summaries(), get_supplier_rating_summaries() and the
 -- review tables' constraints and
