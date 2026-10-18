@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   notFound: vi.fn(),
   supplierReviews: vi.fn(),
   listingReviews: vi.fn(),
+  supplierRatings: vi.fn(),
 }))
 vi.mock('@/features/listings/queries/get-supplier-listing-previews', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -39,6 +40,7 @@ vi.mock('@/features/listings/queries/search-listings', async (importOriginal) =>
 vi.mock('@/features/reviews/queries/get-reviews', () => ({
   getSupplierReviews: mocks.supplierReviews,
   getListingReviews: mocks.listingReviews,
+  getSupplierRatings: mocks.supplierRatings,
 }))
 vi.mock('@/features/listings/queries/get-listing-covers-by-ids', () => ({ getListingCoversByIds: mocks.covers }))
 vi.mock('@/features/live-sessions/queries/get-live-listings', () => ({ getLiveListingIdsForSessions: async () => new Set<string>() }))
@@ -342,6 +344,25 @@ describe('SupplierDirectory rendering', () => {
 })
 
 describe('/suppliers page', () => {
+  beforeEach(() => {
+    mocks.supplierRatings.mockResolvedValue(new Map())
+  })
+
+  it('each supplier section shows their own rating beside the name; suppliers without reviews show none', async () => {
+    mocks.searchSuppliers.mockResolvedValue({ ok: true, suppliers: [hit(1, 'Denim King'), hit(2, 'Retro Rack')] })
+    mocks.sessions.mockResolvedValue(sessionsOk([]))
+    mocks.supplierRatings.mockResolvedValue(new Map([[ID(1), { average: 4.87, count: 27 }]]))
+    const html = renderToStaticMarkup(await SuppliersPage({ searchParams: Promise.resolve({}) }))
+    // One batched read for every listed supplier.
+    expect(mocks.supplierRatings).toHaveBeenCalledTimes(1)
+    expect(mocks.supplierRatings.mock.calls[0][1]).toEqual([ID(1), ID(2)])
+    // Beside the name: same row, right after it.
+    expect(html).toMatch(/>Denim King<\/p><p[^>]*><span aria-hidden="true" class="text-gold">★<\/span><span aria-hidden="true"[^>]*>4\.9<\/span><span aria-hidden="true"[^>]*>\(27\)<\/span><span class="sr-only">Rated 4\.9 out of 5 from 27 reviews<\/span>/)
+    const retro = html.slice(html.indexOf('>Retro Rack<'))
+    expect(retro.slice(0, retro.indexOf('</li>'))).not.toContain('★')
+    expect(html.match(/Rated /g)).toHaveLength(1)
+  })
+
   it('parses the URL and renders the directory', async () => {
     mocks.searchSuppliers.mockResolvedValue({ ok: true, suppliers: [hit(1, 'Denim King', 3)] })
     mocks.sessions.mockResolvedValue(sessionsOk([]))

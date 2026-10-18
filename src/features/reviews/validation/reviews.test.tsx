@@ -388,6 +388,26 @@ describe('getListingRatings (batched card ratings)', () => {
   })
 })
 
+describe('getSupplierRatings (batched directory ratings)', () => {
+  it('calls get_supplier_rating_summaries with the supplier ids and maps supplier_id rows', async () => {
+    const { getSupplierRatings } = await actualQueries()
+    const rpc = vi.fn().mockResolvedValue({ data: [{ supplier_id: 's1', rating_count: 27, rating_average: '4.87' }], error: null })
+    const ratings = await getSupplierRatings({ rpc } as never, ['s1', 's2', 's1'])
+    expect(rpc).toHaveBeenCalledWith('get_supplier_rating_summaries', { p_supplier_ids: ['s1', 's2'] })
+    expect([...ratings]).toEqual([['s1', { average: 4.87, count: 27 }]])
+  })
+
+  it('no suppliers: no call; a failed read: no ratings', async () => {
+    const { getSupplierRatings } = await actualQueries()
+    const rpc = vi.fn()
+    expect((await getSupplierRatings({ rpc } as never, [])).size).toBe(0)
+    expect(rpc).not.toHaveBeenCalled()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await getSupplierRatings({ rpc: vi.fn().mockResolvedValue({ data: null, error: { code: 'x', message: 'y' } }) } as never, ['s1'])).size).toBe(0)
+    consoleError.mockRestore()
+  })
+})
+
 describe('RatingSummary', () => {
   const text = (html: string) => html.replace(/<span class="sr-only">.*?<\/span>/g, '').replace(/<[^>]+>/g, '')
 

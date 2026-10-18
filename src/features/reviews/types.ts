@@ -61,3 +61,7 @@ export interface ListingRating {
   average: number
   count: number
 }
+
+// A supplier's rating in the directory: the same count and unrounded
+// average as their profile's review section (supplier ratings only).
+export type SupplierRating = ListingRating

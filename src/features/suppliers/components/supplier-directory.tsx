@@ -10,6 +10,8 @@ import { SUPPLIER_PREVIEW_LIMIT } from "@/features/listings/queries/get-supplier
 import type { ListingCardData } from "@/features/listings/types"
 import { SupplierAvatar, supplierDisplayName } from "./supplier-avatar"
 import { SupplierStatusBadge } from "./supplier-status-badge"
+import { RatingSummary } from "@/features/reviews/components/rating-summary"
+import type { SupplierRating } from "@/features/reviews/types"
 import {
   buildSupplierDirectoryHref,
   supplierProfileHref,
@@ -26,6 +28,9 @@ interface SupplierDirectoryProps {
   coverUrlByListingId?: Map<string, string>
   // Previewed listings presented live right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
+  // Supplier ratings (★ 4.9 (27)) by supplier id; suppliers without
+  // reviews are absent and show no rating.
+  ratingBySupplierId?: ReadonlyMap<string, SupplierRating>
 }
 
 interface SupplierCardProps {
@@ -33,6 +38,7 @@ interface SupplierCardProps {
   previews: ListingCardData[]
   coverUrlByListingId: Map<string, string>
   liveListingIds?: ReadonlySet<string>
+  rating: SupplierRating | null
 }
 
 // One supplier: the profile link (avatar, name, live/upcoming status; room
@@ -41,7 +47,7 @@ interface SupplierCardProps {
 // /listings?supplier=<id> (newest first, as previewed).
 // The card itself is not a link, so the listing cards (each its own link)
 // are never nested inside another link.
-function SupplierCard({ entry, previews, coverUrlByListingId, liveListingIds }: SupplierCardProps) {
+function SupplierCard({ entry, previews, coverUrlByListingId, liveListingIds, rating }: SupplierCardProps) {
   const name = supplierDisplayName(entry.supplier.display_name)
   const shown = previews.slice(0, SUPPLIER_PREVIEW_LIMIT)
   const viewAllHref = buildSearchHref({ supplierId: entry.supplier.id, sort: "newest" })
@@ -60,7 +66,11 @@ function SupplierCard({ entry, previews, coverUrlByListingId, liveListingIds }: 
           >
             <SupplierAvatar displayName={entry.supplier.display_name} avatarUrl={entry.supplier.avatar_url} />
             <div className="flex min-w-0 flex-col items-start gap-1">
-              <p className="max-w-full truncate text-sm font-semibold underline-offset-4 group-hover:underline">{name}</p>
+              {/* The rating sits beside the name; a long name truncates first. */}
+              <div className="flex max-w-full min-w-0 items-center gap-2">
+                <p className="min-w-0 truncate text-sm font-semibold underline-offset-4 group-hover:underline">{name}</p>
+                {rating && <RatingSummary average={rating.average} count={rating.count} className="shrink-0" />}
+              </div>
               <SupplierStatusBadge live={entry.live} upcoming={entry.upcoming} />
             </div>
           </Link>
@@ -124,6 +134,7 @@ export function SupplierDirectory({
   previewsBySupplierId = new Map(),
   coverUrlByListingId = new Map(),
   liveListingIds,
+  ratingBySupplierId,
 }: SupplierDirectoryProps) {
   const chipClass = (active: boolean) =>
     cn(
@@ -210,6 +221,7 @@ export function SupplierDirectory({
                     previews={previewsBySupplierId.get(entry.supplier.id) ?? []}
                     coverUrlByListingId={coverUrlByListingId}
                     liveListingIds={liveListingIds}
+                    rating={ratingBySupplierId?.get(entry.supplier.id) ?? null}
                   />
                 ))}
               </ul>

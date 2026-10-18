@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { REVIEW_DISPLAY_LIMIT } from '../validation/submit-order-reviews'
-import type { ListingRating, OwnOrderReviewsResult, ReviewSummaryResult } from '../types'
+import type { ListingRating, OwnOrderReviewsResult, ReviewSummaryResult, SupplierRating } from '../types'
 
 const starRating = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
 
@@ -91,45 +91,58 @@ export async function getOwnOrderReviews(supabase: SupabaseClient, orderId: stri
 const RATINGS_BATCH_SIZE = 200
 const ratingRowsSchema = z.array(
   z.object({
-    listing_id: z.string(),
+    id: z.string(),
     rating_count: z.union([z.number(), z.string()]),
     rating_average: z.union([z.number(), z.string()]).nullable(),
   })
 )
 
-// Card ratings for a page of listings, in one call per 200 ids
-// (get_listing_rating_summaries). Listings without reviews are absent.
-// Ratings are a card extra: a failed read logs and returns no ratings, so
-// cards render exactly as before rather than failing the page.
-export async function getListingRatings(
+// Batched rating summaries (one call per 200 ids). Ids without reviews are
+// absent. Ratings are a display extra: a failed read logs and returns no
+// ratings, so the cards and sections render exactly as before.
+async function readRatingSummaries(
   supabase: SupabaseClient,
-  listingIds: string[]
+  fn: 'get_listing_rating_summaries' | 'get_supplier_rating_summaries',
+  idsArg: 'p_listing_ids' | 'p_supplier_ids',
+  idColumn: 'listing_id' | 'supplier_id',
+  inputIds: string[]
 ): Promise<Map<string, ListingRating>> {
-  const ids = [...new Set(listingIds)]
+  const ids = [...new Set(inputIds)]
   const ratings = new Map<string, ListingRating>()
   if (ids.length === 0) return ratings
 
   const batches: string[][] = []
   for (let i = 0; i < ids.length; i += RATINGS_BATCH_SIZE) batches.push(ids.slice(i, i + RATINGS_BATCH_SIZE))
 
-  const results = await Promise.all(
-    batches.map((batch) => supabase.rpc('get_listing_rating_summaries', { p_listing_ids: batch }))
-  )
+  const results = await Promise.all(batches.map((batch) => supabase.rpc(fn, { [idsArg]: batch })))
   for (const { data, error } of results) {
     if (error) {
-      console.error('get_listing_rating_summaries failed:', error.code, error.message)
+      console.error(`${fn} failed:`, error.code, error.message)
       continue
     }
-    const parsed = ratingRowsSchema.safeParse(data)
+    const parsed = ratingRowsSchema.safeParse(
+      Array.isArray(data) ? data.map((row: Record<string, unknown>) => ({ ...row, id: row?.[idColumn] })) : data
+    )
     if (!parsed.success) {
-      console.error('get_listing_rating_summaries: unexpected response shape')
+      console.error(`${fn}: unexpected response shape`)
       continue
     }
     for (const row of parsed.data) {
       const count = Number(row.rating_count)
       const average = row.rating_average === null ? Number.NaN : Number(row.rating_average)
-      if (count > 0 && Number.isFinite(average)) ratings.set(row.listing_id, { average, count })
+      if (count > 0 && Number.isFinite(average)) ratings.set(row.id, { average, count })
     }
   }
   return ratings
+}
+
+// Card ratings for a page of listings (listing ratings only).
+export function getListingRatings(supabase: SupabaseClient, listingIds: string[]): Promise<Map<string, ListingRating>> {
+  return readRatingSummaries(supabase, 'get_listing_rating_summaries', 'p_listing_ids', 'listing_id', listingIds)
+}
+
+// Directory ratings for a list of suppliers: direct supplier ratings only,
+// never their listings' ratings.
+export function getSupplierRatings(supabase: SupabaseClient, supplierIds: string[]): Promise<Map<string, SupplierRating>> {
+  return readRatingSummaries(supabase, 'get_supplier_rating_summaries', 'p_supplier_ids', 'supplier_id', supplierIds)
 }

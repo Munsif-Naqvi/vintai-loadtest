@@ -1,8 +1,9 @@
 -- Verification script for verified-purchase reviews
 -- (migrations 20261020120000_order_reviews.sql and
--- 20261021120000_listing_rating_summaries.sql): submit_order_reviews(),
+-- 20261021120000_rating_summaries.sql): submit_order_reviews(),
 -- get_listing_reviews(), get_supplier_reviews(),
--- get_listing_rating_summaries() and the review tables' constraints and
+-- get_listing_rating_summaries(), get_supplier_rating_summaries() and the
+-- review tables' constraints and
 -- privileges.
 --
 -- Same conventions as supabase/verification/search_listings.sql:
@@ -185,7 +186,7 @@ begin
     'authenticated may execute submit_order_reviews');
   perform pg_temp.check(not exists (
     select 1 from pg_proc p, aclexplode(p.proacl) a
-    where p.proname in ('submit_order_reviews', 'get_listing_reviews', 'get_supplier_reviews', 'get_listing_rating_summaries')
+    where p.proname in ('submit_order_reviews', 'get_listing_reviews', 'get_supplier_reviews', 'get_listing_rating_summaries', 'get_supplier_rating_summaries')
       and p.pronamespace = 'public'::regnamespace and a.grantee = 0),
     'PUBLIC has no execute grant on the review functions');
   perform pg_temp.check((select bool_and(prosecdef and 'search_path=""' = any(proconfig)) from pg_proc
@@ -332,6 +333,20 @@ begin
   perform pg_temp.check(has_function_privilege('anon', 'public.get_listing_rating_summaries(uuid[])', 'execute')
     and (select prosecdef and 'search_path=""' = any(proconfig) from pg_proc where oid = 'public.get_listing_rating_summaries(uuid[])'::regprocedure),
     'card summaries: public, SECURITY DEFINER with an empty search_path');
+
+  -- Batched directory summaries: the same numbers as get_supplier_reviews(),
+  -- supplier ratings only, directory suppliers only.
+  perform pg_temp.act_as('anon', null);
+  select jsonb_object_agg(supplier_id, jsonb_build_object('count', rating_count, 'average', rating_average)) into v
+  from public.get_supplier_rating_summaries(array[sa, sb, sc, r1]::uuid[]);
+  perform pg_temp.reset_role();
+  perform pg_temp.check((select count(*) from jsonb_object_keys(v)) = 2, 'directory summaries: only reviewed directory suppliers (none for unverified or non-suppliers)');
+  perform pg_temp.check((v -> sa::text ->> 'count')::int = (pg_temp.supplier_reviews_as_anon(sa) ->> 'rating_count')::int
+    and (v -> sa::text ->> 'average')::numeric = (pg_temp.supplier_reviews_as_anon(sa) ->> 'rating_average')::numeric,
+    'directory summary equals the profile''s count and unrounded average');
+  perform pg_temp.check((v -> sb::text ->> 'average')::numeric = 2, 'directory summaries use supplier ratings only (supplier B: 2, while its listing is rated 4)');
+  perform pg_temp.check(pg_temp.raises(format('select * from public.get_supplier_rating_summaries(%L::uuid[])',
+    (select array_agg(gen_random_uuid()) from generate_series(1, 201))), '22023'), 'directory summaries: at most 200 ids per call');
 
   -- Verified purchase is checked at read time: a review whose order is no
   -- longer Completed stops counting (no current flow does this).
