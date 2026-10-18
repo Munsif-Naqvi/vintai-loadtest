@@ -92,7 +92,7 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
       coverUrlByListingId={coverUrlByListingId}
       viewAllHref={buildSearchHref({ supplierId: supplier.id, sort: 'newest' })}
       liveListingIds={liveListingIds}
-      reviews={<ReviewsSection id="supplier-reviews" title="Supplier reviews" subject="supplier" result={reviews} />}
+      reviews={<ReviewsSection id="supplier-reviews" title="Supplier Reviews" subject="supplier" result={reviews} />}
       rating={
         reviews.ok && reviews.summary && reviews.summary.ratingCount > 0 && reviews.summary.ratingAverage !== null
           ? { average: reviews.summary.ratingAverage, count: reviews.summary.ratingCount }
