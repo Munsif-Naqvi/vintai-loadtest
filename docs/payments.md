@@ -15,6 +15,21 @@ Stripe architecture, the manual-capture flow, GBP handling, and how payment inte
 5. **On `insufficient_inventory`** (lost the race to a faster buyer) — the webhook **cancels** the PaymentIntent (releasing the hold; the buyer is never charged), and the claim RPC itself transitions the order to `Payment Failed`. The order row is **never deleted** — it remains a complete, auditable record of a purchase attempt that didn't succeed, exactly like any other `Payment Failed` order.
 6. **`payment_intent.payment_failed`** and **`payment_intent.canceled`** webhook events both map to the same `mark_order_payment_failed()` RPC.
 
+## Decline Then Retry on the Same PaymentIntent
+
+A declined attempt doesn't end a PaymentIntent. It goes back to `requires_payment_method`, and Stripe allows confirming it again with another card. Stripe's PaymentSheet on mobile offers that retry in the sheet by default. Our side treats a decline as final for the order:
+
+1. The decline sends `payment_intent.payment_failed`, and `mark_order_payment_failed()` moves the order `Pending → Payment Failed` (terminal).
+2. If the buyer retries anyway and it succeeds, `payment_intent.amount_capturable_updated` arrives for an order that is no longer Pending. `claim_inventory_for_payment_intent()` returns `not_pending` and moves no inventory.
+3. On `not_pending`, the webhook retrieves the live PaymentIntent. If it's `requires_capture`, the webhook **cancels** it, which releases the new hold so the buyer isn't charged. The cancel is best-effort: a failure is logged, and the hold is released anyway when the authorization expires. Any other state (`succeeded` or `canceled`) means a duplicate delivery for an order that's already settled, so nothing is done. A Shipped or Completed order always has a `succeeded` PaymentIntent.
+4. The buyer sees `Payment Failed`, which matches the money: nothing captured, no hold left.
+
+Terminal orders are never revived and no status is added (there's no `Cancelled`, see `orders.md`). To try again, the buyer starts a new checkout, which creates a new order and a new PaymentIntent.
+
+The web checkout form (`checkout-form.tsx`) doesn't offer the doomed retry. If `confirmPayment()` fails because of a real payment attempt (`card_error`, or any error that carries a `last_payment_error`, such as failed 3DS), the form is replaced with the decline message. It then polls for the final `Payment Failed` status. Errors that involve no payment attempt (for example an incomplete card number or a network error) leave the form open to try again, since no `payment_failed` is sent for those. The mobile client should do the same, or at least rely on step 3.
+
+Event order is not guaranteed. If the retry's `amount_capturable_updated` is processed **before** the decline's `payment_failed`, the order is still Pending, so it's claimed, captured and marked Paid as usual. A `payment_failed` that arrives after that does nothing, because `mark_order_payment_failed()` only updates Pending orders. One narrow window remains, and it is older than this handling: a late `payment_failed` processed after the claim but before `confirm_order_paid()` still finds the order Pending and fails it, even though the capture goes through. `confirm_order_paid()` then returns `invalid_state`. Closing it would mean checking the live PaymentIntent before `mark_order_payment_failed()`. That hasn't been done yet.
+
 ## Handling Genuine Ambiguity — Do Not Assume Success or Failure
 
 If the `capture()` call itself throws, that does **not** necessarily mean the charge failed — a network/timeout error can occur after Stripe has already processed the request successfully. The handler does not guess in either direction: it calls `reconcileAmbiguousCapture()`, which retrieves the PaymentIntent's **authoritative state directly from Stripe** and only then decides what to do. If that state is still ambiguous, the handler takes **no destructive action at all** rather than risk marking a genuinely-paid order as failed (or vice versa). This exact pattern — verify against the source of truth before acting on an error you can't fully interpret — should be the model for any future payment-adjacent error handling here.
