@@ -242,6 +242,45 @@ describe('Concern 3 — authorization expiration (payment_intent.canceled)', () 
     expect(supabase.rpc).toHaveBeenCalledWith('mark_order_payment_failed', {
       p_stripe_payment_intent_id: 'pi_expired',
     })
+    expect(supabase.rpc).not.toHaveBeenCalledWith('release_inventory_and_fail_order', expect.anything())
+  })
+
+  it('releases inventory when the cancelled PaymentIntent belongs to a Pending order that already claimed it (mark_order_payment_failed skips claimed orders)', async () => {
+    const stripe = makeStripe({
+      event: { type: 'payment_intent.canceled', data: { object: { id: 'pi_claimed' } } },
+    })
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    const supabase = makeSupabaseWithRpcs({
+      mark_order_payment_failed: { data: [{ order_id: null, updated: false }], error: null },
+      release_inventory_and_fail_order: { data: [{ order_id: 'order-1', released: true }], error: null },
+    })
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+
+    const response = await POST(makeRequest('{}'))
+
+    expect(response.status).toBe(200)
+    expect(supabase.rpc).toHaveBeenCalledWith('release_inventory_and_fail_order', {
+      p_stripe_payment_intent_id: 'pi_claimed',
+    })
+    expect(stripe.paymentIntents.capture).not.toHaveBeenCalled()
+  })
+
+  it('returns 500 (so Stripe redelivers) when releasing a claimed order fails', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const stripe = makeStripe({
+      event: { type: 'payment_intent.canceled', data: { object: { id: 'pi_claimed' } } },
+    })
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    const supabase = makeSupabaseWithRpcs({
+      mark_order_payment_failed: { data: [{ order_id: null, updated: false }], error: null },
+      release_inventory_and_fail_order: { data: null, error: { message: 'db down' } },
+    })
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+
+    const response = await POST(makeRequest('{}'))
+
+    expect(response.status).toBe(500)
+    errorSpy.mockRestore()
   })
 
   it('is a safe no-op when this event is really just an echo of our own explicit cancel() after a lost race (order already Payment Failed)', async () => {

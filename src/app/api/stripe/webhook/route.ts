@@ -12,8 +12,9 @@ import type { InventoryClaimOutcome } from '@/features/orders/types'
 // - An order is marked Paid only once capture is positively confirmed. A
 //   throwing capture() may still have succeeded, so the PaymentIntent is
 //   re-fetched first and nothing is done while it's ambiguous.
-// - payment_intent.canceled handles authorizations that expire or are
-//   cancelled before an inventory claim.
+// - mark_order_payment_failed() never fails an order that has claimed
+//   inventory, so a late payment_failed can't override a capture in
+//   progress. payment_intent.canceled releases a claimed order instead.
 // - A decline followed by a successful retry on the same PaymentIntent
 //   authorizes an order that payment_intent.payment_failed already marked
 //   'Payment Failed'. Terminal orders aren't revived; the new hold is
@@ -127,13 +128,29 @@ export async function POST(request: NextRequest) {
   if (event.type === 'payment_intent.canceled') {
     const paymentIntent = event.data.object as { id: string }
 
-    const { error } = await supabase.rpc('mark_order_payment_failed', {
+    const { data, error } = await supabase.rpc('mark_order_payment_failed', {
       p_stripe_payment_intent_id: paymentIntent.id,
     })
 
     if (error) {
       console.error('mark_order_payment_failed (from canceled event) failed:', error)
       return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
+    }
+
+    const updated = Array.isArray(data) ? data[0]?.updated === true : false
+
+    // Not updated: the order may have claimed inventory (then a cancelled
+    // PaymentIntent can never be captured, so give it back) or already be
+    // resolved (the RPC is then a no-op).
+    if (!updated) {
+      const { error: releaseError } = await supabase.rpc('release_inventory_and_fail_order', {
+        p_stripe_payment_intent_id: paymentIntent.id,
+      })
+
+      if (releaseError) {
+        console.error('release_inventory_and_fail_order (from canceled event) failed:', releaseError)
+        return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
+      }
     }
 
     return NextResponse.json({ received: true })
