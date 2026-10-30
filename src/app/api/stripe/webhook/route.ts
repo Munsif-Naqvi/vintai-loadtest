@@ -12,8 +12,13 @@ import type { InventoryClaimOutcome } from '@/features/orders/types'
 // - An order is marked Paid only once capture is positively confirmed. A
 //   throwing capture() may still have succeeded, so the PaymentIntent is
 //   re-fetched first and nothing is done while it's ambiguous.
-// - payment_intent.canceled handles authorizations that expire or are
-//   cancelled before an inventory claim.
+// - mark_order_payment_failed() never fails an order that has claimed
+//   inventory, so a late payment_failed can't override a capture in
+//   progress. payment_intent.canceled releases a claimed order instead.
+// - A decline followed by a successful retry on the same PaymentIntent
+//   authorizes an order that payment_intent.payment_failed already marked
+//   'Payment Failed'. Terminal orders aren't revived; the new hold is
+//   cancelled instead (see releaseHoldOnFailedOrder).
 export async function POST(request: NextRequest) {
   const stripe = getStripeClient()
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
@@ -91,6 +96,8 @@ export async function POST(request: NextRequest) {
           cancelError
         )
       }
+    } else if (outcome === 'not_pending') {
+      await releaseHoldOnFailedOrder(stripe, paymentIntent.id)
     } else {
       // Never expected for a fresh delivery on a real order. 'not_found'
       // means money is authorized with no matching order. Logged so an
@@ -121,13 +128,29 @@ export async function POST(request: NextRequest) {
   if (event.type === 'payment_intent.canceled') {
     const paymentIntent = event.data.object as { id: string }
 
-    const { error } = await supabase.rpc('mark_order_payment_failed', {
+    const { data, error } = await supabase.rpc('mark_order_payment_failed', {
       p_stripe_payment_intent_id: paymentIntent.id,
     })
 
     if (error) {
       console.error('mark_order_payment_failed (from canceled event) failed:', error)
       return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
+    }
+
+    const updated = Array.isArray(data) ? data[0]?.updated === true : false
+
+    // Not updated: the order may have claimed inventory (then a cancelled
+    // PaymentIntent can never be captured, so give it back) or already be
+    // resolved (the RPC is then a no-op).
+    if (!updated) {
+      const { error: releaseError } = await supabase.rpc('release_inventory_and_fail_order', {
+        p_stripe_payment_intent_id: paymentIntent.id,
+      })
+
+      if (releaseError) {
+        console.error('release_inventory_and_fail_order (from canceled event) failed:', releaseError)
+        return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
+      }
     }
 
     return NextResponse.json({ received: true })
@@ -187,4 +210,46 @@ async function reconcileAmbiguousCapture(
   console.error(
     `Ambiguous PaymentIntent state after a capture error: ${paymentIntentId} is "${authoritativeStatus}" — not a definitive success or failure. Manual reconciliation required. Order remains Pending, inventory remains claimed, no action taken.`
   )
+}
+
+// The claim RPC returned 'not_pending': the order is past Pending but not
+// Paid (Payment Failed, Shipped or Completed). The live PaymentIntent
+// decides what to do. 'requires_capture' means money is held for an order
+// that will never capture it: a successful retry after a decline already
+// failed the order (Shipped/Completed imply a captured, 'succeeded'
+// PaymentIntent). Cancel is best-effort and logged; if it fails, Stripe
+// still releases the hold when the authorization expires. Any other state
+// (a duplicate delivery after capture or cancel) needs nothing.
+async function releaseHoldOnFailedOrder(
+  stripe: ReturnType<typeof getStripeClient>,
+  paymentIntentId: string
+): Promise<void> {
+  let status: string
+  try {
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId)
+    status = paymentIntent.status
+  } catch (retrieveError) {
+    console.error(
+      `Could not retrieve PaymentIntent ${paymentIntentId} for a non-Pending order — an authorization may be held with no order to capture it. Manual check required:`,
+      retrieveError
+    )
+    return
+  }
+
+  if (status !== 'requires_capture') {
+    return
+  }
+
+  try {
+    await stripe.paymentIntents.cancel(
+      paymentIntentId,
+      {},
+      { idempotencyKey: `cancel_failed_order_${paymentIntentId}` }
+    )
+  } catch (cancelError) {
+    console.error(
+      `Cancel failed for PaymentIntent ${paymentIntentId}, authorized after its order was already Payment Failed (decline then retry) — the hold stays until it expires:`,
+      cancelError
+    )
+  }
 }

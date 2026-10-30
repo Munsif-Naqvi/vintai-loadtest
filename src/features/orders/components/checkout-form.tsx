@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { loadStripe, type Stripe } from '@stripe/stripe-js'
+import { loadStripe, type Stripe, type StripeError } from '@stripe/stripe-js'
 import {
   Elements,
   PaymentElement,
@@ -39,13 +39,20 @@ export function CheckoutForm({ orderId, clientSecret, onResolved }: CheckoutForm
   )
 }
 
-type FlowState = 'idle' | 'authorizing' | 'confirming' | 'client_declined'
+type FlowState = 'idle' | 'authorizing' | 'confirming' | 'client_error' | 'declined'
 
 const POLL_INTERVAL_MS = 2000
 
 // Manual capture: confirmPayment() succeeding only means the payment is
 // authorized, not paid. The webhook claims inventory and captures. Paid /
 // Payment Failed are only ever shown from polling orders.status.
+//
+// A real decline is final for this order: Stripe sends
+// payment_intent.payment_failed and the webhook marks it Payment Failed,
+// so a retry on the same PaymentIntent could never be captured (the
+// webhook would cancel it). After a decline the form is replaced and the
+// final status is polled; only errors with no payment attempt (e.g. an
+// incomplete card number) leave the form open to try again.
 function PaymentForm({
   orderId,
   onResolved,
@@ -75,7 +82,7 @@ function PaymentForm({
   }, [resolvedStatus, onResolved])
 
   useEffect(() => {
-    if (flowState !== 'confirming') {
+    if (flowState !== 'confirming' && flowState !== 'declined') {
       return
     }
 
@@ -113,9 +120,8 @@ function PaymentForm({
     })
 
     if (error) {
-      // Stripe clearly declined (e.g. a declined card); no webhook will come.
       setClientError(error.message ?? 'Payment could not be authorized.')
-      setFlowState('client_declined')
+      setFlowState(isFailedPaymentAttempt(error) ? 'declined' : 'client_error')
       return
     }
 
@@ -127,6 +133,21 @@ function PaymentForm({
 
   if (resolvedStatus === 'Paid' || resolvedStatus === 'Payment Failed') {
     return <OrderResultDisplay status={resolvedStatus} />
+  }
+
+  if (flowState === 'declined') {
+    return (
+      <Card className="py-5">
+        <CardContent className="flex flex-col items-center gap-2 text-center">
+          <p role="alert" className="text-destructive text-sm font-medium">
+            {clientError}
+          </p>
+          <p className="text-muted-foreground text-sm">
+            This payment can&apos;t be retried. Start a new checkout to use a different card.
+          </p>
+        </CardContent>
+      </Card>
+    )
   }
 
   if (flowState === 'confirming') {
@@ -169,4 +190,10 @@ function PaymentForm({
       </Button>
     </div>
   )
+}
+// True when Stripe actually attempted the payment and it failed (card
+// declined, 3DS failed), which means payment_intent.payment_failed is sent
+// for this PaymentIntent.
+export function isFailedPaymentAttempt(error: StripeError): boolean {
+  return error.type === 'card_error' || Boolean(error.payment_intent?.last_payment_error)
 }
