@@ -17,6 +17,8 @@ Pending → Paid → Shipped → Completed
 Pending → Payment Failed   (terminal)
 ```
 
+An order only leaves `Pending` through a verified Stripe webhook. If one stays `Pending` after a payment attempt, the webhook didn't reach the app: see "Troubleshooting: Order Stuck in `Pending`" in `payments.md`.
+
 **There is no `Cancelled` state.** An earlier planning document assumed one existed (for a "does this order count toward GMV" rule); the actual system's equivalent of that concept is `Payment Failed` — a payment attempt that never became a real transaction. Do not add a `Cancelled` status to make some other feature's assumptions true; adapt the other feature's logic to the real lifecycle instead (see `payments.md` for exactly this situation with GMV).
 
 Every transition is an RPC using the atomic-conditional-`UPDATE` pattern (see `authorization.md`) — `ship_order()` (Paid → Shipped, supplier-initiated) and `complete_order()` (Shipped → Completed, reseller-initiated, "Mark as Received"). Each RPC's `WHERE` clause requires the exact expected prior status, so a duplicate or out-of-order call safely does nothing rather than corrupting the record.

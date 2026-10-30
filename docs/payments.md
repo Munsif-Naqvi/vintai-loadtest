@@ -46,6 +46,61 @@ Pending orders claimed before migration `20261030120000_payment_failed_after_cla
 
 If the `capture()` call itself throws, that does **not** necessarily mean the charge failed — a network/timeout error can occur after Stripe has already processed the request successfully. The handler does not guess in either direction: it calls `reconcileAmbiguousCapture()`, which retrieves the PaymentIntent's **authoritative state directly from Stripe** and only then decides what to do. If that state is still ambiguous, the handler takes **no destructive action at all** rather than risk marking a genuinely-paid order as failed (or vice versa). This exact pattern — verify against the source of truth before acting on an error you can't fully interpret — should be the model for any future payment-adjacent error handling here.
 
+## Troubleshooting: Order Stuck in `Pending`
+
+**Symptom:** Stripe shows the event (for example `payment_intent.payment_failed` on the PaymentIntent's page), but the order stays `Pending` indefinitely, and the server log shows no request to `/api/stripe/webhook`.
+
+**Check delivery first, not the code.** Only verified webhooks move an order out of `Pending`. If the event never reaches the app, nothing changes. A declined PaymentIntent (`requires_payment_method`) never expires, so the order stays `Pending` permanently.
+
+This happened during testing in October 2026, and finding it took hours. `stripe listen` was run without `--api-key`, so the CLI forwarded events from the account it was logged into (`stripe login`), which was **a different Stripe account** from the one `STRIPE_SECRET_KEY` belongs to. Checkout created PaymentIntents in one account while the listener watched another, so no event ever arrived.
+
+### Local development (Stripe CLI)
+
+- Run the listener against the **same account as `STRIPE_SECRET_KEY`**. Either:
+  - `stripe login` into that account, or
+  - pass the key from your environment, never typed into a command or committed:
+
+    ```bash
+    stripe listen --api-key "$STRIPE_SECRET_KEY" --forward-to localhost:3000/api/stripe/webhook
+    ```
+- `STRIPE_WEBHOOK_SECRET` in `.env.local` must be the `whsec_…` printed by `stripe listen`, not a Dashboard endpoint's secret. Restart `next dev` after changing it.
+- **Sanity check:** after a checkout, the `listen` window should print a line like `payment_intent.payment_failed [evt_…]` followed by `--> 200`. If it prints nothing, the listener is on the wrong account.
+
+### Production / live mode
+
+- Live mode has its own API keys, webhook endpoints and signing secrets. A test-mode endpoint or `stripe listen` session never receives live events.
+- In the Dashboard, **in live mode**, add an endpoint pointing at the production URL's `/api/stripe/webhook`, subscribed to:
+  - `payment_intent.amount_capturable_updated`
+  - `payment_intent.payment_failed`
+  - `payment_intent.canceled`
+- Set all three env vars in the production host from the **same account and mode**:
+  - `STRIPE_SECRET_KEY` (`sk_live_…`)
+  - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`pk_live_…`)
+  - `STRIPE_WEBHOOK_SECRET` (that live endpoint's `whsec_…`)
+- **Reachability check:** `curl -i -X POST https://<app>/api/stripe/webhook` should return `400 {"error":"Missing signature."}`.
+  - `500 Webhook not configured.`: the secret env var is missing.
+  - `401` or a login page: hosting protection is blocking Stripe, for example Vercel Deployment Protection.
+  - `404`: wrong URL.
+
+### Reading the event's delivery attempts (Dashboard → the event → below the JSON)
+
+| Shows | Cause |
+|---|---|
+| No attempts | No endpoint in this account and mode is subscribed to the event, or the CLI listener is on another account |
+| 400 `Invalid signature.` | `STRIPE_WEBHOOK_SECRET` doesn't match the endpoint's (or `stripe listen`'s) signing secret |
+| 500 | Missing env var, or an RPC failed (check the server log) |
+| 200 but still `Pending` | The app at that URL is connected to a different Supabase project |
+
+### Recovering orders whose events were missed
+
+Events delivered nowhere aren't replayed to a listener started later. Use the Dashboard's **Resend** on the event once a working endpoint exists. Or, after confirming in Stripe that the PaymentIntent is `requires_payment_method` (declined, not "Uncaptured" or "Succeeded"), run the same guarded RPC the webhook uses in the Supabase SQL editor:
+
+```sql
+select * from mark_order_payment_failed('pi_...');
+```
+
+It only fails a `Pending` order that hasn't claimed inventory, and it's a no-op otherwise.
+
 ## Security
 
 The webhook has no authenticated Supabase session at all (Stripe calls it server-to-server) — trust comes entirely from **signature verification** (`stripe.webhooks.constructEvent`), which is mandatory and non-negotiable. Without it, the endpoint would accept arbitrary POSTed JSON claiming to be a successful payment for any amount. Every RPC this handler calls (`claim_inventory_for_payment_intent`, `confirm_order_paid`, `release_inventory_and_fail_order`, `mark_order_payment_failed`) is `SECURITY DEFINER`, callable only via the service-role client — this is a deliberate, narrow exception to the normal per-request auth pattern every other action in this project uses, justified specifically by the webhook having no user session to authenticate with.
