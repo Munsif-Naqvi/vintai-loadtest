@@ -30,7 +30,11 @@ function makeSupabase() {
   const supabase = {
     auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'supplier-1' } } }) },
     from: vi.fn(() => ({
-      insert: vi.fn().mockResolvedValue({ error: null }),
+      // insert(...).select('id').single(): the new session's id comes back
+      // with the insert (goLiveNowCore returns it as sessionId).
+      insert: vi.fn(() => ({
+        select: () => ({ single: () => Promise.resolve({ data: { id: 'session-new' }, error: null }) }),
+      })),
     })),
   }
   // The Live-session insert goes through the service role; the same mock

@@ -1,0 +1,83 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
+import { getLiveInput } from '@/lib/cloudflare/stream'
+import type { BroadcastConnectionInfo } from '../types'
+
+// Shared WHIP publish-credential lookup for the web browser broadcaster
+// (queries/get-broadcast-connection-info.ts) and the planned mobile
+// route. The caller authenticates first and passes a client acting as
+// that user (cookie or Bearer) plus the validated user.
+//
+// Returns only the WHIP URL, never RTMP credentials. The URL is a publish
+// credential: callers must not log or persist it. No service role: the
+// session is read as the user, with an explicit owner filter.
+
+interface LoadedSession {
+  cloudflare_stream_id: string | null
+}
+
+export async function getBroadcastConnectionCore(
+  ctx: { supabase: SupabaseClient; user: { id: string } },
+  sessionId: string
+): Promise<BroadcastConnectionInfo> {
+  const { supabase, user } = ctx
+
+  const profile = await getProfileById(supabase, user.id)
+
+  if (!profile) {
+    return { success: false, error: 'No business profile found for this account.' }
+  }
+
+  if (profile.role !== 'supplier') {
+    return { success: false, error: 'Only suppliers can broadcast.' }
+  }
+
+  if (profile.supplier_verification_status !== 'Verified') {
+    return {
+      success: false,
+      error: 'Your supplier account must be verified before broadcasting.',
+    }
+  }
+
+  // Explicit ownership check (public RLS would match any Live session).
+  // The stream id is resolved here, never supplied by the client.
+  const { data: session, error } = await supabase
+    .from('live_sessions')
+    .select('cloudflare_stream_id')
+    .eq('id', sessionId)
+    .eq('supplier_id', user.id)
+    .eq('status', 'Live')
+    .single<LoadedSession>()
+
+  if (error || !session) {
+    return {
+      success: false,
+      error: 'This live session does not exist, does not belong to you, or is not currently live.',
+    }
+  }
+
+  if (!session.cloudflare_stream_id) {
+    return {
+      success: false,
+      error: 'This live session has no associated broadcast.',
+    }
+  }
+
+  try {
+    const liveInput = await getLiveInput(session.cloudflare_stream_id)
+
+    if (!liveInput.ingest.webRtcPublishUrl) {
+      return {
+        success: false,
+        error: 'Browser broadcasting is not available for this session.',
+      }
+    }
+
+    return { success: true, webRtcPublishUrl: liveInput.ingest.webRtcPublishUrl }
+  } catch {
+    return {
+      success: false,
+      error: 'Broadcast connection details could not be retrieved right now. Please try again.',
+    }
+  }
+}

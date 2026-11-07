@@ -27,6 +27,13 @@ export type LiveIngestResult =
   | { success: false; error: string }
 
 // Only the WHIP URL: the browser broadcaster never needs RTMP credentials.
+// Shared core result for going live (immediate or scheduled): the web
+// actions map it to LiveIngestResult; the mobile routes return only
+// sessionId (never the RTMP credentials in ingest).
+export type LiveSessionStartResult =
+  | { success: true; sessionId: string; ingest: Extract<LiveIngestResult, { success: true }>['ingest'] }
+  | { success: false; error: string }
+
 export type BroadcastConnectionInfo =
   | { success: true; webRtcPublishUrl: string }
   | { success: false; error: string }
