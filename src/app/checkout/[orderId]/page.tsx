@@ -1,8 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getOwnedOrder } from '@/features/orders/queries/get-owned-order'
-import { getStripeClient } from '@/lib/stripe/client'
+import { getResumablePayment } from '@/features/orders/server/get-resumable-payment'
 import { formatPrice } from '@/lib/currency'
 import { Card, CardContent } from '@/components/ui/card'
 import { CheckoutForm } from '@/features/orders/components/checkout-form'
@@ -15,6 +14,11 @@ interface CheckoutPageProps {
 // Resume/reload page for an existing order. The client secret is
 // re-fetched from Stripe on each load (it's stable per PaymentIntent),
 // so refreshing never creates a new PaymentIntent or order.
+//
+// getResumablePayment() is buyer-only (an explicit buyer_id filter, not
+// RLS, which also lets the listing's supplier read the order) and only
+// returns a client secret for a payable PaymentIntent that matches the
+// order. This page is dynamic (cookie auth), so it is never cached.
 export default async function CheckoutPage({ params }: CheckoutPageProps) {
   const { orderId } = await params
   const supabase = await createClient()
@@ -27,17 +31,29 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     redirect('/sign-in')
   }
 
-  const order = await getOwnedOrder(supabase, orderId)
+  const result = await getResumablePayment({ supabase, user }, orderId)
 
-  if (!order) {
+  if (!result.ok && result.reason === 'not_found') {
     notFound()
   }
 
-  // Already resolved: show the outcome without mounting Stripe Elements.
-  if (order.status === 'Paid' || order.status === 'Payment Failed') {
+  if (!result.ok) {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4">
-        <OrderResultDisplay status={order.status} />
+        <p className="text-destructive text-sm">
+          This order could not be loaded for payment. Please contact support.
+        </p>
+      </div>
+    )
+  }
+
+  const { payment, summary } = result
+
+  // Already resolved: show the outcome without mounting Stripe Elements.
+  if (payment.orderStatus === 'Paid' || payment.orderStatus === 'Payment Failed') {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col gap-4">
+        <OrderResultDisplay status={payment.orderStatus} />
         <Link
           href="/listings"
           className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
@@ -49,7 +65,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   }
 
   // Unreachable from checkout; kept so the checks are exhaustive.
-  if (order.status === 'Shipped' || order.status === 'Completed') {
+  if (payment.orderStatus === 'Shipped' || payment.orderStatus === 'Completed') {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4">
         <OrderResultDisplay status="Paid" />
@@ -63,16 +79,13 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     )
   }
 
-  // Pending from here on.
-  const stripe = getStripeClient()
-  const paymentIntent = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id)
-
-  if (!paymentIntent.client_secret) {
-    // Unexpected for an uncaptured manual-capture PaymentIntent; surface it.
+  // Pending, but the payment is already authorized or settling: nothing to
+  // pay; the webhook decides the outcome.
+  if (!payment.resumable || !payment.clientSecret) {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4">
-        <p className="text-destructive text-sm">
-          This order could not be loaded for payment. Please contact support.
+        <p className="text-muted-foreground text-sm">
+          Your payment is being confirmed. Refresh this page in a moment to see the outcome.
         </p>
       </div>
     )
@@ -82,16 +95,16 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     <div className="mx-auto flex max-w-lg flex-col gap-6">
       <Card className="gap-2 py-4">
         <CardContent>
-          <h1 className="text-lg font-semibold">{order.listing_title}</h1>
-          <p className="text-muted-foreground text-sm">Quantity: {order.quantity}</p>
+          <h1 className="text-lg font-semibold">{summary.listingTitle}</h1>
+          <p className="text-muted-foreground text-sm">Quantity: {summary.quantity}</p>
           <p className="text-muted-foreground text-sm">
-            Unit price: {formatPrice(order.unit_price)}
+            Unit price: {formatPrice(summary.unitPrice)}
           </p>
-          <p className="text-sm font-semibold">Total: {formatPrice(order.total_price)}</p>
+          <p className="text-sm font-semibold">Total: {formatPrice(summary.totalPrice)}</p>
         </CardContent>
       </Card>
 
-      <CheckoutForm orderId={order.id} clientSecret={paymentIntent.client_secret} />
+      <CheckoutForm orderId={summary.orderId} clientSecret={payment.clientSecret} />
     </div>
   )
 }
