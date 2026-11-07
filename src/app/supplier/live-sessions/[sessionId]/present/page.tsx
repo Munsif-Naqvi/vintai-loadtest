@@ -3,10 +3,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { buttonVariants } from '@/components/ui/button'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { createClient } from '@/lib/supabase/server'
-import {
-  getOwnedLiveSession,
-  getActivePresentation,
-} from '@/features/presentations/queries/get-presenting-context'
+import { getActivePresentation } from '@/features/presentations/queries/get-presenting-context'
+import { getLiveSessionTiming } from '@/features/live-sessions/server/session-timing-core'
 import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { getSelectedListingsForLiveSession } from '@/features/live-sessions/queries/get-selected-listings-for-live-session'
 import { UpcomingListingsManager } from '@/features/live-sessions/components/upcoming-listings-manager'
@@ -64,9 +62,10 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
   }
 
   const supabase = await createClient()
-  const session = await getOwnedLiveSession(supabase, sessionId, profile.id)
+  // profile.id is the auth user id (users.id references auth.users).
+  const sessionTiming = await getLiveSessionTiming({ supabase, user: { id: profile.id } }, sessionId)
 
-  if (!session) {
+  if (!sessionTiming.ok) {
     return (
       <EmptyState
         icon={<AlertIcon />}
@@ -80,6 +79,8 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       />
     )
   }
+
+  const { session, timing } = sessionTiming
 
   // Fetched before the Live check: suppliers can curate upcoming listings
   // while Scheduled. Uses getSelectedListingsForLiveSession (the full
@@ -165,11 +166,11 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
       <SupplierLiveWorkspace
         sessionId={sessionId}
         timing={{
-          startedAt: session.started_at,
-          broadcastStartedAt: session.broadcast_started_at,
-          broadcastLastSeenAt: session.broadcast_last_seen_at,
-          startupExtendedAt: session.startup_extended_at,
-          serverNow: new Date().toISOString(),
+          startedAt: timing.startedAt,
+          broadcastStartedAt: timing.broadcastStartedAt,
+          broadcastLastSeenAt: timing.broadcastLastSeenAt,
+          startupExtendedAt: timing.startupExtendedAt,
+          serverNow: timing.serverNow,
         }}
         activePresentationId={activePresentation?.id ?? null}
         activeListing={activeListing}
