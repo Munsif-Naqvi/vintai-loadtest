@@ -13,9 +13,11 @@ export type PersistedDefectObservation = Omit<DefectObservation, 'severity'> & {
 // Returns the server-confirmed image_number so the camera can track
 // progress. `grading` is the persisted result, present only after the
 // 3rd image has been graded.
+// alreadyRecorded / out_of_sequence only arise when the caller sends
+// expectedImageNumber (the mobile client); the web never does.
 export type CaptureGradingMediaResult =
-  | { success: true; imageNumber: number; complete: boolean; grading?: GradingJobResult }
-  | { success: false; error: string }
+  | { success: true; imageNumber: number; complete: boolean; grading?: GradingJobResult; alreadyRecorded?: true }
+  | { success: false; error: string; code?: 'out_of_sequence'; currentCount?: number }
 
 export type CreateGradingJobResult =
   | { success: true; gradingJobId: string }
