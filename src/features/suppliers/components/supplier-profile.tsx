@@ -106,14 +106,14 @@ export function SupplierProfile({
 
       <section aria-labelledby="supplier-session-heading" className="flex flex-col gap-3">
         <h2 id="supplier-session-heading" className="text-lg font-bold">
-          {supplier.display_name}'s {sessionHeading}
+          {supplier.display_name}&apos;s {sessionHeading}
         </h2>
         <SessionArea sessions={sessions} />
       </section>
 
       <section aria-labelledby="supplier-listings-heading" className="flex flex-col gap-3">
         <h2 id="supplier-listings-heading" className="text-lg font-bold">
-          {supplier.display_name}'s Listings
+          {supplier.display_name}&apos;s Listings
         </h2>
         {!listings.ok ? (
           <SectionError>Listings couldn&apos;t be loaded right now. Please try again shortly.</SectionError>

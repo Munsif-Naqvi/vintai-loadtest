@@ -595,7 +595,7 @@ describe('/suppliers/[id] page', () => {
     const html = await renderProfile()
     expect(mocks.supplierReviews).toHaveBeenCalledWith(expect.anything(), ID(1))
     expect(mocks.listingReviews).not.toHaveBeenCalled()
-    expect(html).toContain('>Supplier reviews</h2>')
+    expect(html).toContain('>Supplier Reviews</h2>')
     expect(html).not.toContain('Listing reviews')
     expect(html).toContain('>4.0</span>')
     expect(html).toContain('3 ratings from verified purchases of this supplier')
@@ -616,7 +616,7 @@ describe('/suppliers/[id] page', () => {
     expect(ratingAt).toBeLessThan(html.indexOf('supplier-session-heading'))
     expect(html).toContain('(27 reviews)')
     // The detailed section is unchanged and still after the listings.
-    expect(html.indexOf('>Supplier reviews</h2>')).toBeGreaterThan(html.indexOf('href="/listings/a"'))
+    expect(html.indexOf('>Supplier Reviews</h2>')).toBeGreaterThan(html.indexOf('href="/listings/a"'))
     expect(html.match(/Rated 4\.9 out of 5/g)).toHaveLength(2) // header + section summary
   })
 
@@ -679,14 +679,14 @@ describe('/suppliers/[id] page', () => {
     const html = await renderProfile()
     expect(mocks.presenting).toHaveBeenCalledWith(expect.anything(), [liveStatus(1).live])
     expect(html).toContain('href="/live/live-1/watch"')
-    expect(html).toContain('>Live session</h2>')
+    expect(html).toContain('>Denim King&#x27;s Live session</h2>')
     expect(html).not.toContain('href="/live/up-1/watch"') // live wins over upcoming
   })
 
   it('otherwise the next future session, linking to the watch page (which shows its start time)', async () => {
     mocks.sessions.mockResolvedValue(sessionsOk([[1, upcomingStatus(1, 60_000)]]))
     const html = await renderProfile()
-    expect(html).toContain('>Upcoming session</h2>')
+    expect(html).toContain('>Denim King&#x27;s Upcoming session</h2>')
     expect(html).toContain('href="/live/up-1/watch"')
     expect(html).toContain('Upcoming 1')
     expect(mocks.presenting).not.toHaveBeenCalled()
