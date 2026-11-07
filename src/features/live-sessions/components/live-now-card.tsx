@@ -8,8 +8,8 @@ interface LiveNowCardProps {
   viewerCount: number | null
 }
 
-const whiteButton = buttonVariants({
-  className: "w-fit bg-white text-foreground hover:bg-white/90",
+const redButton = buttonVariants({
+  className: "w-fit bg-red-600 text-white hover:bg-red-700",
 })
 
 // Presentational only; data comes from app/supplier/page.tsx. When
@@ -22,7 +22,7 @@ export function LiveNowCard({ session, presentingListingTitle, viewerCount }: Li
           <p className="text-primary-foreground/70 text-xs font-bold tracking-wider uppercase">Live now</p>
           <p className="font-heading text-xl font-bold">You&apos;re not live right now.</p>
         </div>
-        <Link href="/supplier/live-sessions" className={whiteButton}>
+        <Link href="/supplier/live-sessions" className={redButton}>
           Go live
         </Link>
       </div>
@@ -42,7 +42,7 @@ export function LiveNowCard({ session, presentingListingTitle, viewerCount }: Li
           {viewerCount !== null && ` · ${viewerCount} watching`}
         </p>
       </div>
-      <Link href={`/supplier/live-sessions/${session.id}/present`} className={whiteButton}>
+      <Link href={`/supplier/live-sessions/${session.id}/present`} className={redButton}>
         Resume live workspace
       </Link>
     </div>
