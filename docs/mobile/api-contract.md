@@ -1,10 +1,10 @@
 # Mobile API Contract
 
-The planned server interface for the mobile app: 14 route handlers under `/api/mobile/*`, plus the operations mobile performs directly against Supabase. **None of these routes exist yet.** Everything below is the approved design [P] for milestone M1, grounded in the current implementation [V] that each route will reuse.
+The server interface for the mobile app: 14 route handlers under `/api/mobile/*`, plus the operations mobile performs directly against Supabase. **All 14 routes are implemented (M1.11)** in `src/app/api/mobile/**/route.ts`, as thin wrappers over the shared cores extracted in M1.2–M1.10, with route tests in `src/features/*/validation/mobile-*-routes.test.ts`. Endpoint sections are tagged [V] for that reason. Mobile *client* behaviour described here (retries, polling) is still [P] until the app exists.
 
 Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]** assumption still to validate.
 
-## Conventions (all `/api/mobile/*` routes) [P]
+## Conventions (all `/api/mobile/*` routes) [V]
 
 - **Runtime and format:** Node.js runtime Route Handlers in `src/app/api/mobile/**/route.ts`. JSON in and out, except media upload (multipart).
 - **Authentication:** `Authorization: Bearer <Supabase access token>`, validated by `getBearerContext(request)` in `src/lib/supabase/bearer.ts` (see `architecture.md` § F). The only public route is #9, playback.
@@ -20,8 +20,11 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
   | 403 | `forbidden` | Wrong role, or supplier not `Verified` |
   | 404 | `not_found` | Missing **or not owned**. Never reveals which, matching `docs/authorization.md` |
   | 409 | `conflict` | Wrong state for the operation (not Live, not Pending, already in progress …) |
-  | 502 | `upstream` | Cloudflare / Stripe / OpenAI failure |
+  | 502 | `upstream` | Cloudflare / Stripe / OpenAI / Storage failure |
   | 500 | `internal` | Unexpected failure (details logged server-side only) |
+
+  - **Exceptions:** the heartbeat route (#4) keeps the web heartbeat's own bodies, `{ active, recorded, … }`, and also uses 503 for a transient failure. The playback route (#9) returns the web's `LivePlaybackInfo` body.
+  - **How codes are chosen:** the cores return the existing web error strings, not codes. Each route maps them with an explicit table, `ErrorTable` in `src/lib/api/mobile-route.ts`, and the route tests pin every mapping. Shared helpers in the same file add the envelope, `no-store`, UUID path-id checks (bad id → 400) and JSON-body checks.
 
 - **Caching:** every response sends `Cache-Control: no-store`.
 - **Allowlisted serialization:** each route builds its response from an explicit field list. It never spreads a core result or provider object.
@@ -31,7 +34,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 
 ## Live Sessions
 
-### 1. `POST /api/mobile/live-sessions`: go live now [P]
+### 1. `POST /api/mobile/live-sessions`: go live now [V]
 
 | | |
 |---|---|
@@ -47,7 +50,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 - **Why the core returns `sessionId`:** the existing insert doesn't select the id [V]. The core adds `.select('id')`; `LiveIngestResult` and `CreateLiveSessionResult` stay unchanged.
   - [V] `CreateLiveSessionResult` is also `presentListing`'s return type, so it must not be changed.
 
-### 2. `POST /api/mobile/live-sessions/:id/start`: start a scheduled session [P]
+### 2. `POST /api/mobile/live-sessions/:id/start`: start a scheduled session [V]
 
 | | |
 |---|---|
@@ -58,7 +61,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 | Errors | 404 not found / not owned · 409 not `Scheduled` / outside window · 403 · 502 Cloudflare |
 | Secrets | Service role + Cloudflare. The new live input is deleted if the conditional update fails [V] |
 
-### 3. `POST /api/mobile/live-sessions/:id/publish-credentials`: WHIP URL [P]
+### 3. `POST /api/mobile/live-sessions/:id/publish-credentials`: WHIP URL [V]
 
 | | |
 |---|---|
@@ -72,7 +75,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 - It is a POST so the response is never cached by an intermediary.
 - The WHIP URL is a publish credential. It goes **only** to the verified owner of a Live session, and is never logged or stored.
 
-### 4. `POST /api/mobile/live-sessions/:id/heartbeat`: broadcast heartbeat [P]
+### 4. `POST /api/mobile/live-sessions/:id/heartbeat`: broadcast heartbeat [V]
 
 | | |
 |---|---|
@@ -84,7 +87,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 - **When the client may send heartbeats:** only when every condition in `native-integrations.md` § B holds.
 - **First accepted heartbeat:** the RPC sets `broadcast_started_at` [V].
 
-### 5. `POST /api/mobile/live-sessions/:id/startup-extension` [P]
+### 5. `POST /api/mobile/live-sessions/:id/startup-extension` [V]
 
 | | |
 |---|---|
@@ -92,11 +95,11 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 | Reuses | `extendBroadcastStartup` (`actions/extend-broadcast-startup.ts`) → `extend-startup-core.ts` |
 | Auth | Bearer; `Verified` supplier owner; enforced again by `extend_broadcast_startup` [V] |
 | Response 200 | `{ "success": true, "state": StartupTimingState }`. `StartupTimingState` = `{ status, startedAt, broadcastStartedAt, startupExtendedAt, serverNow }` [V] |
-| Errors | 409 `{ "success": false, "reason": "already_extended" \| "broadcasting" \| "expired" \| "not_live", "state" }` (authoritative state read back [V]) · 403 |
+| Errors | 409 `{ "error", "success": false, "reason": "already_extended" \| "broadcasting" \| "expired" \| "not_live", "state" }` (authoritative state read back [V]) · 403 not a verified supplier · 404 session missing or not owned · 500 RPC error |
 
 - This is an endpoint rather than a direct RPC call so mobile receives `serverNow` and the authoritative read-back, exactly as the web workspace does.
 
-### 6. `GET /api/mobile/live-sessions/:id/timing` [P]
+### 6. `GET /api/mobile/live-sessions/:id/timing` [V]
 
 | | |
 |---|---|
@@ -106,7 +109,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 | Response 200 | `{ "status", "startedAt", "broadcastStartedAt", "broadcastLastSeenAt", "startupExtendedAt", "endedAt", "serverNow" }` |
 | Errors | 404 not found / not owned |
 
-### 7. `POST /api/mobile/live-sessions/:id/end` [P]
+### 7. `POST /api/mobile/live-sessions/:id/end` [V]
 
 | | |
 |---|---|
@@ -114,13 +117,13 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 | Auth | Bearer; `Verified` supplier owner; `end_live_session` enforces owner + `Live` [V] |
 | Effects | Atomically ends the session and its active presentation and clears viewer presence; then broadcasts `session_ended` on `live-session:{id}` (service role); then deletes the Cloudflare live input (best-effort) [V] |
 | Response 200 | `{ "ended": true, "cloudflareCleanupWarning"?: string }` |
-| Errors | 404/409 not found, not owned or not `Live` (one message, as today [V]) · 403 |
+| Errors | 404 not found, not owned or not `Live` (one message, as today [V]) · 403 · 500 RPC error |
 | Secrets | Service role (Realtime publish) + Cloudflare |
 
 - Mobile must **never** call the `end_live_session` RPC directly; that skips the broadcast and cleanup.
 - Before calling this, the app closes its WHIP connection (best-effort `DELETE` on the WHIP resource URL).
 
-### 8. `POST /api/mobile/live-sessions/:id/expire` [P]
+### 8. `POST /api/mobile/live-sessions/:id/expire` [V]
 
 | | |
 |---|---|
@@ -131,13 +134,13 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 | Response 200 | `{ "expired": boolean }` |
 | Secrets | Service role + Cloudflare |
 
-### 9. `GET /api/mobile/live-sessions/:id/playback`: WHEP URL, public [P]
+### 9. `GET /api/mobile/live-sessions/:id/playback`: WHEP URL, public [V]
 
 | | |
 |---|---|
 | Reuses | `getPublicLivePlaybackInfo(supabase, sessionId)` in `queries/get-public-live-playback-info.ts`. It is already a plain function taking a client [V], so **no extraction** |
-| Auth | **None required**, matching the public web watch page `src/app/live/[sessionId]/watch/page.tsx` [V]. Called with an anon client, or the Bearer client if a token is present; access follows `live_sessions_select_public` (status `Scheduled`/`Live`) [V] |
-| Response 200 | `{ "status": "ready", "webRtcPlaybackUrl": string }` or `{ "status": "not_found" \| "ended" \| "no_stream_id" \| "cloudflare_error" }` (`LivePlaybackInfo` [V]) |
+| Auth | **None**, matching the public web watch page `src/app/live/[sessionId]/watch/page.tsx` [V]. Always called with an anon client; any `Authorization` header is ignored. Access follows `live_sessions_select_public` (status `Scheduled`/`Live`) [V] |
+| Response | 200 `{ "status": "ready", "webRtcPlaybackUrl": string }`. Otherwise the same `LivePlaybackInfo` body `{ "status" }`: 404 `not_found` · 409 `ended` / `no_stream_id` · 502 `cloudflare_error` [V] |
 | Secrets | Cloudflare API token (server-side lookup) |
 
 - The WHEP URL is deliberately public [V: code comment], like the web.
@@ -147,7 +150,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 
 The grading backend is reused unchanged except for the upload hardening in #11 [P]. The flow and the reasons behind it are in `native-integrations.md` § C and `docs/grading.md`.
 
-### 10. `POST /api/mobile/live-sessions/:id/grading-jobs` [P]
+### 10. `POST /api/mobile/live-sessions/:id/grading-jobs` [V]
 
 | | |
 |---|---|
@@ -156,9 +159,9 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
 | State | An active presentation exists; at most one Pending/Processing job per presentation (unique index `grading_jobs_one_active_per_presentation` [V]) |
 | Effects | Creates the job, then publishes `grading_started` on `live-session:{id}` (service role) [V] |
 | Response 201 | `{ "gradingJobId": string, "presentationId": string }` |
-| Errors | 409 no active presentation / already in progress · 403 · 404 |
+| Errors | 403 · 409 no active presentation / already in progress / refused by the RPC · 500 no job id returned. A session the caller doesn't own is **409, not 404**: the core reports every `create_grading_job` refusal (not owned, not `Live`, past the cap, no presentation) as one message [V] |
 
-### 11. `POST /api/mobile/grading-jobs/:id/media` [P]
+### 11. `POST /api/mobile/grading-jobs/:id/media` [V]
 
 | | |
 |---|---|
@@ -167,10 +170,10 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
 | Body | `multipart/form-data`: `file` (JPEG/PNG/WebP, ≤ 5 MB, `captureGradingMediaSchema` [V]); `expectedImageNumber` (1–3, **new, sent by mobile**; the web omits it) |
 | State | Job `Pending` |
 | Response 200 | `{ "imageNumber": 1-3, "complete": boolean, "alreadyRecorded"?: true, "grading"?: GradingJobResult }` |
-| Errors | 400 file · 404 · 409 not Pending (poll the result instead) / `expectedImageNumber` out of sequence (body includes the current count) |
+| Errors | 400 file (type, size, missing) or invalid `expectedImageNumber` · 403 · 404 · 409 not Pending (poll the result instead) · 409 out of sequence, as `{ "error": { "code": "conflict", … }, "currentCount" }` · 502 Storage upload failed · 500 recording failed. `grading` is serialized field by field (`src/lib/api/serialize-grading.ts`) [V] |
 | Secrets | Service role (Storage upload; the bucket has no client insert policy [V]) + OpenAI (third image) |
 
-**Planned hardening (M1) [P]**, the smallest set of changes that makes retries safe (reasons in `native-integrations.md` § C):
+**Upload hardening (done in M1.9) [V]**, the smallest set of changes that makes retries safe (reasons in `native-integrations.md` § C):
 
 1. **Storage path per attempt:** `${jobId}/${n}-${uuid}.${ext}`, replacing today's fixed `${jobId}/${n}.${ext}` [V].
 2. **If `expectedImageNumber` is already recorded:** return `alreadyRecorded`, no upload.
@@ -178,7 +181,7 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
 3. **If the job is `Pending` with three images:** run `processGradingJob` instead of returning "max 3" (resume).
 4. **The third image still runs grading synchronously** [V]. If the response is lost or times out, the app polls `getGradingJobResult` directly. RLS lets the supplier read their own jobs [V].
 
-### 12. `POST /api/mobile/grading-jobs/:id/cancel` [P]
+### 12. `POST /api/mobile/grading-jobs/:id/cancel` [V]
 
 | | |
 |---|---|
@@ -187,11 +190,11 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
 | State | Job `Pending` or `Processing` [V] |
 | Effects | Cancels the job, then re-broadcasts the result so viewers leave "Verifying…" [V] |
 | Response 200 | `{ "success": true }` |
-| Errors | 409 `{ "alreadyFinished": true }` · 404 |
+| Errors | 409 `{ "error", "alreadyFinished": true }` · 403 · 500 retryable. A job the caller doesn't own is **500, not 404**: the core reports every other `cancel_grading_job` refusal and transient failures as one retryable message [V] |
 
 ## Orders and Checkout
 
-### 13. `POST /api/mobile/orders`: Buy Now [P]
+### 13. `POST /api/mobile/orders`: Buy Now [V]
 
 | | |
 |---|---|
@@ -205,17 +208,18 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
 
 - Inventory is **not** reserved here. The Stripe webhook claims it atomically at authorization time, then captures or cancels [V] (`docs/payments.md`).
 
-### 14. `GET /api/mobile/orders/:id/payment`: checkout resume [P]
+### 14. `GET /api/mobile/orders/:id/payment`: checkout resume [V]
 
 | | |
 |---|---|
 | Purpose | Let a reseller resume payment for their own `Pending` order (e.g. after closing PaymentSheet or the app) |
-| Reuses | New `src/features/orders/server/get-resumable-payment.ts`, which the web `src/app/checkout/[orderId]/page.tsx` will also use |
-| Response 200 | `{ "orderStatus", "resumable": boolean, "clientSecret"?: string, "amount": integer, "currency": "gbp" }` |
+| Reuses | New `src/features/orders/server/get-resumable-payment.ts`, also used by the web `src/app/checkout/[orderId]/page.tsx` |
+| Response 200 | `{ "orderStatus", "resumable": boolean, "clientSecret"?: string, "amount": integer, "currency": "gbp" }`. `clientSecret` is present only when `resumable` |
+| Errors | 401 · 400 bad id · 404 missing, not the buyer's, or PaymentIntent mismatch · 502 Stripe unreachable [V] |
 
-**Why this needs explicit checks [V].** Today the web page loads the order with `getOwnedOrder`. That query relies on RLS alone, and RLS also lets the **listing's supplier** read the order (`orders_select_supplier`). `/checkout` isn't covered by route protection. So a supplier can open a buyer's Pending checkout and receive the PaymentIntent client secret. The shared core closes this for both clients [P]: the web page will 404 for anyone but the buyer.
+**Why this needs explicit checks [V].** Today the web page loads the order with `getOwnedOrder`. That query relies on RLS alone, and RLS also lets the **listing's supplier** read the order (`orders_select_supplier`). `/checkout` isn't covered by route protection. So a supplier can open a buyer's Pending checkout and receive the PaymentIntent client secret. That was fixed in M1.10: the shared core closes this for both clients, and the web page now 404s for anyone but the buyer [V].
 
-**Checks, in order [P]:**
+**Checks, in order [V] (M1.10):**
 
 1. A valid Bearer token, and the profile role is `reseller`.
 2. Load the order with `.eq('id', id).eq('buyer_id', ctx.user.id)`. Missing and not-owned both return **404**.
