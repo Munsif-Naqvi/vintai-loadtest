@@ -13,7 +13,34 @@ Stripe architecture, the manual-capture flow, GBP handling, and how payment inte
 3. **Inventory claim** — the webhook calls `claim_inventory_for_payment_intent()`, an atomic RPC. This is the actual moment `available_quantity` is decremented — not at checkout-form submission, not at PaymentIntent creation. Outcome is either `claimed` or `insufficient_inventory`.
 4. **On `claimed`** — the webhook calls `stripe.paymentIntents.capture()` (actually charging the card), then `confirm_order_paid()` to move the order to `Paid`.
 5. **On `insufficient_inventory`** (lost the race to a faster buyer) — the webhook **cancels** the PaymentIntent (releasing the hold; the buyer is never charged), and the claim RPC itself transitions the order to `Payment Failed`. The order row is **never deleted** — it remains a complete, auditable record of a purchase attempt that didn't succeed, exactly like any other `Payment Failed` order.
-6. **`payment_intent.payment_failed`** and **`payment_intent.canceled`** webhook events both map to the same `mark_order_payment_failed()` RPC.
+6. **`payment_intent.payment_failed`** maps to `mark_order_payment_failed()`, which fails a Pending order **only if it hasn't claimed inventory** (`orders.inventory_claimed_at` is null). Once an order has claimed, the capture path owns its outcome. **`payment_intent.canceled`** calls the same RPC first. If that changes nothing, it calls `release_inventory_and_fail_order()`, which only acts on a Pending order that *has* claimed: a cancelled PaymentIntent can never be captured, so the claimed stock goes back. Each RPC is a no-op for any other state, so our own `cancel()` calls echoing back as `canceled` events are harmless.
+
+## Decline Then Retry on the Same PaymentIntent
+
+A declined attempt doesn't end a PaymentIntent. It goes back to `requires_payment_method`, and Stripe allows confirming it again with another card. Stripe's PaymentSheet on mobile offers that retry in the sheet by default. Our side treats a decline as final for the order:
+
+1. The decline sends `payment_intent.payment_failed`, and `mark_order_payment_failed()` moves the order `Pending → Payment Failed` (terminal).
+2. If the buyer retries anyway and it succeeds, `payment_intent.amount_capturable_updated` arrives for an order that is no longer Pending. `claim_inventory_for_payment_intent()` returns `not_pending` and moves no inventory.
+3. On `not_pending`, the webhook retrieves the live PaymentIntent. If it's `requires_capture`, the webhook **cancels** it, which releases the new hold so the buyer isn't charged. The cancel is best-effort: a failure is logged, and the hold is released anyway when the authorization expires. Any other state (`succeeded` or `canceled`) means a duplicate delivery for an order that's already settled, so nothing is done. A Shipped or Completed order always has a `succeeded` PaymentIntent.
+4. The buyer sees `Payment Failed`, which matches the money: nothing captured, no hold left.
+
+Terminal orders are never revived and no status is added (there's no `Cancelled`, see `orders.md`). To try again, the buyer starts a new checkout, which creates a new order and a new PaymentIntent.
+
+The web checkout form (`checkout-form.tsx`) doesn't offer the doomed retry. If `confirmPayment()` fails because of a real payment attempt (`card_error`, or any error that carries a `last_payment_error`, such as failed 3DS), the form is replaced with the decline message. It then polls for the final `Payment Failed` status. Errors that involve no payment attempt (for example an incomplete card number or a network error) leave the form open to try again, since no `payment_failed` is sent for those. The mobile client should do the same, or at least rely on step 3.
+
+Event order is not guaranteed. The retry's `amount_capturable_updated` can be processed **before** the decline's `payment_failed`, or the two can run at the same time:
+
+- `claim_inventory_for_payment_intent()` locks the order row (`FOR UPDATE`) and stamps `inventory_claimed_at` in the same transaction that decrements stock.
+- `mark_order_payment_failed()` requires `inventory_claimed_at is null`.
+
+The row lock serializes the two calls, so whichever runs second sees what the first committed:
+
+- **Claim first:** a late `payment_failed` is a no-op. Capture and `confirm_order_paid()` mark the order Paid, even when `payment_failed` lands between the claim and the confirm.
+- **`payment_failed` first:** the claim returns `not_pending`, no stock moves, and the webhook cancels the retry's hold (step 3 above).
+
+Either way, the order's status matches what happened to the money.
+
+Pending orders claimed before migration `20261030120000_payment_failed_after_claim.sql` have a null `inventory_claimed_at`. Only orders left Pending by an ambiguous capture fall into this group, and they still need manual reconciliation, as they did before.
 
 ## Handling Genuine Ambiguity — Do Not Assume Success or Failure
 
