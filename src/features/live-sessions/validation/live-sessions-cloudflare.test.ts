@@ -63,7 +63,10 @@ function makeSupabase({
   const from = vi.fn(() => ({
     select: () => chain,
     update: () => chain,
-    insert: () => Promise.resolve(insertResult ?? { data: null, error: null }),
+    // insert(...).select('id').single(), as goLiveNowCore sends it.
+    insert: () => ({
+      select: () => ({ single: () => Promise.resolve(insertResult ?? { data: { id: 'session-new' }, error: null }) }),
+    }),
   }))
 
   const supabase = { auth, rpc, from }
@@ -371,7 +374,7 @@ describe('goLiveNow — immediate path reuses the same Cloudflare integration', 
     vi.mocked(getProfileById).mockResolvedValue(VERIFIED_SUPPLIER as any)
     vi.mocked(createLiveInput).mockResolvedValue(SAMPLE_LIVE_INPUT as any)
 
-    const supabase = makeSupabase({ insertResult: { data: null, error: null } })
+    const supabase = makeSupabase({ insertResult: { data: { id: 'session-new' }, error: null } })
     vi.mocked(createClient).mockResolvedValue(supabase as any)
 
     const formData = new FormData()
