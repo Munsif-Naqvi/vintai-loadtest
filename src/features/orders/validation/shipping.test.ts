@@ -58,6 +58,15 @@ describe('shippingSchema — country-aware phone validation', () => {
     }
   })
 
+  it('rejects a valid foreign number when it does not belong to the selected country', () => {
+    const result = shippingSchema.safeParse({ ...VALID_UK, phone: '+92 300 1234567' })
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error.issues[0].path).toEqual(['phone'])
+      expect(result.error.issues[0].message).toBe("This isn't a valid United Kingdom number.")
+    }
+  })
+
   it('rejects an empty phone number with the plain "required" message, not a country-specific one', () => {
     const result = shippingSchema.safeParse({ ...VALID_UK, phone: '' })
     expect(result.success).toBe(false)

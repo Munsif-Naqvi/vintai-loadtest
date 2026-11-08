@@ -118,6 +118,25 @@ describe('the calling code never has to be typed', () => {
   })
 })
 
+describe('the number must belong to the selected country', () => {
+  it.each(['+92 300 1234567', '0092 300 1234567', '+47 412 34 567', '+33 6 12 34 56 78'])(
+    'GB selected: a valid foreign number "%s" is rejected and never saved',
+    (input) => {
+      expect(isPhoneValidForCountry(input, 'GB')).toBe(false)
+      expect(normalizePhoneToE164(input, 'GB')).toBeNull()
+    }
+  )
+
+  it('the same foreign number is accepted when its own country is selected', () => {
+    expect(normalizePhoneToE164('+47 412 34 567', 'NO')).toBe('+4741234567')
+  })
+
+  it('GB selected: Crown Dependency numbers on +44 (Jersey, Isle of Man) are accepted', () => {
+    expect(normalizePhoneToE164('07797 123456', 'GB')).toBe('+447797123456')
+    expect(normalizePhoneToE164('+44 7624 123456', 'GB')).toBe('+447624123456')
+  })
+})
+
 describe('getPhoneExample', () => {
   it("gives a mobile example in the country's local format", () => {
     expect(getPhoneExample('GB')).toBe('07400 123456')
@@ -150,6 +169,18 @@ describe('isPhoneClearlyWrong', () => {
 
   it('is true once the number is too long for the country', () => {
     expect(isPhoneClearlyWrong('07911 1234567890', 'GB')).toBe(true)
+  })
+
+  it("is true as soon as another country's calling code is complete", () => {
+    expect(isPhoneClearlyWrong('+47', 'GB')).toBe(true)
+    expect(isPhoneClearlyWrong('+92 3', 'GB')).toBe(true)
+    expect(isPhoneClearlyWrong('0092', 'GB')).toBe(true)
+  })
+
+  it('is false while the calling code is incomplete or matches the country', () => {
+    expect(isPhoneClearlyWrong('+4', 'GB')).toBe(false)
+    expect(isPhoneClearlyWrong('+44 79', 'GB')).toBe(false)
+    expect(isPhoneClearlyWrong('0044 79', 'GB')).toBe(false)
   })
 
   it('is true for characters a phone number never contains', () => {

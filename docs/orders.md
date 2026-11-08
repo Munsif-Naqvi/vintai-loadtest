@@ -37,11 +37,11 @@ Google's address-recognition check never blocks or delays checkout — it's pure
 
 Country must be selected before the phone field is meaningfully validated (the UI enforces this ordering deliberately). Validation is country-aware via `libphonenumber-js`, and the stored value is normalized to E.164 — never a raw, unnormalized string, and never validated with a generic regex.
 
-The selected country supplies the calling code (shown beside the field), so the buyer never types it: `7911 123456`, `07911 123456` and `+44 7911 123456` all save as `+447911123456`. The field deliberately has no explanatory text; the placeholder is a real mobile example in that country's local format (from `libphonenumber-js` example data).
+The selected country supplies the calling code (shown beside the field), so the buyer never types it: `7911 123456`, `07911 123456` and `+44 7911 123456` all save as `+447911123456`. The number must belong to the selected country: a valid number from another country (e.g. `+92 300 1234567` with the UK selected) is rejected, by the checkout and by `shippingSchema` on the server. Matching is by calling code, so Jersey, Guernsey and Isle of Man numbers (`+44`) are accepted for the UK. No two supported countries share a calling code. The field deliberately has no explanatory text; the placeholder is a real mobile example in that country's local format (from `libphonenumber-js` example data).
 
 The checkout validates while the buyer types:
 - **Valid:** shown immediately, with a check mark and a success border. Colour alone isn't enough, and the focus outline is already green.
-- **Invalid:** shown once the number is clearly wrong (too long, or containing characters a phone number never has), when the buyer leaves the field, or after a one-second pause. It's never shown on the first keystroke.
+- **Invalid:** shown once the number is clearly wrong (another country's calling code, too long, or containing characters a phone number never has), when the buyer leaves the field, or after a one-second pause. It's never shown on the first keystroke.
 - **After the first error:** the field checks on every keystroke, both ways.
 
 Every failure shows one brief message, "This isn't a valid United Kingdom number." (with the selected country's name), with no reason and no example: the placeholder already shows the format. The server returns the same message (`getPhoneValidationErrorMessage` in `src/data/phone.ts`).
