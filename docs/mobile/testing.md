@@ -8,7 +8,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 
 [V] The web project uses Vitest (`vitest.config.ts`), and CI (`.github/workflows/ci.yml`) runs `tsc --noEmit`, lint with `--max-warnings=0`, `npm test` and `next build`. Server Action tests mock `@/lib/supabase/server`; 33 test files do so.
 
-[P] M1 requires:
+[V] Met in M1 (verified in M1.12): the full suite passes, including the original tests unchanged; tests below are implemented except where marked. M1 requires:
 - **All existing tests pass unchanged.** The Server Action wrappers keep calling `createClient()`, so the existing mocks still apply.
 - **Unit tests for each new core function**, mirroring the existing per-action tests: success, each error message, and that role, verification and ownership checks run inside the core.
 - **Grading concurrency and idempotency tests** (mock Supabase, like `src/features/grading-jobs/validation/capture-grading-job-media*.test.ts`):
@@ -27,7 +27,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 
 ## 2. Mobile API Tests (M1)
 
-For every `/api/mobile/*` route (`api-contract.md`) [P]:
+For every `/api/mobile/*` route (`api-contract.md`). [V] Implemented in `src/features/*/validation/mobile-*-routes.test.ts`, except the items marked [A] below, which need a live Supabase project (staging) and can't be checked with mocks:
 
 - **Authentication:** missing, malformed, expired and signed-out tokens return 401. [A] The anon key and the service-role key used as Bearer tokens also return 401. Playback (#9) works without a token.
 - **Authorization:**

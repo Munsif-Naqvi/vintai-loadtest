@@ -2,7 +2,7 @@
 
 The VintAI mobile app: a React Native + Expo client for suppliers and resellers. It is a second client of the existing VintAI platform, not a separate implementation of it. The web app (repository root) remains the primary product interface and the owner of every business rule.
 
-> **Status: planning and project structure only.** No mobile application code, dependencies or native project exist yet. Everything described here as the mobile stack or mobile API is the approved design, not working software. Read [`docs/mobile/`](../docs/mobile/) before writing any mobile code.
+> **Status: backend done (M1); app not started.** The server side is implemented and tested: the Bearer auth helper, the shared core functions, and all 14 `/api/mobile/*` routes (see [`docs/mobile/api-contract.md`](../docs/mobile/api-contract.md)). No mobile application code, dependencies or native project exist yet. Everything described here as the mobile stack is the approved design, not working software, and native work starts only after M0. Read [`docs/mobile/`](../docs/mobile/) before writing any mobile code.
 
 Statements in the mobile docs are tagged:
 
@@ -90,6 +90,7 @@ There is no `package.json` yet either. Dependencies are pinned and installed at 
 
 | Document | Covers |
 |---|---|
+| [`docs/mobile/m1-summary.md`](../docs/mobile/m1-summary.md) | **Start here:** what M1 built, where it lives, and why |
 | [`docs/mobile/architecture.md`](../docs/mobile/architecture.md) | Principles, reuse boundaries, shared-code boundary, backend and auth architecture, repository isolation |
 | [`docs/mobile/api-contract.md`](../docs/mobile/api-contract.md) | The 14 planned `/api/mobile/*` endpoints and the direct-Supabase operations |
 | [`docs/mobile/native-integrations.md`](../docs/mobile/native-integrations.md) | Pinned versions, WHIP/WHEP livestreaming, grading frame capture, PaymentSheet, the M0 gate |
