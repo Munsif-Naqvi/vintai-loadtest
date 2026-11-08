@@ -1,7 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getStripeClient } from '@/lib/stripe/client'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import type { InventoryClaimOutcome } from '@/features/orders/types'
+import type { ConfirmPaidOutcome, InventoryClaimOutcome } from '@/features/orders/types'
+
+type StripeClient = ReturnType<typeof getStripeClient>
+type ServiceClient = ReturnType<typeof createServiceRoleClient>
+
+// 'unresolved' answers Stripe with a 500, so it redelivers the event
+// (retries for up to 3 days). Redelivery is safe: the claim returns
+// 'already_claimed' for an order that already holds its stock, and capture
+// reuses the same idempotency key.
+type Settlement = 'settled' | 'unresolved'
 
 // Stripe calls this server-to-server with no user session, so the order
 // RPCs are SECURITY DEFINER and called with the service role. Signature
@@ -12,6 +21,11 @@ import type { InventoryClaimOutcome } from '@/features/orders/types'
 // - An order is marked Paid only once capture is positively confirmed. A
 //   throwing capture() may still have succeeded, so the PaymentIntent is
 //   re-fetched first and nothing is done while it's ambiguous.
+// - Anything left unsettled (capture outcome unknown, Stripe or the
+//   database unreachable, a crash) is retried through Stripe's redelivery.
+//   A redelivered authorization for an order that already claimed its
+//   stock returns 'already_claimed': no second decrement, and capture
+//   resumes from the PaymentIntent's real state (see recoverClaimedPayment).
 // - mark_order_payment_failed() never fails an order that has claimed
 //   inventory, so a late payment_failed can't override a capture in
 //   progress. payment_intent.canceled releases a claimed order instead.
@@ -62,31 +76,9 @@ export async function POST(request: NextRequest) {
       | undefined
 
     if (outcome === 'claimed') {
-      try {
-        await stripe.paymentIntents.capture(
-          paymentIntent.id,
-          {},
-          { idempotencyKey: `capture_${paymentIntent.id}` }
-        )
-
-        const { error: confirmError } = await supabase.rpc('confirm_order_paid', {
-          p_stripe_payment_intent_id: paymentIntent.id,
-        })
-
-        if (confirmError) {
-          console.error(
-            `confirm_order_paid failed for PaymentIntent ${paymentIntent.id} after a successful capture — payment succeeded but the order was not marked Paid:`,
-            confirmError
-          )
-        }
-      } catch (captureError) {
-        console.error(
-          `Capture call errored for PaymentIntent ${paymentIntent.id} — checking authoritative state before taking any action:`,
-          captureError
-        )
-
-        await reconcileAmbiguousCapture(stripe, supabase, paymentIntent.id)
-      }
+      return settlementResponse(await captureAndConfirm(stripe, supabase, paymentIntent.id))
+    } else if (outcome === 'already_claimed') {
+      return settlementResponse(await recoverClaimedPayment(stripe, supabase, paymentIntent.id))
     } else if (outcome === 'insufficient_inventory') {
       try {
         await stripe.paymentIntents.cancel(paymentIntent.id)
@@ -98,6 +90,8 @@ export async function POST(request: NextRequest) {
       }
     } else if (outcome === 'not_pending') {
       await releaseHoldOnFailedOrder(stripe, paymentIntent.id)
+    } else if (outcome === 'already_paid') {
+      // A duplicate delivery after the order was confirmed: nothing to do.
     } else {
       // Never expected for a fresh delivery on a real order. 'not_found'
       // means money is authorized with no matching order. Logged so an
@@ -159,57 +153,160 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ received: true })
 }
 
+function settlementResponse(settlement: Settlement) {
+  return settlement === 'settled'
+    ? NextResponse.json({ received: true })
+    : NextResponse.json({ error: 'Payment not settled yet.' }, { status: 500 })
+}
+
+// Captures a claimed order's payment and marks it Paid. The idempotency key
+// is fixed per PaymentIntent, so a retry (redelivery, recovery) is the same
+// request to Stripe and can never capture twice.
+async function captureAndConfirm(
+  stripe: StripeClient,
+  supabase: ServiceClient,
+  paymentIntentId: string
+): Promise<Settlement> {
+  try {
+    await stripe.paymentIntents.capture(
+      paymentIntentId,
+      {},
+      { idempotencyKey: `capture_${paymentIntentId}` }
+    )
+  } catch (captureError) {
+    console.error(
+      `Capture call errored for PaymentIntent ${paymentIntentId} — checking authoritative state before taking any action:`,
+      captureError
+    )
+    return reconcileAmbiguousCapture(stripe, supabase, paymentIntentId)
+  }
+
+  return confirmPaid(supabase, paymentIntentId)
+}
+
+// Only called after Stripe confirmed the capture. If the database call
+// fails, the order stays Pending with its stock claimed; redelivery
+// reaches recoverClaimedPayment, sees 'succeeded' and confirms again.
+async function confirmPaid(supabase: ServiceClient, paymentIntentId: string): Promise<Settlement> {
+  const { data, error } = await supabase.rpc('confirm_order_paid', {
+    p_stripe_payment_intent_id: paymentIntentId,
+  })
+
+  if (error) {
+    console.error(
+      `confirm_order_paid failed for PaymentIntent ${paymentIntentId} after a confirmed capture — payment succeeded but the order is not Paid yet; Stripe will redeliver:`,
+      error
+    )
+    return 'unresolved'
+  }
+
+  const outcome = (Array.isArray(data) ? data[0]?.outcome : undefined) as ConfirmPaidOutcome | undefined
+  if (outcome === 'invalid_state' || outcome === 'not_found') {
+    // Captured, but the order isn't Pending (or is gone). Retrying can't
+    // change that, so it's logged for manual reconciliation.
+    console.error(
+      `confirm_order_paid returned "${outcome}" for captured PaymentIntent ${paymentIntentId} — manual reconciliation required.`
+    )
+  }
+
+  return 'settled'
+}
+
+// A definitive capture failure (the PaymentIntent is canceled and can never
+// be captured): give the claimed stock back and fail the order. The RPC
+// only acts on a Pending order that holds stock, so it releases once.
+async function releaseClaim(supabase: ServiceClient, paymentIntentId: string): Promise<Settlement> {
+  const { error } = await supabase.rpc('release_inventory_and_fail_order', {
+    p_stripe_payment_intent_id: paymentIntentId,
+  })
+
+  if (error) {
+    console.error(
+      `release_inventory_and_fail_order failed for PaymentIntent ${paymentIntentId} after a definitive capture failure; Stripe will redeliver:`,
+      error
+    )
+    return 'unresolved'
+  }
+
+  return 'settled'
+}
+
 // Only called when capture() threw and the outcome is unknown. Acts only
 // on a definitive 'succeeded' or 'canceled'; anything else (including a
-// failed retrieve) is logged for manual reconciliation and left alone,
-// since guessing either way risks capturing without inventory or the
-// reverse.
+// failed retrieve) releases nothing and confirms nothing, since guessing
+// either way risks capturing without inventory or the reverse. It stays
+// unresolved, so Stripe redelivers and recoverClaimedPayment tries again.
 async function reconcileAmbiguousCapture(
-  stripe: ReturnType<typeof getStripeClient>,
-  supabase: ReturnType<typeof createServiceRoleClient>,
+  stripe: StripeClient,
+  supabase: ServiceClient,
   paymentIntentId: string
-): Promise<void> {
+): Promise<Settlement> {
   let authoritativeStatus: string
   try {
     const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId)
     authoritativeStatus = paymentIntent.status
   } catch (retrieveError) {
     console.error(
-      `Could not retrieve authoritative state for PaymentIntent ${paymentIntentId} after a capture error — manual reconciliation required. Order remains Pending, inventory remains claimed, no action taken:`,
+      `Could not retrieve authoritative state for PaymentIntent ${paymentIntentId} after a capture error. Order remains Pending, inventory remains claimed, no action taken; Stripe will redeliver:`,
       retrieveError
     )
-    return
+    return 'unresolved'
   }
 
   if (authoritativeStatus === 'succeeded') {
-    const { error: confirmError } = await supabase.rpc('confirm_order_paid', {
-      p_stripe_payment_intent_id: paymentIntentId,
-    })
-    if (confirmError) {
-      console.error(
-        `confirm_order_paid failed for PaymentIntent ${paymentIntentId} after reconciling a confirmed capture success:`,
-        confirmError
-      )
-    }
-    return
+    return confirmPaid(supabase, paymentIntentId)
   }
 
   if (authoritativeStatus === 'canceled') {
-    const { error: releaseError } = await supabase.rpc('release_inventory_and_fail_order', {
-      p_stripe_payment_intent_id: paymentIntentId,
-    })
-    if (releaseError) {
-      console.error(
-        `release_inventory_and_fail_order failed for PaymentIntent ${paymentIntentId} after reconciling a confirmed capture failure — manual intervention required:`,
-        releaseError
-      )
-    }
-    return
+    return releaseClaim(supabase, paymentIntentId)
   }
 
   console.error(
-    `Ambiguous PaymentIntent state after a capture error: ${paymentIntentId} is "${authoritativeStatus}" — not a definitive success or failure. Manual reconciliation required. Order remains Pending, inventory remains claimed, no action taken.`
+    `Ambiguous PaymentIntent state after a capture error: ${paymentIntentId} is "${authoritativeStatus}" — not a definitive success or failure. Order remains Pending, inventory remains claimed, no action taken; Stripe will redeliver.`
   )
+  return 'unresolved'
+}
+
+// The claim RPC returned 'already_claimed': this order holds its stock but
+// isn't Paid yet (an earlier delivery crashed, timed out or couldn't reach
+// Stripe or the database). Nothing is claimed again; the live PaymentIntent
+// says where the earlier attempt got to.
+async function recoverClaimedPayment(
+  stripe: StripeClient,
+  supabase: ServiceClient,
+  paymentIntentId: string
+): Promise<Settlement> {
+  let status: string
+  try {
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId)
+    status = paymentIntent.status
+  } catch (retrieveError) {
+    console.error(
+      `Could not retrieve PaymentIntent ${paymentIntentId} to recover a claimed order; Stripe will redeliver:`,
+      retrieveError
+    )
+    return 'unresolved'
+  }
+
+  if (status === 'succeeded') {
+    // Captured earlier; only the confirmation was lost.
+    return confirmPaid(supabase, paymentIntentId)
+  }
+
+  if (status === 'canceled') {
+    return releaseClaim(supabase, paymentIntentId)
+  }
+
+  if (status === 'requires_capture') {
+    // Not captured yet (or the earlier attempt never reached Stripe):
+    // capture with the same idempotency key as the original attempt.
+    return captureAndConfirm(stripe, supabase, paymentIntentId)
+  }
+
+  console.error(
+    `PaymentIntent ${paymentIntentId} is "${status}" for a claimed, Pending order — not capturable and not final. No action taken; Stripe will redeliver.`
+  )
+  return 'unresolved'
 }
 
 // The claim RPC returned 'not_pending': the order is past Pending but not
@@ -221,7 +318,7 @@ async function reconcileAmbiguousCapture(
 // still releases the hold when the authorization expires. Any other state
 // (a duplicate delivery after capture or cancel) needs nothing.
 async function releaseHoldOnFailedOrder(
-  stripe: ReturnType<typeof getStripeClient>,
+  stripe: StripeClient,
   paymentIntentId: string
 ): Promise<void> {
   let status: string

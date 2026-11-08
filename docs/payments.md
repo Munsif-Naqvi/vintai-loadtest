@@ -10,7 +10,7 @@ Stripe architecture, the manual-capture flow, GBP handling, and how payment inte
 
 1. **Checkout** — `initiatePurchase()` creates the manual-capture PaymentIntent and a `Pending` order row. No inventory has moved yet.
 2. **Authorization succeeds** — Stripe fires `payment_intent.amount_capturable_updated`. This is a **webhook-driven event**, not something the checkout page itself waits on or triggers directly.
-3. **Inventory claim** — the webhook calls `claim_inventory_for_payment_intent()`, an atomic RPC. This is the actual moment `available_quantity` is decremented — not at checkout-form submission, not at PaymentIntent creation. Outcome is either `claimed` or `insufficient_inventory`.
+3. **Inventory claim** — the webhook calls `claim_inventory_for_payment_intent()`, an atomic RPC. This is the actual moment `available_quantity` is decremented — not at checkout-form submission, not at PaymentIntent creation. For a Pending order the outcome is `claimed`, `insufficient_inventory`, or `already_claimed` when this order already holds its stock (see "Duplicate Deliveries and Crash Recovery").
 4. **On `claimed`** — the webhook calls `stripe.paymentIntents.capture()` (actually charging the card), then `confirm_order_paid()` to move the order to `Paid`.
 5. **On `insufficient_inventory`** (lost the race to a faster buyer) — the webhook **cancels** the PaymentIntent (releasing the hold; the buyer is never charged), and the claim RPC itself transitions the order to `Payment Failed`. The order row is **never deleted** — it remains a complete, auditable record of a purchase attempt that didn't succeed, exactly like any other `Payment Failed` order.
 6. **`payment_intent.payment_failed`** maps to `mark_order_payment_failed()`, which fails a Pending order **only if it hasn't claimed inventory** (`orders.inventory_claimed_at` is null). Once an order has claimed, the capture path owns its outcome. **`payment_intent.canceled`** calls the same RPC first. If that changes nothing, it calls `release_inventory_and_fail_order()`, which only acts on a Pending order that *has* claimed: a cancelled PaymentIntent can never be captured, so the claimed stock goes back. Each RPC is a no-op for any other state, so our own `cancel()` calls echoing back as `canceled` events are harmless.
@@ -44,7 +44,44 @@ Pending orders claimed before migration `20261030120000_payment_failed_after_cla
 
 ## Handling Genuine Ambiguity — Do Not Assume Success or Failure
 
-If the `capture()` call itself throws, that does **not** necessarily mean the charge failed — a network/timeout error can occur after Stripe has already processed the request successfully. The handler does not guess in either direction: it calls `reconcileAmbiguousCapture()`, which retrieves the PaymentIntent's **authoritative state directly from Stripe** and only then decides what to do. If that state is still ambiguous, the handler takes **no destructive action at all** rather than risk marking a genuinely-paid order as failed (or vice versa). This exact pattern — verify against the source of truth before acting on an error you can't fully interpret — should be the model for any future payment-adjacent error handling here.
+If the `capture()` call itself throws, that does **not** necessarily mean the charge failed — a network/timeout error can occur after Stripe has already processed the request successfully. The handler does not guess in either direction: it calls `reconcileAmbiguousCapture()`, which retrieves the PaymentIntent's **authoritative state directly from Stripe** and only then decides what to do. If that state is still ambiguous, the handler takes **no destructive action at all** rather than risk marking a genuinely-paid order as failed (or vice versa). It answers 500 so Stripe redelivers, and the redelivery resumes safely (see "Duplicate Deliveries and Crash Recovery"). This exact pattern — verify against the source of truth before acting on an error you can't fully interpret — should be the model for any future payment-adjacent error handling here.
+
+## Duplicate Deliveries and Crash Recovery
+
+Stripe delivers each event at least once. PostgreSQL and Stripe can't share a transaction, so a delivery can stop between steps: after the claim, during capture, or after capture but before `confirm_order_paid()`. The design makes every redelivery safe and uses Stripe's own redelivery to finish the job.
+
+**The claim is idempotent per order.** `orders.inventory_claimed_at` is the authoritative marker. It's stamped in the same transaction that decrements stock, after the order row is locked (`FOR UPDATE`). `claim_inventory_for_payment_intent()` returns:
+
+| Outcome | When | Stock |
+|---|---|---|
+| `claimed` | Pending, not yet claimed, enough stock | decremented once; `inventory_claimed_at` set |
+| `already_claimed` | Pending, already claimed | unchanged |
+| `already_paid` | Paid | unchanged |
+| `not_pending` | Payment Failed, Shipped, Completed | unchanged |
+| `insufficient_inventory` | Pending, not claimed, not enough stock | unchanged; order becomes Payment Failed |
+| `not_found` | no order for the PaymentIntent | unchanged |
+
+Two concurrent deliveries are serialized by the row lock; the second gets `already_claimed`. Migration `20261108120000_claim_inventory_already_claimed.sql` added `already_claimed`; before it, a repeated delivery for a claimed, still-Pending order decremented stock again.
+
+**Capture resumes from Stripe's state.** On `already_claimed` the webhook retrieves the PaymentIntent (`recoverClaimedPayment`):
+- `succeeded`: capture already happened; it confirms the order as Paid.
+- `requires_capture`: it captures with the **same idempotency key** as the first attempt (`capture_<PaymentIntent id>`), so Stripe treats it as the same request and can never capture twice. Then it confirms.
+- `canceled`: the capture can never happen (definitive failure). `release_inventory_and_fail_order()` returns the stock and fails the order. It only acts on a Pending order that holds stock, so stock comes back exactly once.
+- anything else: it does nothing yet.
+
+**Unsettled means 500.** When a capture fails, the webhook retrieves the PaymentIntent before deciding (`reconcileAmbiguousCapture`): `succeeded` confirms, `canceled` releases. Anything else is not settled yet, along with a failed Stripe retrieve or a failed database call. In all those cases the webhook answers **500**, so Stripe redelivers (it retries for up to 3 days), and the next delivery takes the `already_claimed` path. A timeout is never treated as a failed capture, and stock is never released while the outcome is unknown.
+
+How each crash point recovers:
+
+| Process stops… | Stripe sees | Next delivery |
+|---|---|---|
+| after the claim, before capture | no 2xx, so it redelivers | `already_claimed` → `requires_capture` → capture (same key) → Paid |
+| during capture (outcome unknown) | 500 or no response | `already_claimed` → reads the real state → Paid, or released if canceled |
+| after capture, before `confirm_order_paid()` | no 2xx (or 500 if the confirm failed) | `already_claimed` → `succeeded` → Paid, no second capture |
+
+If redelivery is exhausted, the authorization expires after about 7 days. Stripe then sends `payment_intent.canceled`, which releases a claimed order's stock and marks it Payment Failed.
+
+**Deploy order:** apply `20261108120000_claim_inventory_already_claimed.sql` (which needs `20261030120000_payment_failed_after_claim.sql`) **before** deploying the webhook that answers 500 for unsettled payments. Against the old claim function, each redelivery would claim stock again.
 
 ## Troubleshooting: Order Stuck in `Pending`
 
