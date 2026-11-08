@@ -60,32 +60,10 @@ export function isPhoneClearlyWrong(phone: string, countryCode: string): boolean
   }
 }
 
-// Plain language; never exposes library error codes. With the number, says
-// why it failed (too short / too long) where the library can tell; both
-// forms end with an example for the country.
-export function getPhoneValidationErrorMessage(countryCode: string, phone?: string): string {
-  const name = getCountryName(countryCode) ?? 'the selected country'
-  const example = getPhoneExample(countryCode)
-  // Non-breaking spaces keep the example on one line when the message wraps.
-  const exampleSuffix = example ? ` For example: ${example.replace(/ /g, '\u00A0')}.` : ''
-
-  let lengthProblem: string | undefined
-  if (phone) {
-    try {
-      lengthProblem = validatePhoneNumberLength(phone, countryCode as CountryCode)
-    } catch {
-      lengthProblem = undefined
-    }
-  }
-
-  if (lengthProblem === 'TOO_SHORT') {
-    return `This number is too short for ${name}.${exampleSuffix}`
-  }
-  if (lengthProblem === 'TOO_LONG') {
-    return `This number is too long for ${name}.${exampleSuffix}`
-  }
-  if (phone) {
-    return `This isn't a valid ${name} phone number.${exampleSuffix}`
-  }
-  return `Enter a valid phone number for ${name}.${exampleSuffix}`
+// Deliberately brief: one message for every failure, with no reason or
+// example (the field's placeholder shows the format). Never exposes
+// library error codes.
+export function getPhoneValidationErrorMessage(countryCode: string): string {
+  const name = getCountryName(countryCode)
+  return name ? `This isn't a valid ${name} number.` : "This isn't a valid phone number."
 }

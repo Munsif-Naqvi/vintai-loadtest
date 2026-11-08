@@ -44,7 +44,7 @@ The checkout validates while the buyer types:
 - **Invalid:** shown once the number is clearly wrong (too long, or containing characters a phone number never has), when the buyer leaves the field, or after a one-second pause. It's never shown on the first keystroke.
 - **After the first error:** the field checks on every keystroke, both ways.
 
-Error messages say why the number failed where the library can tell (too short or too long) and include the example. The server returns the same messages (`getPhoneValidationErrorMessage` in `src/data/phone.ts`).
+Every failure shows one brief message, "This isn't a valid United Kingdom number." (with the selected country's name), with no reason and no example: the placeholder already shows the format. The server returns the same message (`getPhoneValidationErrorMessage` in `src/data/phone.ts`).
 
 ## Shipping Terminology
 

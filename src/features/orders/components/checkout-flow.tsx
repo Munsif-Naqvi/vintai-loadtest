@@ -113,7 +113,7 @@ export function CheckoutFlow({
       return
     }
     const timer = setTimeout(() => {
-      setPhoneError(getPhoneValidationErrorMessage(shipping.country, shipping.phone))
+      setPhoneError(getPhoneValidationErrorMessage(shipping.country))
       setPhoneCheckedLive(true)
     }, PHONE_PAUSE_MS)
     return () => clearTimeout(timer)
@@ -123,8 +123,8 @@ export function CheckoutFlow({
   // wrong, the buyer pauses (see the effect below) or leaves the field, so
   // nobody is shown red while still typing. Local hint only; the server
   // validates again.
-  function showPhoneError(phone: string) {
-    setPhoneError(getPhoneValidationErrorMessage(shipping.country, phone))
+  function showPhoneError() {
+    setPhoneError(getPhoneValidationErrorMessage(shipping.country))
     setPhoneCheckedLive(true)
   }
 
@@ -133,13 +133,13 @@ export function CheckoutFlow({
     if (!value || isPhoneValidForCountry(value, shipping.country)) {
       setPhoneError(null)
     } else if (phoneCheckedLive || isPhoneClearlyWrong(value, shipping.country)) {
-      showPhoneError(value)
+      showPhoneError()
     }
   }
 
   function handlePhoneBlur() {
     if (shipping.phone && !isPhoneValidForCountry(shipping.phone, shipping.country)) {
-      showPhoneError(shipping.phone)
+      showPhoneError()
     }
   }
 

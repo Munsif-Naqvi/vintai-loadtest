@@ -44,7 +44,7 @@ export const shippingSchema = z.object({
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['phone'],
-        message: getPhoneValidationErrorMessage(data.country, data.phone),
+        message: getPhoneValidationErrorMessage(data.country),
       })
       return z.NEVER
     }
@@ -57,7 +57,7 @@ export const shippingSchema = z.object({
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['phone'],
-        message: getPhoneValidationErrorMessage(data.country, data.phone),
+        message: getPhoneValidationErrorMessage(data.country),
       })
       return z.NEVER
     }

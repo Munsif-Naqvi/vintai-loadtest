@@ -81,29 +81,14 @@ describe('normalizePhoneToE164', () => {
 })
 
 describe('getPhoneValidationErrorMessage', () => {
-  it('uses the plain country name, not the ISO code or library internals', () => {
-    expect(getPhoneValidationErrorMessage('GB')).toBe(
-      'Enter a valid phone number for United Kingdom. For example: 07400\u00A0123456.'
-    )
-    expect(getPhoneValidationErrorMessage('FR')).toBe(
-      'Enter a valid phone number for France. For example: 06\u00A012\u00A034\u00A056\u00A078.'
-    )
+  it('is one brief message with the plain country name, not the ISO code', () => {
+    expect(getPhoneValidationErrorMessage('GB')).toBe("This isn't a valid United Kingdom number.")
+    expect(getPhoneValidationErrorMessage('FR')).toBe("This isn't a valid France number.")
   })
 
-  it('says when the number is too short or too long, with an example', () => {
-    expect(getPhoneValidationErrorMessage('GB', '0791')).toBe(
-      'This number is too short for United Kingdom. For example: 07400\u00A0123456.'
-    )
-    expect(getPhoneValidationErrorMessage('GB', '07911 1234567890')).toBe(
-      'This number is too long for United Kingdom. For example: 07400\u00A0123456.'
-    )
-  })
-
-  it('says the number is not valid when its length is fine but the digits are not a real number', () => {
-    // 8 digits is a valid Norwegian length, but 1xxx xxxx isn't an allocated range.
-    expect(getPhoneValidationErrorMessage('NO', '12345678')).toBe(
-      "This isn't a valid Norway phone number. For example: 40\u00A061\u00A023\u00A045."
-    )
+  it('never explains the reason or gives an example (deliberately discreet)', () => {
+    const message = getPhoneValidationErrorMessage('DE')
+    expect(message).not.toMatch(/short|long|example|\d/i)
   })
 
   it('never exposes library-internal terminology (ParseError, numbering-plan jargon)', () => {
@@ -112,8 +97,7 @@ describe('getPhoneValidationErrorMessage', () => {
   })
 
   it('falls back gracefully for an unknown code rather than crashing', () => {
-    expect(() => getPhoneValidationErrorMessage('ZZ')).not.toThrow()
-    expect(() => getPhoneValidationErrorMessage('ZZ', '123')).not.toThrow()
+    expect(getPhoneValidationErrorMessage('ZZ')).toBe("This isn't a valid phone number.")
   })
 })
 
