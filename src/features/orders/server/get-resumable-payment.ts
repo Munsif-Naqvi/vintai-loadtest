@@ -17,14 +17,21 @@ import type { OrderStatus } from '../types'
 //
 // A client secret is returned only for the order's own buyer, only while
 // the order is Pending, only when the PaymentIntent matches the order
-// (buyer, listing, amount, GBP, manual capture), and only in a state the
-// buyer can still pay from. Callers must send it with no-store and never
-// log it; this module never logs it either.
+// (buyer, listing, amount, GBP, manual capture), only in a state the buyer
+// can still pay from, and only if no payment attempt on it has failed. A
+// failed checkout is terminal: the buyer starts a new one (new order, new
+// PaymentIntent). Callers must send it with no-store and never log it;
+// this module never logs it either.
 
 // The allowlisted payment fields, as the mobile contract returns them.
 export interface ResumablePayment {
   orderStatus: OrderStatus
   resumable: boolean
+  // True when this PaymentIntent already had a payment attempt that failed
+  // (e.g. a declined card) while the order is still Pending, because the
+  // payment_failed webhook hasn't been processed yet. Not part of the
+  // mobile contract; the web page uses it to show the failure right away.
+  paymentAttemptFailed?: boolean
   // Only when resumable.
   clientSecret?: string
   // Pence, as Stripe holds it.
@@ -55,6 +62,18 @@ const RESUMABLE_STATES: ReadonlySet<Stripe.PaymentIntent.Status> = new Set([
   'requires_confirmation',
   'requires_action',
 ])
+
+// requires_payment_method is both "never attempted" and "the last attempt
+// failed": a declined PaymentIntent returns to it. Stripe documents
+// latest_charge as null until confirmation is attempted, and it isn't
+// cleared afterwards, so a charge means an attempt happened (and, in a
+// resumable state, didn't succeed). last_payment_error covers failures
+// that create no charge (e.g. failed authentication); Stripe clears it if
+// the PaymentIntent is updated, which this app never does. Either one
+// means this PaymentIntent is finished for this order.
+function hasFailedPaymentAttempt(paymentIntent: Stripe.PaymentIntent): boolean {
+  return paymentIntent.latest_charge != null || paymentIntent.last_payment_error != null
+}
 
 interface BuyerOrder {
   id: string
@@ -136,6 +155,22 @@ export async function getResumablePayment(
     return {
       ok: true,
       payment: { orderStatus: order.status, resumable: false, amount, currency: STRIPE_CURRENCY },
+      summary,
+    }
+  }
+
+  if (hasFailedPaymentAttempt(paymentIntent)) {
+    // Declined or otherwise failed: never resumed, even before the
+    // payment_failed webhook marks the order Payment Failed.
+    return {
+      ok: true,
+      payment: {
+        orderStatus: order.status,
+        resumable: false,
+        paymentAttemptFailed: true,
+        amount,
+        currency: STRIPE_CURRENCY,
+      },
       summary,
     }
   }

@@ -26,6 +26,8 @@ A declined attempt doesn't end a PaymentIntent. It goes back to `requires_paymen
 
 Terminal orders are never revived and no status is added (there's no `Cancelled`, see `orders.md`). To try again, the buyer starts a new checkout, which creates a new order and a new PaymentIntent.
 
+**Resuming never hands out a failed PaymentIntent.** The web resume page (`/checkout/[orderId]`) and the mobile route (`GET /api/mobile/orders/:id/payment`) share `getResumablePayment()`. It returns a client secret only for the buyer's own Pending order, and only when the PaymentIntent has had no failed attempt: `latest_charge` and `last_payment_error` are both null. This check reads Stripe directly, so it holds even before the decline's webhook has been processed. Once the order is `Payment Failed`, Stripe isn't consulted at all. The buyer starts a new checkout: a new order and a new PaymentIntent.
+
 The web checkout form (`checkout-form.tsx`) doesn't offer the doomed retry. If `confirmPayment()` fails because of a real payment attempt (`card_error`, or any error that carries a `last_payment_error`, such as failed 3DS), the form is replaced with the decline message. It then polls for the final `Payment Failed` status. Errors that involve no payment attempt (for example an incomplete card number or a network error) leave the form open to try again, since no `payment_failed` is sent for those. The mobile client should do the same, or at least rely on step 3.
 
 Event order is not guaranteed. The retry's `amount_capturable_updated` can be processed **before** the decline's `payment_failed`, or the two can run at the same time:

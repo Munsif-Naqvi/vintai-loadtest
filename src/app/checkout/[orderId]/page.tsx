@@ -49,11 +49,18 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
 
   const { payment, summary } = result
 
-  // Already resolved: show the outcome without mounting Stripe Elements.
-  if (payment.orderStatus === 'Paid' || payment.orderStatus === 'Payment Failed') {
+  // Already resolved: show the outcome without mounting Stripe Elements. A
+  // failed payment attempt shows as Payment Failed straight away; the
+  // webhook marks the order so shortly after, and the buyer starts a new
+  // checkout either way.
+  if (
+    payment.orderStatus === 'Paid' ||
+    payment.orderStatus === 'Payment Failed' ||
+    payment.paymentAttemptFailed
+  ) {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4">
-        <OrderResultDisplay status={payment.orderStatus} />
+        <OrderResultDisplay status={payment.orderStatus === 'Paid' ? 'Paid' : 'Payment Failed'} />
         <Link
           href="/listings"
           className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"

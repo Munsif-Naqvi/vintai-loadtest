@@ -230,7 +230,7 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
    - `amount === toStripeAmount(order.total_price)`
    - `currency === 'gbp'`
    - `capture_method === 'manual'`
-5. **Return `clientSecret` only** if the PaymentIntent status is `requires_payment_method`, `requires_confirmation` or `requires_action`.
+5. **Return `clientSecret` only** if the PaymentIntent status is `requires_payment_method`, `requires_confirmation` or `requires_action` **and no payment attempt on it has failed**: `latest_charge` and `last_payment_error` are both null. A declined PaymentIntent returns to `requires_payment_method`, so the status alone can't tell "never attempted" from "declined". Stripe documents `latest_charge` as null until confirmation is attempted; `last_payment_error` covers failures that create no charge. A failed attempt returns `{ orderStatus: 'Pending', resumable: false }` with no secret, even before the `payment_failed` webhook marks the order `Payment Failed`. The app keeps polling until it does, then sends the buyer to a new checkout. A failed checkout is never resumed.
 6. If it is `requires_capture` / `processing`, return `{ resumable: false }`; the app polls the order status (the webhook decides the outcome). If it is `succeeded` / `canceled`, return `{ resumable: false }` plus the current order status.
 7. `no-store`; never log the secret; send no other PaymentIntent fields.
 
