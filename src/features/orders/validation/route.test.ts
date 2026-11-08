@@ -19,6 +19,7 @@ function makeStripe(options: {
   captureImpl?: () => Promise<unknown>
   cancelImpl?: () => Promise<unknown>
   retrieveImpl?: () => Promise<unknown>
+  chargesListImpl?: () => Promise<unknown>
 } = {}) {
   return {
     webhooks: { constructEvent: vi.fn().mockReturnValue(options.event ?? { type: 'unhandled.event' }) },
@@ -27,6 +28,8 @@ function makeStripe(options: {
       cancel: options.cancelImpl ?? vi.fn().mockResolvedValue({}),
       retrieve: options.retrieveImpl ?? vi.fn().mockResolvedValue({ status: 'succeeded' }),
     },
+    // Default: no earlier failed attempt (a clean purchase).
+    charges: { list: options.chargesListImpl ?? vi.fn().mockResolvedValue({ data: [] }) },
   }
 }
 
@@ -529,6 +532,7 @@ function makeStatefulStripe(initialStatus: string, event: unknown) {
       cancel: vi.fn().mockResolvedValue({}),
       retrieve: vi.fn(async () => ({ status: pi.status })),
     },
+    charges: { list: vi.fn().mockResolvedValue({ data: [] }) },
   }
   return {
     pi,
@@ -713,6 +717,228 @@ describe('Duplicate deliveries and capture recovery (already_claimed)', () => {
     expect(stripe.paymentIntents.retrieve).not.toHaveBeenCalled()
     expect(consoleSpy).not.toHaveBeenCalled()
     consoleSpy.mockRestore()
+  })
+})
+
+// A PaymentIntent as Stripe keeps it across a decline and retries: every
+// attempt leaves a charge; a cancelled PaymentIntent rejects any further
+// confirmation. A successful retry is modelled clearing last_payment_error
+// (the worst case for detection: only the failed charge remains).
+function makeDeclineStripe() {
+  const pi = { id: 'pi_term', status: 'requires_payment_method', last_payment_error: null as unknown, charges: [] as Array<{ status: string }> }
+  let failNextChargesList = false
+  let failNextCancel = false
+  let eventType = ''
+  const stripe = {
+    webhooks: { constructEvent: vi.fn(() => ({ type: eventType, data: { object: { id: pi.id, last_payment_error: pi.last_payment_error } } })) },
+    paymentIntents: {
+      retrieve: vi.fn(async () => ({ id: pi.id, status: pi.status })),
+      capture: vi.fn(async () => {
+        if (pi.status !== 'requires_capture') throw new Error(`cannot capture a ${pi.status} PaymentIntent`)
+        pi.status = 'succeeded'
+        return { status: 'succeeded' }
+      }),
+      cancel: vi.fn(async () => {
+        if (failNextCancel) {
+          failNextCancel = false
+          throw new Error('Stripe unavailable')
+        }
+        if (!['requires_payment_method', 'requires_capture', 'requires_confirmation', 'requires_action'].includes(pi.status)) {
+          throw new Error(`cannot cancel a ${pi.status} PaymentIntent`)
+        }
+        pi.status = 'canceled'
+        return { status: 'canceled' }
+      }),
+    },
+    charges: {
+      list: vi.fn(async () => {
+        if (failNextChargesList) {
+          failNextChargesList = false
+          throw new Error('Stripe unavailable')
+        }
+        return { data: pi.charges.map((c) => ({ ...c })) }
+      }),
+    },
+  }
+  return {
+    pi,
+    stripe,
+    decline: () => {
+      pi.charges.push({ status: 'failed' })
+      pi.status = 'requires_payment_method'
+      pi.last_payment_error = { type: 'card_error', code: 'card_declined' }
+    },
+    // The buyer retries on the same PaymentIntent (e.g. inside PaymentSheet).
+    retry: () => {
+      if (pi.status === 'canceled') throw new Error('This PaymentIntent has been canceled; it can no longer be confirmed.')
+      pi.charges.push({ status: 'succeeded' })
+      pi.status = 'requires_capture'
+      pi.last_payment_error = null
+    },
+    deliver: async (type: string) => {
+      eventType = type
+      return (await POST(makeRequest('{}'))).status
+    },
+    failNextChargesList: () => (failNextChargesList = true),
+    failNextCancel: () => (failNextCancel = true),
+  }
+}
+
+// The order-payment RPCs, with the SQL guards (claim once; mark only a
+// Pending, unclaimed order; release only a claimed Pending order).
+function makeTerminalDb(stock = 10) {
+  const state = { stock, status: 'Pending', claimed: false }
+  const rpc = vi.fn((fn: string, _args: unknown) => {
+    let data: unknown = null
+    if (fn === 'mark_order_payment_failed') {
+      const updated = state.status === 'Pending' && !state.claimed
+      if (updated) state.status = 'Payment Failed'
+      data = [{ order_id: updated ? 'order-1' : null, updated }]
+    } else if (fn === 'claim_inventory_for_payment_intent') {
+      let outcome = 'claimed'
+      if (state.status === 'Paid') outcome = 'already_paid'
+      else if (state.status !== 'Pending') outcome = 'not_pending'
+      else if (state.claimed) outcome = 'already_claimed'
+      else {
+        state.stock -= 1
+        state.claimed = true
+      }
+      data = [{ order_id: 'order-1', outcome }]
+    } else if (fn === 'confirm_order_paid') {
+      const outcome = state.status === 'Pending' ? 'confirmed' : state.status === 'Paid' ? 'already_paid' : 'invalid_state'
+      if (outcome === 'confirmed') state.status = 'Paid'
+      data = [{ order_id: 'order-1', outcome }]
+    } else if (fn === 'release_inventory_and_fail_order') {
+      const released = state.status === 'Pending' && state.claimed
+      if (released) {
+        state.stock += 1
+        state.status = 'Payment Failed'
+      }
+      data = [{ order_id: released ? 'order-1' : null, released }]
+    }
+    return Promise.resolve({ data, error: null })
+  })
+  return { state, client: { rpc } }
+}
+
+describe('A decline is terminal: same-PaymentIntent retries and out-of-order events', () => {
+  function setup() {
+    const s = makeDeclineStripe()
+    const db = makeTerminalDb()
+    vi.mocked(getStripeClient).mockReturnValue(s.stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(db.client as any)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const rpcs = (fn: string) => db.client.rpc.mock.calls.filter((call) => call[0] === fn).length
+    return { s, db, rpcs }
+  }
+
+  it('in order: the decline fails the order and cancels the PaymentIntent, so a retry is rejected by Stripe', async () => {
+    const { s, db } = setup()
+
+    s.decline()
+    expect(await s.deliver('payment_intent.payment_failed')).toBe(200)
+
+    expect(db.state.status).toBe('Payment Failed')
+    expect(s.pi.status).toBe('canceled')
+    expect(s.stripe.paymentIntents.cancel).toHaveBeenCalledWith('pi_term', {}, { idempotencyKey: 'cancel_failed_order_pi_term' })
+    expect(() => s.retry()).toThrow(/canceled/)
+    expect(db.state.stock).toBe(10)
+  })
+
+  it("out of order: the retry's authorization arrives before the decline — nothing is claimed, the order fails, the hold is released", async () => {
+    const { s, db, rpcs } = setup()
+
+    s.decline()
+    s.retry() // succeeds at Stripe before our payment_failed is processed
+    expect(await s.deliver('payment_intent.amount_capturable_updated')).toBe(200)
+
+    expect(rpcs('claim_inventory_for_payment_intent')).toBe(0)
+    expect(s.stripe.paymentIntents.capture).not.toHaveBeenCalled()
+    expect(db.state).toEqual({ stock: 10, status: 'Payment Failed', claimed: false })
+    expect(s.pi.status).toBe('canceled')
+
+    // The late decline and the cancel's echo change nothing.
+    expect(await s.deliver('payment_intent.payment_failed')).toBe(200)
+    expect(await s.deliver('payment_intent.canceled')).toBe(200)
+    expect(db.state).toEqual({ stock: 10, status: 'Payment Failed', claimed: false })
+    expect(s.stripe.paymentIntents.cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it("decline processed between the retry's authorization and its event: hold released, the authorization claims nothing", async () => {
+    const { s, db, rpcs } = setup()
+
+    s.decline()
+    s.retry()
+    expect(await s.deliver('payment_intent.payment_failed')).toBe(200)
+    expect(s.pi.status).toBe('canceled') // the retry's hold is released
+
+    expect(await s.deliver('payment_intent.amount_capturable_updated')).toBe(200)
+    expect(db.state).toEqual({ stock: 10, status: 'Payment Failed', claimed: false })
+    expect(rpcs('confirm_order_paid')).toBe(0)
+    expect(s.stripe.paymentIntents.capture).not.toHaveBeenCalled()
+  })
+
+  it('a failure without a charge (e.g. failed authentication) still counts while last_payment_error is set', async () => {
+    const { s, db, rpcs } = setup()
+
+    s.pi.status = 'requires_capture'
+    s.pi.last_payment_error = { type: 'invalid_request_error', code: 'payment_intent_authentication_failure' }
+    expect(await s.deliver('payment_intent.amount_capturable_updated')).toBe(200)
+
+    expect(rpcs('claim_inventory_for_payment_intent')).toBe(0)
+    expect(db.state.status).toBe('Payment Failed')
+    expect(s.pi.status).toBe('canceled')
+  })
+
+  it('a clean purchase (no earlier failed attempt) is claimed, captured and Paid as before', async () => {
+    const { s, db } = setup()
+
+    s.retry() // first and only attempt
+    expect(await s.deliver('payment_intent.amount_capturable_updated')).toBe(200)
+
+    expect(db.state).toEqual({ stock: 9, status: 'Paid', claimed: true })
+    expect(s.stripe.charges.list).toHaveBeenCalledWith({ payment_intent: 'pi_term', limit: 100 })
+    expect(s.stripe.paymentIntents.cancel).not.toHaveBeenCalled()
+  })
+
+  it("Stripe can't be asked about earlier attempts: 500 and nothing claimed or failed; the redelivery proceeds", async () => {
+    const { s, db, rpcs } = setup()
+
+    s.retry()
+    s.failNextChargesList()
+    expect(await s.deliver('payment_intent.amount_capturable_updated')).toBe(500)
+    expect(db.client.rpc).not.toHaveBeenCalled()
+    expect(db.state).toEqual({ stock: 10, status: 'Pending', claimed: false })
+
+    expect(await s.deliver('payment_intent.amount_capturable_updated')).toBe(200)
+    expect(db.state.status).toBe('Paid')
+    expect(rpcs('claim_inventory_for_payment_intent')).toBe(1)
+  })
+
+  it("the decline's cancel fails: still acknowledged; a later retry's hold is cancelled through the not_pending path", async () => {
+    const { s, db } = setup()
+
+    s.decline()
+    s.failNextCancel()
+    expect(await s.deliver('payment_intent.payment_failed')).toBe(200)
+    expect(db.state.status).toBe('Payment Failed')
+    expect(s.pi.status).toBe('requires_payment_method') // not blocked at Stripe
+
+    s.retry()
+    expect(await s.deliver('payment_intent.amount_capturable_updated')).toBe(200)
+    expect(s.pi.status).toBe('canceled')
+    expect(db.state).toEqual({ stock: 10, status: 'Payment Failed', claimed: false })
+    expect(s.stripe.paymentIntents.capture).not.toHaveBeenCalled()
+  })
+
+  it('a duplicate payment_failed does not cancel again', async () => {
+    const { s } = setup()
+
+    s.decline()
+    await s.deliver('payment_intent.payment_failed')
+    await s.deliver('payment_intent.payment_failed')
+
+    expect(s.stripe.paymentIntents.cancel).toHaveBeenCalledTimes(1)
   })
 })
 

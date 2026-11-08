@@ -17,18 +17,18 @@ Stripe architecture, the manual-capture flow, GBP handling, and how payment inte
 
 ## Decline Then Retry on the Same PaymentIntent
 
-A declined attempt doesn't end a PaymentIntent. It goes back to `requires_payment_method`, and Stripe allows confirming it again with another card. Stripe's PaymentSheet on mobile offers that retry in the sheet by default. Our side treats a decline as final for the order:
+A declined attempt doesn't end a PaymentIntent on its own. It goes back to `requires_payment_method`, and Stripe allows confirming it again with another card; Stripe's PaymentSheet on mobile offers that retry in the sheet by default. **VintAI treats a decline as the end of that checkout**, whatever order Stripe's events arrive in:
 
-1. The decline sends `payment_intent.payment_failed`, and `mark_order_payment_failed()` moves the order `Pending → Payment Failed` (terminal).
-2. If the buyer retries anyway and it succeeds, `payment_intent.amount_capturable_updated` arrives for an order that is no longer Pending. `claim_inventory_for_payment_intent()` returns `not_pending` and moves no inventory.
-3. On `not_pending`, the webhook retrieves the live PaymentIntent. If it's `requires_capture`, the webhook **cancels** it, which releases the new hold so the buyer isn't charged. The cancel is best-effort: a failure is logged, and the hold is released anyway when the authorization expires. Any other state (`succeeded` or `canceled`) means a duplicate delivery for an order that's already settled, so nothing is done. A Shipped or Completed order always has a `succeeded` PaymentIntent.
-4. The buyer sees `Payment Failed`, which matches the money: nothing captured, no hold left.
+1. **The decline is processed** (`payment_intent.payment_failed`). `mark_order_payment_failed()` moves the order `Pending → Payment Failed`, and the webhook **cancels the PaymentIntent**. Stripe documents that after a cancel "any operations on the PaymentIntent fail with an error", so a retry in the sheet is refused by Stripe and no new hold is placed. The cancel is best-effort; if it fails, step 3 still catches a later authorization.
+2. **A retry authorizes before the decline is processed** (out of order). On `payment_intent.amount_capturable_updated`, before anything is claimed, the webhook asks Stripe for the PaymentIntent's charges (`charges.list({ payment_intent })`). A declined card always leaves a `failed` charge, and the event's `last_payment_error` covers failures that create no charge, such as failed authentication. If either shows an earlier failed attempt, the webhook calls `mark_order_payment_failed()` and cancels the PaymentIntent, which releases the retry's hold. No stock is claimed and nothing is captured. If Stripe can't be asked, the webhook answers 500 and claims nothing; Stripe redelivers.
+3. **A retry authorizes after the order already failed.** `claim_inventory_for_payment_intent()` returns `not_pending`. The webhook retrieves the PaymentIntent and, if it's `requires_capture`, cancels it to release the hold. Any other state (`succeeded` or `canceled`) means a duplicate delivery for an order that's already settled, so nothing is done.
+4. The buyer sees `Payment Failed`, which matches the money: nothing captured, no hold left. A late `payment_failed` for an order that's already failed is a no-op and doesn't cancel again.
 
 Terminal orders are never revived and no status is added (there's no `Cancelled`, see `orders.md`). To try again, the buyer starts a new checkout, which creates a new order and a new PaymentIntent.
 
 **Resuming never hands out a failed PaymentIntent.** The web resume page (`/checkout/[orderId]`) and the mobile route (`GET /api/mobile/orders/:id/payment`) share `getResumablePayment()`. It returns a client secret only for the buyer's own Pending order, and only when the PaymentIntent has had no failed attempt: `latest_charge` and `last_payment_error` are both null. This check reads Stripe directly, so it holds even before the decline's webhook has been processed. Once the order is `Payment Failed`, Stripe isn't consulted at all. The buyer starts a new checkout: a new order and a new PaymentIntent.
 
-The web checkout form (`checkout-form.tsx`) doesn't offer the doomed retry. If `confirmPayment()` fails because of a real payment attempt (`card_error`, or any error that carries a `last_payment_error`, such as failed 3DS), the form is replaced with the decline message. It then polls for the final `Payment Failed` status. Errors that involve no payment attempt (for example an incomplete card number or a network error) leave the form open to try again, since no `payment_failed` is sent for those. The mobile client should do the same, or at least rely on step 3.
+The web checkout form (`checkout-form.tsx`) doesn't offer the doomed retry. If `confirmPayment()` fails because of a real payment attempt (`card_error`, or any error that carries a `last_payment_error`, such as failed 3DS), the form is replaced with the decline message. It then polls for the final `Payment Failed` status. Errors that involve no payment attempt (for example an incomplete card number or a network error) leave the form open to try again, since no `payment_failed` is sent for those. The mobile client should do the same; the server enforces it regardless (steps 1–3).
 
 Event order is not guaranteed. The retry's `amount_capturable_updated` can be processed **before** the decline's `payment_failed`, or the two can run at the same time:
 
@@ -38,7 +38,9 @@ Event order is not guaranteed. The retry's `amount_capturable_updated` can be pr
 The row lock serializes the two calls, so whichever runs second sees what the first committed:
 
 - **Claim first:** a late `payment_failed` is a no-op. Capture and `confirm_order_paid()` mark the order Paid, even when `payment_failed` lands between the claim and the confirm.
-- **`payment_failed` first:** the claim returns `not_pending`, no stock moves, and the webhook cancels the retry's hold (step 3 above).
+- **`payment_failed` first:** the order fails and the PaymentIntent is cancelled (step 1). A later authorization finds the earlier failed attempt and claims nothing (steps 2–3).
+
+The one case the earlier-attempt check can't see is a failure that left neither a failed charge nor a `last_payment_error` by the time the retry's authorization arrives. Stripe clears `last_payment_error` if a PaymentIntent is updated, and this app never updates one. In that case the order is claimed and Paid as a normal purchase, and the late `payment_failed` is a no-op.
 
 Either way, the order's status matches what happened to the money.
 

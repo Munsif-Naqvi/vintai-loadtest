@@ -29,10 +29,15 @@ type Settlement = 'settled' | 'unresolved'
 // - mark_order_payment_failed() never fails an order that has claimed
 //   inventory, so a late payment_failed can't override a capture in
 //   progress. payment_intent.canceled releases a claimed order instead.
-// - A decline followed by a successful retry on the same PaymentIntent
-//   authorizes an order that payment_intent.payment_failed already marked
-//   'Payment Failed'. Terminal orders aren't revived; the new hold is
-//   cancelled instead (see releaseHoldOnFailedOrder).
+// - A declined checkout is terminal: the buyer starts a new one (new order,
+//   new PaymentIntent), never a retry on the same PaymentIntent. When the
+//   decline is processed the PaymentIntent is cancelled, so a retry (e.g.
+//   inside Stripe's PaymentSheet) fails at Stripe. If a retry's
+//   authorization arrives before the decline is processed, the earlier
+//   failed attempt is found before any stock is claimed, and the order is
+//   failed and the PaymentIntent cancelled the same way. A retry authorized
+//   after the order already failed is cancelled too (see
+//   releaseHoldOnFailedOrder). Terminal orders are never revived.
 export async function POST(request: NextRequest) {
   const stripe = getStripeClient()
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
@@ -60,7 +65,35 @@ export async function POST(request: NextRequest) {
   const supabase = createServiceRoleClient()
 
   if (event.type === 'payment_intent.amount_capturable_updated') {
-    const paymentIntent = event.data.object as { id: string }
+    const paymentIntent = event.data.object as { id: string; last_payment_error?: unknown }
+
+    // A decline on this PaymentIntent ends the checkout, even if this
+    // authorization (a retry) arrived before the decline was processed.
+    const earlierAttempt = await findFailedPaymentAttempt(stripe, paymentIntent)
+
+    if (earlierAttempt === 'unknown') {
+      return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
+    }
+
+    if (earlierAttempt === 'failed') {
+      const { data: failed, error: failError } = await supabase.rpc('mark_order_payment_failed', {
+        p_stripe_payment_intent_id: paymentIntent.id,
+      })
+
+      if (failError) {
+        console.error('mark_order_payment_failed (retry after a decline) failed:', failError)
+        return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
+      }
+
+      if (Array.isArray(failed) && failed[0]?.updated === true) {
+        // The order was Pending with no stock claimed: it's now Payment
+        // Failed, and the retry's hold is released.
+        await cancelFailedOrderPaymentIntent(stripe, paymentIntent.id)
+        return NextResponse.json({ received: true })
+      }
+      // Not updated: the order is already settled or holds stock (handled
+      // by the claim outcomes below).
+    }
 
     const { data, error } = await supabase.rpc('claim_inventory_for_payment_intent', {
       p_stripe_payment_intent_id: paymentIntent.id,
@@ -107,13 +140,20 @@ export async function POST(request: NextRequest) {
   if (event.type === 'payment_intent.payment_failed') {
     const paymentIntent = event.data.object as { id: string }
 
-    const { error } = await supabase.rpc('mark_order_payment_failed', {
+    const { data, error } = await supabase.rpc('mark_order_payment_failed', {
       p_stripe_payment_intent_id: paymentIntent.id,
     })
 
     if (error) {
       console.error('mark_order_payment_failed failed:', error)
       return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
+    }
+
+    // The checkout is over: cancel the PaymentIntent so a retry on it fails
+    // at Stripe. Only when this delivery failed the order; an order that
+    // already holds stock or is settled is left to its own flow.
+    if (Array.isArray(data) && data[0]?.updated === true) {
+      await cancelFailedOrderPaymentIntent(stripe, paymentIntent.id)
     }
 
     return NextResponse.json({ received: true })
@@ -337,6 +377,14 @@ async function releaseHoldOnFailedOrder(
     return
   }
 
+  await cancelFailedOrderPaymentIntent(stripe, paymentIntentId)
+}
+
+// Cancels the PaymentIntent of an order that is Payment Failed: no further
+// confirmation can succeed and any hold is released. Best-effort and
+// logged. If it fails, a later authorization still reaches
+// releaseHoldOnFailedOrder, and an uncaptured hold expires on its own.
+async function cancelFailedOrderPaymentIntent(stripe: StripeClient, paymentIntentId: string): Promise<void> {
   try {
     await stripe.paymentIntents.cancel(
       paymentIntentId,
@@ -345,8 +393,34 @@ async function releaseHoldOnFailedOrder(
     )
   } catch (cancelError) {
     console.error(
-      `Cancel failed for PaymentIntent ${paymentIntentId}, authorized after its order was already Payment Failed (decline then retry) — the hold stays until it expires:`,
+      `Cancel failed for PaymentIntent ${paymentIntentId} of a Payment Failed order — a retry on it isn't blocked at Stripe, and any hold stays until it expires:`,
       cancelError
     )
+  }
+}
+
+// Whether this PaymentIntent already had a failed payment attempt (a
+// decline) before the authorization being processed. Stripe keeps every
+// charge a PaymentIntent created, and a declined card leaves a 'failed'
+// one. last_payment_error also covers failures that create no charge
+// (e.g. failed authentication), when it's still set. 'unknown' if Stripe
+// can't be asked: nothing is claimed and Stripe redelivers.
+async function findFailedPaymentAttempt(
+  stripe: StripeClient,
+  paymentIntent: { id: string; last_payment_error?: unknown }
+): Promise<'failed' | 'none' | 'unknown'> {
+  if (paymentIntent.last_payment_error != null) {
+    return 'failed'
+  }
+
+  try {
+    const charges = await stripe.charges.list({ payment_intent: paymentIntent.id, limit: 100 })
+    return charges.data.some((charge) => charge.status === 'failed') ? 'failed' : 'none'
+  } catch (listError) {
+    console.error(
+      `Could not list charges for PaymentIntent ${paymentIntent.id} to check for an earlier decline; nothing claimed, Stripe will redeliver:`,
+      listError
+    )
+    return 'unknown'
   }
 }
