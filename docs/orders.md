@@ -37,6 +37,13 @@ Google's address-recognition check never blocks or delays checkout — it's pure
 
 Country must be selected before the phone field is meaningfully validated (the UI enforces this ordering deliberately). Validation is country-aware via `libphonenumber-js`, and the stored value is normalized to E.164 — never a raw, unnormalized string, and never validated with a generic regex.
 
+The selected country supplies the calling code (shown beside the field), so the buyer never types it: `7911 123456`, `07911 123456` and `+44 7911 123456` all save as `+447911123456`. The field shows:
+- a placeholder with a real mobile example in that country's local format (from `libphonenumber-js` example data);
+- a hint saying the code is added automatically;
+- once the number is valid, the number as it will be saved (`✓ We'll use +44 7911 123456`).
+
+Errors appear when the buyer leaves the field and clear as soon as the number becomes valid. They say why the number failed where the library can tell (too short or too long) and include the example. The server returns the same messages (`getPhoneValidationErrorMessage` in `src/data/phone.ts`).
+
 ## Shipping Terminology
 
 The order's shipping-progress column/status uses **`Shipped`**, not `Fulfilled` — this was a deliberate, full-stack rename (DB enum, RPCs, UI copy) partway through the project's history. Do not reintroduce "Fulfilled" anywhere; treat it as a retired term, even if it appears in older comments or historical documentation.

@@ -1,5 +1,11 @@
-import { isValidPhoneNumber, parsePhoneNumberWithError } from 'libphonenumber-js'
+import {
+  getExampleNumber,
+  isValidPhoneNumber,
+  parsePhoneNumberWithError,
+  validatePhoneNumberLength,
+} from 'libphonenumber-js'
 import type { CountryCode } from 'libphonenumber-js'
+import mobileExamples from 'libphonenumber-js/mobile/examples'
 import { getCountryName } from '../data/countries'
 
 // libphonenumber-js is the only source of phone rules. Shared by
@@ -29,8 +35,54 @@ export function normalizePhoneToE164(phone: string, countryCode: string): string
   }
 }
 
-// Plain language; never exposes library error codes.
-export function getPhoneValidationErrorMessage(countryCode: string): string {
+// A mobile number for the country, written the way it's dialled locally
+// (e.g. "07400 123456" for GB). Shown as the placeholder and in errors so
+// people can see the expected shape. null if the library has no example.
+export function getPhoneExample(countryCode: string): string | null {
+  try {
+    return getExampleNumber(countryCode as CountryCode, mobileExamples)?.formatNational() ?? null
+  } catch {
+    return null
+  }
+}
+
+// The number as it will be saved, for a "this is what we'll use"
+// confirmation (e.g. "+44 7911 123456"). null if it isn't valid.
+export function formatPhoneInternational(phone: string, countryCode: string): string | null {
+  try {
+    const parsed = parsePhoneNumberWithError(phone, countryCode as CountryCode)
+    return parsed.isValid() ? parsed.formatInternational() : null
+  } catch {
+    return null
+  }
+}
+
+// Plain language; never exposes library error codes. With the number, says
+// why it failed (too short / too long) where the library can tell; both
+// forms end with an example for the country.
+export function getPhoneValidationErrorMessage(countryCode: string, phone?: string): string {
   const name = getCountryName(countryCode) ?? 'the selected country'
-  return `Enter a valid phone number for ${name}.`
+  const example = getPhoneExample(countryCode)
+  // Non-breaking spaces keep the example on one line when the message wraps.
+  const exampleSuffix = example ? ` For example: ${example.replace(/ /g, '\u00A0')}.` : ''
+
+  let lengthProblem: string | undefined
+  if (phone) {
+    try {
+      lengthProblem = validatePhoneNumberLength(phone, countryCode as CountryCode)
+    } catch {
+      lengthProblem = undefined
+    }
+  }
+
+  if (lengthProblem === 'TOO_SHORT') {
+    return `This number is too short for ${name}.${exampleSuffix}`
+  }
+  if (lengthProblem === 'TOO_LONG') {
+    return `This number is too long for ${name}.${exampleSuffix}`
+  }
+  if (phone) {
+    return `This isn't a valid ${name} phone number.${exampleSuffix}`
+  }
+  return `Enter a valid phone number for ${name}.${exampleSuffix}`
 }

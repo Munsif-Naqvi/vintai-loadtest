@@ -37,7 +37,9 @@ describe('shippingSchema — country-aware phone validation', () => {
     const result = shippingSchema.safeParse({ ...VALID_UK, phone: '123' })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.issues[0].message).toBe('Enter a valid phone number for United Kingdom.')
+      expect(result.error.issues[0].message).toBe(
+        'This number is too short for United Kingdom. For example: 07400\u00A0123456.'
+      )
       expect(result.error.issues[0].path).toEqual(['phone'])
     }
   })
@@ -50,7 +52,9 @@ describe('shippingSchema — country-aware phone validation', () => {
     })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.issues[0].message).toBe('Enter a valid phone number for France.')
+      expect(result.error.issues[0].message).toBe(
+        'This number is too long for France. For example: 06\u00A012\u00A034\u00A056\u00A078.'
+      )
     }
   })
 

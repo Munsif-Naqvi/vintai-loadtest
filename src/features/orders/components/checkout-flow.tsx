@@ -10,7 +10,12 @@ import { initiatePurchase } from '../actions/initiate-purchase'
 import { formatPrice } from '@/lib/currency'
 import { CheckoutForm } from './checkout-form'
 import { COUNTRIES } from '@/data/countries'
-import { isPhoneValidForCountry, getPhoneValidationErrorMessage } from '@/data/phone'
+import {
+  formatPhoneInternational,
+  getPhoneExample,
+  getPhoneValidationErrorMessage,
+  isPhoneValidForCountry,
+} from '@/data/phone'
 import { getCountryCallingCode } from 'libphonenumber-js'
 import type { CountryCode } from 'libphonenumber-js'
 import type { ShippingInput } from '../types'
@@ -90,6 +95,15 @@ export function CheckoutFlow({
     setPhoneError(null)
   }
 
+  // Errors appear on blur, not while typing, but an error clears as soon
+  // as the number becomes valid.
+  function handlePhoneChange(value: string) {
+    updateField('phone', value)
+    if (phoneError && isPhoneValidForCountry(value, shipping.country)) {
+      setPhoneError(null)
+    }
+  }
+
   // Local hint only; nothing normalized here is sent to the server.
   function handlePhoneBlur() {
     if (!shipping.phone || !shipping.country) {
@@ -97,10 +111,29 @@ export function CheckoutFlow({
       return
     }
     if (!isPhoneValidForCountry(shipping.phone, shipping.country)) {
-      setPhoneError(getPhoneValidationErrorMessage(shipping.country))
+      setPhoneError(getPhoneValidationErrorMessage(shipping.country, shipping.phone))
     } else {
       setPhoneError(null)
     }
+  }
+
+  // The calling code is shown beside the field and added automatically, so
+  // the hint says so; once the number is valid it shows the number as it
+  // will be saved instead.
+  function phoneHint(): string | undefined {
+    if (!shipping.country) {
+      return undefined
+    }
+    const confirmed = shipping.phone
+      ? formatPhoneInternational(shipping.phone, shipping.country)
+      : null
+    if (confirmed) {
+      return `✓ We'll use ${confirmed}`
+    }
+    const callingCode = displayCallingCode(shipping.country)
+    return callingCode
+      ? `${callingCode} is added for you. Enter the number as you'd dial it locally.`
+      : undefined
   }
 
   // Every offered country was checked against libphonenumber-js, but
@@ -238,7 +271,13 @@ export function CheckoutFlow({
 
         {/* Calling code comes from the selected country and is shown
             separately; disabled until a country is chosen. */}
-        <Field label="Phone number" htmlFor="phone" required error={phoneError ?? undefined}>
+        <Field
+          label="Phone number"
+          htmlFor="phone"
+          required
+          hint={phoneHint()}
+          error={phoneError ?? undefined}
+        >
           <div className="flex items-center gap-2">
             <span className="border-input bg-muted text-muted-foreground flex h-8 items-center rounded-lg border px-2.5 text-sm">
               {shipping.country ? displayCallingCode(shipping.country) || '+--' : '+--'}
@@ -249,9 +288,9 @@ export function CheckoutFlow({
               required
               disabled={!shipping.country}
               maxLength={50}
-              placeholder={shipping.country ? 'e.g. 7911 123456' : 'Select a country first'}
+              placeholder={phonePlaceholder(shipping.country)}
               value={shipping.phone}
-              onChange={(event) => updateField('phone', event.target.value)}
+              onChange={(event) => handlePhoneChange(event.target.value)}
               onBlur={handlePhoneBlur}
               className="flex-1"
             />
@@ -318,4 +357,11 @@ export function CheckoutFlow({
       )}
     </div>
   )
+}
+function phonePlaceholder(countryCode: string): string {
+  if (!countryCode) {
+    return 'Select a country first'
+  }
+  const example = getPhoneExample(countryCode)
+  return example ? `e.g. ${example}` : ''
 }
