@@ -151,7 +151,7 @@ describe('Concern 2 — capture confirmation must not guess on error', () => {
     expect(supabase.rpc).not.toHaveBeenCalledWith('confirm_order_paid', expect.anything())
   })
 
-  it('capture() throws, retrieve() returns a genuinely ambiguous status — takes NO destructive action either direction', async () => {
+  it('capture() throws, retrieve() returns a genuinely ambiguous status — takes NO destructive action either direction, and answers 500 so Stripe redelivers', async () => {
     const stripe = makeStripe({
       event: { type: 'payment_intent.amount_capturable_updated', data: { object: { id: 'pi_still_unclear' } } },
       captureImpl: vi.fn().mockRejectedValue(new Error('timeout')),
@@ -166,7 +166,9 @@ describe('Concern 2 — capture confirmation must not guess on error', () => {
 
     const response = await POST(makeRequest('{}'))
 
-    expect(response.status).toBe(200)
+    // Unsettled: Stripe redelivers, and the redelivery is safe because the
+    // claim then returns 'already_claimed' (see the recovery tests below).
+    expect(response.status).toBe(500)
     // Neither confirm nor release is ever called for a genuinely
     // ambiguous outcome — this is the whole point of Concern 2.
     expect(supabase.rpc).not.toHaveBeenCalledWith('confirm_order_paid', expect.anything())
@@ -182,7 +184,7 @@ describe('Concern 2 — capture confirmation must not guess on error', () => {
     consoleSpy.mockRestore()
   })
 
-  it('capture() throws AND the subsequent retrieve() also throws — takes no action, logs loudly, does not crash', async () => {
+  it('capture() throws AND the subsequent retrieve() also throws — takes no action, logs loudly, does not crash, answers 500 so Stripe redelivers', async () => {
     const stripe = makeStripe({
       event: { type: 'payment_intent.amount_capturable_updated', data: { object: { id: 'pi_double_unknown' } } },
       captureImpl: vi.fn().mockRejectedValue(new Error('timeout')),
@@ -197,7 +199,7 @@ describe('Concern 2 — capture confirmation must not guess on error', () => {
 
     const response = await POST(makeRequest('{}'))
 
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(500)
     expect(supabase.rpc).not.toHaveBeenCalledWith('confirm_order_paid', expect.anything())
     expect(supabase.rpc).not.toHaveBeenCalledWith(
       'release_inventory_and_fail_order',
@@ -452,6 +454,266 @@ describe('Decline then successful retry on the same PaymentIntent', () => {
       expect(stripe.paymentIntents.capture).not.toHaveBeenCalled()
     }
   )
+})
+
+// In-memory model of the order-payment RPCs for following a sequence of
+// deliveries through the route: the same rules as the SQL functions (claim
+// once per order, confirm only Pending, release only a claimed Pending
+// order). The SQL itself is verified against a real database by
+// supabase/verification/inventory_claim_idempotency.sql.
+function makeOrderDb(options: { stock: number; quantity?: number; confirmError?: () => boolean }) {
+  const quantity = options.quantity ?? 1
+  const state = { stock: options.stock, status: 'Pending', claimed: false }
+  const rpc = vi.fn((fn: string, _args: unknown) => {
+    if (fn === 'claim_inventory_for_payment_intent') {
+      let outcome: string
+      if (state.status === 'Paid') outcome = 'already_paid'
+      else if (state.status !== 'Pending') outcome = 'not_pending'
+      else if (state.claimed) outcome = 'already_claimed'
+      else if (state.stock < quantity) {
+        state.status = 'Payment Failed'
+        outcome = 'insufficient_inventory'
+      } else {
+        state.stock -= quantity
+        state.claimed = true
+        outcome = 'claimed'
+      }
+      return Promise.resolve({ data: [{ order_id: 'order-1', outcome }], error: null })
+    }
+    if (fn === 'confirm_order_paid') {
+      if (options.confirmError?.()) return Promise.resolve({ data: null, error: { message: 'db unavailable' } })
+      const outcome = state.status === 'Pending' ? 'confirmed' : state.status === 'Paid' ? 'already_paid' : 'invalid_state'
+      if (outcome === 'confirmed') state.status = 'Paid'
+      return Promise.resolve({ data: [{ order_id: 'order-1', outcome }], error: null })
+    }
+    if (fn === 'release_inventory_and_fail_order') {
+      const released = state.status === 'Pending' && state.claimed
+      if (released) {
+        state.stock += quantity
+        state.status = 'Payment Failed'
+      }
+      return Promise.resolve({ data: [{ order_id: released ? 'order-1' : null, released }], error: null })
+    }
+    return Promise.resolve({ data: null, error: null })
+  })
+  return { state, client: { rpc } }
+}
+
+// A stateful Stripe PaymentIntent: capture only from requires_capture, and a
+// repeated idempotency key replays the first successful result.
+function makeStatefulStripe(initialStatus: string, event: unknown) {
+  const pi = { status: initialStatus }
+  const seenKeys = new Set<string>()
+  let failNextCapture: Error | null = null
+  let loseNextCaptureResponse = false
+  const capture = vi.fn(async (_id: string, _params: unknown, opts: { idempotencyKey: string }) => {
+    if (failNextCapture) {
+      const err = failNextCapture
+      failNextCapture = null
+      throw err
+    }
+    if (seenKeys.has(opts.idempotencyKey) && pi.status === 'succeeded') return { status: 'succeeded' }
+    if (pi.status !== 'requires_capture') throw new Error(`cannot capture a ${pi.status} PaymentIntent`)
+    pi.status = 'succeeded'
+    seenKeys.add(opts.idempotencyKey)
+    if (loseNextCaptureResponse) {
+      loseNextCaptureResponse = false
+      throw new Error('socket hang up (Stripe captured; the response was lost)')
+    }
+    return { status: 'succeeded' }
+  })
+  const stripe = {
+    webhooks: { constructEvent: vi.fn().mockReturnValue(event) },
+    paymentIntents: {
+      capture,
+      cancel: vi.fn().mockResolvedValue({}),
+      retrieve: vi.fn(async () => ({ status: pi.status })),
+    },
+  }
+  return {
+    pi,
+    stripe,
+    timeoutNextCapture: () => (failNextCapture = new Error('network timeout')),
+    loseNextCaptureResponse: () => (loseNextCaptureResponse = true),
+  }
+}
+
+const AUTHORIZED = { type: 'payment_intent.amount_capturable_updated', data: { object: { id: 'pi_dup' } } }
+
+describe('Duplicate deliveries and capture recovery (already_claimed)', () => {
+  it('duplicate amount_capturable_updated: the second delivery claims nothing and captures nothing', async () => {
+    const { stripe } = makeStatefulStripe('requires_capture', AUTHORIZED)
+    const db = makeOrderDb({ stock: 10 })
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(db.client as any)
+
+    expect((await POST(makeRequest('{}'))).status).toBe(200)
+    expect((await POST(makeRequest('{}'))).status).toBe(200)
+
+    expect(db.state).toEqual({ stock: 9, status: 'Paid', claimed: true })
+    expect(stripe.paymentIntents.capture).toHaveBeenCalledTimes(1)
+  })
+
+  it('already_claimed + requires_capture: captures with the original idempotency key, then confirms', async () => {
+    const stripe = makeStripe({ event: AUTHORIZED, retrieveImpl: vi.fn().mockResolvedValue({ status: 'requires_capture' }) })
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    const supabase = makeSupabaseWithRpcs({
+      claim_inventory_for_payment_intent: { data: [{ order_id: 'order-1', outcome: 'already_claimed' }], error: null },
+      confirm_order_paid: { data: [{ order_id: 'order-1', outcome: 'confirmed' }], error: null },
+    })
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+
+    const response = await POST(makeRequest('{}'))
+
+    expect(response.status).toBe(200)
+    expect(stripe.paymentIntents.capture).toHaveBeenCalledWith('pi_dup', {}, { idempotencyKey: 'capture_pi_dup' })
+    expect(supabase.rpc).toHaveBeenCalledWith('confirm_order_paid', { p_stripe_payment_intent_id: 'pi_dup' })
+    expect(supabase.rpc).not.toHaveBeenCalledWith('release_inventory_and_fail_order', expect.anything())
+  })
+
+  it('already_claimed + succeeded: confirms without calling capture again', async () => {
+    const stripe = makeStripe({ event: AUTHORIZED, retrieveImpl: vi.fn().mockResolvedValue({ status: 'succeeded' }) })
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    const supabase = makeSupabaseWithRpcs({
+      claim_inventory_for_payment_intent: { data: [{ order_id: 'order-1', outcome: 'already_claimed' }], error: null },
+      confirm_order_paid: { data: [{ order_id: 'order-1', outcome: 'confirmed' }], error: null },
+    })
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+
+    const response = await POST(makeRequest('{}'))
+
+    expect(response.status).toBe(200)
+    expect(stripe.paymentIntents.capture).not.toHaveBeenCalled()
+    expect(supabase.rpc).toHaveBeenCalledWith('confirm_order_paid', { p_stripe_payment_intent_id: 'pi_dup' })
+  })
+
+  it('already_claimed + canceled: releases the stock and fails the order, never captures or confirms', async () => {
+    const stripe = makeStripe({ event: AUTHORIZED, retrieveImpl: vi.fn().mockResolvedValue({ status: 'canceled' }) })
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    const supabase = makeSupabaseWithRpcs({
+      claim_inventory_for_payment_intent: { data: [{ order_id: 'order-1', outcome: 'already_claimed' }], error: null },
+      release_inventory_and_fail_order: { data: [{ order_id: 'order-1', released: true }], error: null },
+    })
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+
+    const response = await POST(makeRequest('{}'))
+
+    expect(response.status).toBe(200)
+    expect(supabase.rpc).toHaveBeenCalledWith('release_inventory_and_fail_order', { p_stripe_payment_intent_id: 'pi_dup' })
+    expect(stripe.paymentIntents.capture).not.toHaveBeenCalled()
+    expect(supabase.rpc).not.toHaveBeenCalledWith('confirm_order_paid', expect.anything())
+  })
+
+  it.each([
+    ['retrieve fails', vi.fn().mockRejectedValue(new Error('Stripe unreachable'))],
+    ['the PaymentIntent is processing', vi.fn().mockResolvedValue({ status: 'processing' })],
+  ])('already_claimed and %s: no capture, confirm or release; 500 so Stripe redelivers', async (_label, retrieveImpl) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const stripe = makeStripe({ event: AUTHORIZED, retrieveImpl })
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    const supabase = makeSupabaseWithRpcs({
+      claim_inventory_for_payment_intent: { data: [{ order_id: 'order-1', outcome: 'already_claimed' }], error: null },
+    })
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+
+    const response = await POST(makeRequest('{}'))
+
+    expect(response.status).toBe(500)
+    expect(stripe.paymentIntents.capture).not.toHaveBeenCalled()
+    expect(supabase.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('capture timeout, then redelivery: stock claimed once, captured once with the same key, then Paid', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const s = makeStatefulStripe('requires_capture', AUTHORIZED)
+    const db = makeOrderDb({ stock: 10 })
+    vi.mocked(getStripeClient).mockReturnValue(s.stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(db.client as any)
+
+    s.timeoutNextCapture()
+    expect((await POST(makeRequest('{}'))).status).toBe(500)
+    expect(db.state).toEqual({ stock: 9, status: 'Pending', claimed: true })
+
+    expect((await POST(makeRequest('{}'))).status).toBe(200)
+    expect(db.state).toEqual({ stock: 9, status: 'Paid', claimed: true })
+    const keys = s.stripe.paymentIntents.capture.mock.calls.map((call: any[]) => call[2].idempotencyKey)
+    expect(keys).toEqual(['capture_pi_dup', 'capture_pi_dup'])
+    expect(s.pi.status).toBe('succeeded')
+  })
+
+  it('capture succeeds but the response is lost: the order is confirmed with no second deduction or capture', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const s = makeStatefulStripe('requires_capture', AUTHORIZED)
+    const db = makeOrderDb({ stock: 10 })
+    vi.mocked(getStripeClient).mockReturnValue(s.stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(db.client as any)
+
+    s.loseNextCaptureResponse()
+    expect((await POST(makeRequest('{}'))).status).toBe(200)
+    expect(db.state).toEqual({ stock: 9, status: 'Paid', claimed: true })
+
+    // A later redelivery is a no-op.
+    expect((await POST(makeRequest('{}'))).status).toBe(200)
+    expect(db.state).toEqual({ stock: 9, status: 'Paid', claimed: true })
+    expect(s.stripe.paymentIntents.capture).toHaveBeenCalledTimes(1)
+  })
+
+  it('crash after capture, before confirm (confirm fails): 500, then redelivery confirms without capturing or claiming again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failConfirm = true
+    const s = makeStatefulStripe('requires_capture', AUTHORIZED)
+    const db = makeOrderDb({ stock: 10, confirmError: () => failConfirm })
+    vi.mocked(getStripeClient).mockReturnValue(s.stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(db.client as any)
+
+    expect((await POST(makeRequest('{}'))).status).toBe(500)
+    expect(db.state).toEqual({ stock: 9, status: 'Pending', claimed: true })
+    expect(s.pi.status).toBe('succeeded')
+
+    failConfirm = false
+    expect((await POST(makeRequest('{}'))).status).toBe(200)
+    expect(db.state).toEqual({ stock: 9, status: 'Paid', claimed: true })
+    expect(s.stripe.paymentIntents.capture).toHaveBeenCalledTimes(1)
+  })
+
+  it('definitive capture failure (authorization canceled): stock released exactly once across redeliveries', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const s = makeStatefulStripe('requires_capture', AUTHORIZED)
+    const db = makeOrderDb({ stock: 10 })
+    vi.mocked(getStripeClient).mockReturnValue(s.stripe as any)
+    vi.mocked(createServiceRoleClient).mockReturnValue(db.client as any)
+
+    // First delivery claims, then the capture fails because the
+    // authorization was canceled on Stripe's side.
+    s.timeoutNextCapture()
+    expect((await POST(makeRequest('{}'))).status).toBe(500)
+    s.pi.status = 'canceled'
+
+    expect((await POST(makeRequest('{}'))).status).toBe(200)
+    expect(db.state).toEqual({ stock: 10, status: 'Payment Failed', claimed: true })
+
+    expect((await POST(makeRequest('{}'))).status).toBe(200)
+    expect(db.state.stock).toBe(10)
+  })
+
+  it('duplicate delivery after Paid: no capture, no claim, no error logged', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const stripe = makeStripe({ event: AUTHORIZED })
+    vi.mocked(getStripeClient).mockReturnValue(stripe as any)
+    const supabase = makeSupabaseWithRpcs({
+      claim_inventory_for_payment_intent: { data: [{ order_id: 'order-1', outcome: 'already_paid' }], error: null },
+    })
+    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+    consoleSpy.mockClear()
+
+    const response = await POST(makeRequest('{}'))
+
+    expect(response.status).toBe(200)
+    expect(stripe.paymentIntents.capture).not.toHaveBeenCalled()
+    expect(stripe.paymentIntents.retrieve).not.toHaveBeenCalled()
+    expect(consoleSpy).not.toHaveBeenCalled()
+    consoleSpy.mockRestore()
+  })
 })
 
 describe('Signature verification (unchanged)', () => {
