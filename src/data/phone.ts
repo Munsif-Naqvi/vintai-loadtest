@@ -46,14 +46,17 @@ export function getPhoneExample(countryCode: string): string | null {
   }
 }
 
-// The number as it will be saved, for a "this is what we'll use"
-// confirmation (e.g. "+44 7911 123456"). null if it isn't valid.
-export function formatPhoneInternational(phone: string, countryCode: string): string | null {
+// True when more typing can't make the number valid: it's already too long
+// for the country, or contains characters a phone number never has. The
+// checkout shows these errors immediately instead of waiting for a pause.
+export function isPhoneClearlyWrong(phone: string, countryCode: string): boolean {
+  if (/[^\d\s+\-().]/.test(phone)) {
+    return true
+  }
   try {
-    const parsed = parsePhoneNumberWithError(phone, countryCode as CountryCode)
-    return parsed.isValid() ? parsed.formatInternational() : null
+    return validatePhoneNumberLength(phone, countryCode as CountryCode) === 'TOO_LONG'
   } catch {
-    return null
+    return false
   }
 }
 

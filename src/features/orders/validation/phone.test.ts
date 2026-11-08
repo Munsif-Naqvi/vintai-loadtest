@@ -4,7 +4,7 @@ import {
   normalizePhoneToE164,
   getPhoneValidationErrorMessage,
   getPhoneExample,
-  formatPhoneInternational,
+  isPhoneClearlyWrong,
 } from '@/data/phone'
 import { COUNTRY_CODES } from '@/data/countries'
 
@@ -153,14 +153,28 @@ describe('getPhoneExample', () => {
   })
 })
 
-describe('formatPhoneInternational', () => {
-  it('shows a valid number as it will be saved, with the calling code', () => {
-    expect(formatPhoneInternational('07911 123456', 'GB')).toBe('+44 7911 123456')
+describe('isPhoneClearlyWrong', () => {
+  it('is false while a number could still become valid (too short is not clearly wrong)', () => {
+    expect(isPhoneClearlyWrong('7', 'GB')).toBe(false)
+    expect(isPhoneClearlyWrong('07911 12', 'GB')).toBe(false)
   })
 
-  it('returns null for an invalid number', () => {
-    expect(formatPhoneInternational('123', 'GB')).toBeNull()
-    expect(formatPhoneInternational('!!!', 'GB')).toBeNull()
+  it('is false for a valid number, in any accepted format', () => {
+    expect(isPhoneClearlyWrong('07911 123456', 'GB')).toBe(false)
+    expect(isPhoneClearlyWrong('+44 (7911) 123-456', 'GB')).toBe(false)
+  })
+
+  it('is true once the number is too long for the country', () => {
+    expect(isPhoneClearlyWrong('07911 1234567890', 'GB')).toBe(true)
+  })
+
+  it('is true for characters a phone number never contains', () => {
+    expect(isPhoneClearlyWrong('0791a', 'GB')).toBe(true)
+    expect(isPhoneClearlyWrong('07911#123', 'GB')).toBe(true)
+  })
+
+  it('does not throw for an unknown country', () => {
+    expect(() => isPhoneClearlyWrong('123', 'ZZ')).not.toThrow()
   })
 })
 

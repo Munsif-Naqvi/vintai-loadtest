@@ -37,12 +37,14 @@ Google's address-recognition check never blocks or delays checkout — it's pure
 
 Country must be selected before the phone field is meaningfully validated (the UI enforces this ordering deliberately). Validation is country-aware via `libphonenumber-js`, and the stored value is normalized to E.164 — never a raw, unnormalized string, and never validated with a generic regex.
 
-The selected country supplies the calling code (shown beside the field), so the buyer never types it: `7911 123456`, `07911 123456` and `+44 7911 123456` all save as `+447911123456`. The field shows:
-- a placeholder with a real mobile example in that country's local format (from `libphonenumber-js` example data);
-- a hint saying the code is added automatically;
-- once the number is valid, the number as it will be saved (`✓ We'll use +44 7911 123456`).
+The selected country supplies the calling code (shown beside the field), so the buyer never types it: `7911 123456`, `07911 123456` and `+44 7911 123456` all save as `+447911123456`. The field deliberately has no explanatory text; the placeholder is a real mobile example in that country's local format (from `libphonenumber-js` example data).
 
-Errors appear when the buyer leaves the field and clear as soon as the number becomes valid. They say why the number failed where the library can tell (too short or too long) and include the example. The server returns the same messages (`getPhoneValidationErrorMessage` in `src/data/phone.ts`).
+The checkout validates while the buyer types:
+- **Valid:** shown immediately, with a check mark and a success border. Colour alone isn't enough, and the focus outline is already green.
+- **Invalid:** shown once the number is clearly wrong (too long, or containing characters a phone number never has), when the buyer leaves the field, or after a one-second pause. It's never shown on the first keystroke.
+- **After the first error:** the field checks on every keystroke, both ways.
+
+Error messages say why the number failed where the library can tell (too short or too long) and include the example. The server returns the same messages (`getPhoneValidationErrorMessage` in `src/data/phone.ts`).
 
 ## Shipping Terminology
 

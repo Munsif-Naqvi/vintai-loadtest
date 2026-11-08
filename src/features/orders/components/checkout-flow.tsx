@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,9 +11,9 @@ import { formatPrice } from '@/lib/currency'
 import { CheckoutForm } from './checkout-form'
 import { COUNTRIES } from '@/data/countries'
 import {
-  formatPhoneInternational,
   getPhoneExample,
   getPhoneValidationErrorMessage,
+  isPhoneClearlyWrong,
   isPhoneValidForCountry,
 } from '@/data/phone'
 import { getCountryCallingCode } from 'libphonenumber-js'
@@ -50,6 +50,10 @@ type FlowStep = 'shipping' | 'payment'
 const NATIVE_FIELD_CLASS =
   'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-sm'
 
+// How long the buyer can pause on an invalid phone number before it's
+// shown as an error.
+const PHONE_PAUSE_MS = 1000
+
 // Shipping then payment on one page: initiatePurchase returns
 // clientSecret + orderId, and this switches to CheckoutForm (Stripe
 // Elements). Field order is Name -> Country -> Phone -> Address on
@@ -78,6 +82,9 @@ export function CheckoutFlow({
   const [paymentOutcome, setPaymentOutcome] = useState<'Paid' | 'Payment Failed' | null>(null)
   // Instant feedback only; shippingSchema on the server is authoritative.
   const [phoneError, setPhoneError] = useState<string | null>(null)
+  // Set once an error has been shown; from then on the phone is checked on
+  // every keystroke, so a fix turns it valid and a new mistake turns it red.
+  const [phoneCheckedLive, setPhoneCheckedLive] = useState(false)
   const [orderInfo, setOrderInfo] = useState<{ orderId: string; clientSecret: string } | null>(
     null
   )
@@ -93,47 +100,47 @@ export function CheckoutFlow({
   function handleCountryChange(value: string) {
     setShipping((current) => ({ ...current, country: value, phone: '' }))
     setPhoneError(null)
+    setPhoneCheckedLive(false)
   }
 
-  // Errors appear on blur, not while typing, but an error clears as soon
-  // as the number becomes valid.
-  function handlePhoneChange(value: string) {
-    updateField('phone', value)
-    if (phoneError && isPhoneValidForCountry(value, shipping.country)) {
-      setPhoneError(null)
-    }
-  }
-
-  // Local hint only; nothing normalized here is sent to the server.
-  function handlePhoneBlur() {
-    if (!shipping.phone || !shipping.country) {
-      setPhoneError(null)
+  // An invalid number left untouched for a moment is shown as an error
+  // without the buyer having to leave the field.
+  useEffect(() => {
+    if (phoneCheckedLive || !shipping.phone || !shipping.country) {
       return
     }
-    if (!isPhoneValidForCountry(shipping.phone, shipping.country)) {
+    if (isPhoneValidForCountry(shipping.phone, shipping.country)) {
+      return
+    }
+    const timer = setTimeout(() => {
       setPhoneError(getPhoneValidationErrorMessage(shipping.country, shipping.phone))
-    } else {
+      setPhoneCheckedLive(true)
+    }, PHONE_PAUSE_MS)
+    return () => clearTimeout(timer)
+  }, [shipping.phone, shipping.country, phoneCheckedLive])
+
+  // Valid shows straight away; invalid waits until the number is clearly
+  // wrong, the buyer pauses (see the effect below) or leaves the field, so
+  // nobody is shown red while still typing. Local hint only; the server
+  // validates again.
+  function showPhoneError(phone: string) {
+    setPhoneError(getPhoneValidationErrorMessage(shipping.country, phone))
+    setPhoneCheckedLive(true)
+  }
+
+  function handlePhoneChange(value: string) {
+    updateField('phone', value)
+    if (!value || isPhoneValidForCountry(value, shipping.country)) {
       setPhoneError(null)
+    } else if (phoneCheckedLive || isPhoneClearlyWrong(value, shipping.country)) {
+      showPhoneError(value)
     }
   }
 
-  // The calling code is shown beside the field and added automatically, so
-  // the hint says so; once the number is valid it shows the number as it
-  // will be saved instead.
-  function phoneHint(): string | undefined {
-    if (!shipping.country) {
-      return undefined
+  function handlePhoneBlur() {
+    if (shipping.phone && !isPhoneValidForCountry(shipping.phone, shipping.country)) {
+      showPhoneError(shipping.phone)
     }
-    const confirmed = shipping.phone
-      ? formatPhoneInternational(shipping.phone, shipping.country)
-      : null
-    if (confirmed) {
-      return `✓ We'll use ${confirmed}`
-    }
-    const callingCode = displayCallingCode(shipping.country)
-    return callingCode
-      ? `${callingCode} is added for you. Enter the number as you'd dial it locally.`
-      : undefined
   }
 
   // Every offered country was checked against libphonenumber-js, but
@@ -145,6 +152,10 @@ export function CheckoutFlow({
       return ''
     }
   }
+
+  const phoneIsValid =
+    Boolean(shipping.country && shipping.phone) &&
+    isPhoneValidForCountry(shipping.phone, shipping.country)
 
   async function handleSubmitShipping() {
     setErrorMessage(null)
@@ -271,29 +282,53 @@ export function CheckoutFlow({
 
         {/* Calling code comes from the selected country and is shown
             separately; disabled until a country is chosen. */}
-        <Field
-          label="Phone number"
-          htmlFor="phone"
-          required
-          hint={phoneHint()}
-          error={phoneError ?? undefined}
-        >
+        <Field label="Phone number" htmlFor="phone" required error={phoneError ?? undefined}>
           <div className="flex items-center gap-2">
             <span className="border-input bg-muted text-muted-foreground flex h-8 items-center rounded-lg border px-2.5 text-sm">
               {shipping.country ? displayCallingCode(shipping.country) || '+--' : '+--'}
             </span>
-            <Input
-              id="phone"
-              type="tel"
-              required
-              disabled={!shipping.country}
-              maxLength={50}
-              placeholder={phonePlaceholder(shipping.country)}
-              value={shipping.phone}
-              onChange={(event) => handlePhoneChange(event.target.value)}
-              onBlur={handlePhoneBlur}
-              className="flex-1"
-            />
+            {/* Valid is a check mark plus a success border, so it reads
+                differently from the focus outline and doesn't rely on
+                colour alone. Invalid uses Input's aria-invalid styling. */}
+            <div className="relative flex-1">
+              <Input
+                id="phone"
+                type="tel"
+                required
+                disabled={!shipping.country}
+                maxLength={50}
+                placeholder={phonePlaceholder(shipping.country)}
+                value={shipping.phone}
+                onChange={(event) => handlePhoneChange(event.target.value)}
+                onBlur={handlePhoneBlur}
+                aria-invalid={phoneError ? true : undefined}
+                aria-describedby={phoneIsValid ? 'phone-valid' : undefined}
+                className={
+                  phoneIsValid
+                    ? 'border-success focus-visible:border-success pr-8'
+                    : undefined
+                }
+              />
+              {phoneIsValid && (
+                <>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="text-success pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2"
+                  >
+                    <path d="M3 8.5l3.5 3.5L13 5" />
+                  </svg>
+                  <span id="phone-valid" className="sr-only">
+                    Valid phone number
+                  </span>
+                </>
+              )}
+            </div>
           </div>
         </Field>
 
