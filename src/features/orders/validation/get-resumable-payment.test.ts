@@ -177,6 +177,117 @@ describe('getResumablePayment: order and PaymentIntent state', () => {
   })
 })
 
+// A declined card, as Stripe returns the PaymentIntent afterwards (shape
+// from a real test-mode decline: requires_payment_method, a failed charge,
+// last_payment_error set, payment_method detached).
+const DECLINED = {
+  ...PI,
+  status: 'requires_payment_method',
+  latest_charge: 'ch_declined',
+  last_payment_error: { type: 'card_error', code: 'card_declined', decline_code: 'generic_decline', charge: 'ch_declined' },
+  payment_method: null,
+}
+
+describe('getResumablePayment: a failed payment attempt is never resumed', () => {
+  it('a never-attempted PaymentIntent (no charge, no error) is resumable', async () => {
+    stripeWith({ ...PI, status: 'requires_payment_method', latest_charge: null, last_payment_error: null })
+
+    const result = await resume(clientFor('buyer-1'))
+
+    expect(result.ok && result.payment).toEqual({ orderStatus: 'Pending', resumable: true, clientSecret: SECRET, amount: 25000, currency: 'gbp' })
+  })
+
+  it('a declined PaymentIntent is not resumable while the order is still Pending (webhook not processed yet): no secret', async () => {
+    stripeWith(DECLINED)
+
+    const result = await resume(clientFor('buyer-1'))
+
+    expect(result.ok && result.payment).toEqual({
+      orderStatus: 'Pending',
+      resumable: false,
+      paymentAttemptFailed: true,
+      amount: 25000,
+      currency: 'gbp',
+    })
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+    expectSecretNeverLogged()
+  })
+
+  it('a charge alone is enough evidence (last_payment_error cleared by a PaymentIntent update)', async () => {
+    stripeWith({ ...DECLINED, last_payment_error: null })
+
+    const result = await resume(clientFor('buyer-1'))
+
+    expect(result.ok && result.payment.resumable).toBe(false)
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+  })
+
+  it('an error alone is enough evidence (a failure that created no charge, e.g. failed authentication)', async () => {
+    stripeWith({ ...PI, latest_charge: null, last_payment_error: { type: 'invalid_request_error', code: 'payment_intent_authentication_failure' } })
+
+    const result = await resume(clientFor('buyer-1'))
+
+    expect(result.ok && result.payment.resumable).toBe(false)
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+  })
+
+  it.each(['requires_confirmation', 'requires_action'])('%s after an earlier failed attempt: not resumable', async (status) => {
+    stripeWith({ ...DECLINED, status })
+
+    const result = await resume(clientFor('buyer-1'))
+
+    expect(result.ok && result.payment.resumable).toBe(false)
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+  })
+
+  it('a succeeded PaymentIntent (with its charge) is not resumable', async () => {
+    stripeWith({ ...PI, status: 'succeeded', latest_charge: 'ch_ok', last_payment_error: null })
+
+    const result = await resume(clientFor('buyer-1'))
+
+    expect(result.ok && result.payment).toEqual({ orderStatus: 'Pending', resumable: false, amount: 25000, currency: 'gbp' })
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+  })
+
+  it('a canceled PaymentIntent is not resumable', async () => {
+    stripeWith({ ...PI, status: 'canceled', latest_charge: null, last_payment_error: null })
+
+    const result = await resume(clientFor('buyer-1'))
+
+    expect(result.ok && result.payment.resumable).toBe(false)
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+  })
+
+  it('an unexpected or unknown status returns no secret', async () => {
+    stripeWith({ ...PI, status: 'some_future_status', latest_charge: null, last_payment_error: null })
+
+    const result = await resume(clientFor('buyer-1'))
+
+    expect(result.ok && result.payment.resumable).toBe(false)
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+  })
+
+  it('a Payment Failed order never returns a secret, even if Stripe reports a never-attempted resumable PaymentIntent', async () => {
+    const retrieve = stripeWith({ ...PI, status: 'requires_payment_method', latest_charge: null, last_payment_error: null })
+
+    const result = await resume(clientFor('buyer-1', { ...ORDER, status: 'Payment Failed' }))
+
+    expect(result.ok && result.payment).toEqual({ orderStatus: 'Payment Failed', resumable: false, amount: 25000, currency: 'gbp' })
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+    expect(retrieve).not.toHaveBeenCalled()
+  })
+
+  it("SECURITY: the listing's supplier gets not_found for a declined order too, never a secret", async () => {
+    vi.mocked(getProfileById).mockResolvedValue({ id: 'supplier-1', role: 'supplier' } as never)
+    stripeWith({ ...PI, latest_charge: null, last_payment_error: null })
+
+    const result = await resume(clientFor('supplier-1'), 'supplier-1')
+
+    expect(result).toEqual({ ok: false, reason: 'not_found' })
+    expect(JSON.stringify(result)).not.toContain(SECRET)
+  })
+})
+
 describe('getResumablePayment: PaymentIntent must match the order', () => {
   it.each([
     ['buyer metadata', { metadata: { ...PI.metadata, buyerId: 'buyer-2' } }],

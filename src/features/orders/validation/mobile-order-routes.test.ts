@@ -224,6 +224,31 @@ describe('GET /api/mobile/orders/:id/payment (checkout resume)', () => {
       expect(await (await resumePayment(json('GET'), orderParams())).json()).toMatchObject({ resumable: true, clientSecret: SECRET })
     })
 
+    it('a declined PaymentIntent on a still-Pending order: 200, resumable false, no clientSecret key (same rule as the web page)', async () => {
+      vi.mocked(getStripeClient).mockReturnValue({
+        paymentIntents: {
+          retrieve: vi.fn(async () => ({
+            status: 'requires_payment_method',
+            client_secret: SECRET,
+            amount: 25000,
+            currency: 'gbp',
+            capture_method: 'manual',
+            metadata: { buyerId: 'buyer-1', listingId: LISTING_ID },
+            latest_charge: 'ch_declined',
+            last_payment_error: { type: 'card_error', code: 'card_declined' },
+          })),
+        },
+      } as never)
+      signedIn({ supabase: clientAs('buyer-1'), user: { id: 'buyer-1' } })
+
+      const response = await resumePayment(json('GET'), orderParams())
+      const text = await response.text()
+
+      expect(response.status).toBe(200)
+      expect(JSON.parse(text)).toEqual({ orderStatus: 'Pending', resumable: false, amount: 25000, currency: 'gbp' })
+      expect(text).not.toContain(SECRET)
+    })
+
     it('SECURITY: the listing’s supplier gets 404 and never the secret', async () => {
       signedIn({ supabase: clientAs('supplier-1'), user: { id: 'supplier-1' } })
 
