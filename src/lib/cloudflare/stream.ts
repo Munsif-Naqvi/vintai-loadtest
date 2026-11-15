@@ -2,7 +2,10 @@
 // NEXT_PUBLIC_ or stored in the database. Plain fetch against the REST
 // API; no SDK.
 
-const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4'
+// CLOUDFLARE_API_BASE_URL exists only so a load-test build can point at
+// the local mock in loadtest/mocks/. Leave it unset everywhere else.
+const CLOUDFLARE_API_BASE =
+  process.env.CLOUDFLARE_API_BASE_URL || 'https://api.cloudflare.com/client/v4'
 
 function getCloudflareCredentials() {
   const apiToken = process.env.CLOUDFLARE_API_TOKEN

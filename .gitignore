@@ -43,3 +43,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+
+# load testing (loadtest/README.md): secrets, test accounts, sessions, results
+/loadtest/.env.loadtest
+/loadtest/out/
+/loadtest/results/
