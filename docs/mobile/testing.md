@@ -101,7 +101,7 @@ In each pairing, check that presenting, switching, grading results and session e
 - 3DS challenge completes.
 - A dismissed sheet leaves the order `Pending`, and it is resumable via #14.
 - Two buyers race for the last unit: the loser ends `Payment Failed` and is never charged [V webhook behaviour].
-- **Decline then retry succeeds** (depends on the separately owned Payment Failed retry fix).
+- **Decline, then a retry in the same sheet:** the retry is refused, the order ends `Payment Failed`, and the buyer is never charged. A new checkout then succeeds (new order, new PaymentIntent).
 - Supplier marks `Shipped` → reseller sees it → reseller marks `Completed`. Out-of-order transitions do nothing (atomic conditional RPCs [V]).
 
 **Release (M7/M8):** every criterion above re-passes on release builds, and the web regression suite and manual checklist pass.
