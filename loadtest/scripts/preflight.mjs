@@ -3,11 +3,13 @@
 //   - the app is the dev server (npm run dev) or a different build than
 //     out/actions.json came from → every server action answers 404
 //   - this machine is far from the Supabase region → every query pays the
-//     distance, and the results measure the internet, not the app
+//     distance, and the results measure the internet, not the app (checked
+//     by TCP connect time, which is pure network distance)
 //   - this machine's clock is off → realtime delivery times are wrong
 //
 //   node loadtest/scripts/preflight.mjs
 import crypto from 'node:crypto'
+import net from 'node:net'
 import { loadEnv, readJson } from '../lib/env.mjs'
 
 const env = loadEnv({ needServiceRole: false })
@@ -43,16 +45,35 @@ for (let i = 0; i < 7; i++) {
   const serverDate = Date.parse(res.headers.get('date'))
   if (serverDate) skewMs = Date.now() - elapsed / 2 - serverDate - 500 // Date header has 1 s resolution
 }
-if (timings.length) {
-  const rtt = median(timings)
-  if (rtt <= 60) ok(`one database call takes ${Math.round(rtt)} ms from this machine`)
-  else
-    bad(
-      `one database call takes ${Math.round(rtt)} ms from this machine (should be under ~60 ms)`,
-      'this machine is far from the Supabase region. Every page makes several calls, so pages will be slow ' +
-        'because of distance alone. Run the app and the load scripts on a cloud machine in the same region as the project.'
-    )
+// Distance: time to open a TCP connection, which is one network round trip
+// and nothing else. Same region is a few ms; another continent is 100+.
+const host = new URL(env.supabaseUrl).hostname
+const port = Number(new URL(env.supabaseUrl).port) || (env.supabaseUrl.startsWith('https') ? 443 : 80)
+const connectTimes = []
+for (let i = 0; i < 5; i++) {
+  connectTimes.push(
+    await new Promise((resolve) => {
+      const t0 = performance.now()
+      const socket = net.connect(port, host, () => {
+        resolve(performance.now() - t0)
+        socket.destroy()
+      })
+      socket.on('error', () => resolve(null))
+    })
+  )
 }
+const network = median(connectTimes.filter((t) => t != null))
+if (network == null) bad(`could not open a connection to ${host}`)
+else if (network <= 20) ok(`network round trip to Supabase: ${network.toFixed(1)} ms (same region)`)
+else
+  bad(
+    `network round trip to Supabase: ${Math.round(network)} ms (same region is under ~5 ms)`,
+    'this machine is far from the Supabase region, so every database call pays the distance and the test ' +
+      'measures the internet, not the app. Run the app and the load scripts on a machine in the same region as the project.'
+  )
+// Informational: a full API call includes Supabase's own processing, which
+// is part of what the test measures (slower on small plans).
+if (timings.length) console.log(`  · one full database API call takes ${Math.round(median(timings))} ms (includes Supabase's processing)`)
 if (skewMs != null) {
   if (Math.abs(skewMs) <= 1500) ok('this machine\'s clock agrees with Supabase\'s')
   else bad(`this machine's clock is ~${(skewMs / 1000).toFixed(1)} s off`, 'turn on automatic time sync, or the realtime delivery times will be wrong')
