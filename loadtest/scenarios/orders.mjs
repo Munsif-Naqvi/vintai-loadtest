@@ -117,7 +117,9 @@ for (const r of rows) statuses[r.status] = (statuses[r.status] || 0) + 1
 console.log('\nOrder states after the run:', statuses)
 
 const checks = []
-if (hotStart) {
+if (!placed.length) {
+  checks.push({ op: 'orders were placed', pass: false, problems: ['no purchase succeeded, so nothing was tested'] })
+} else if (hotStart) {
   const after = await selectAll(() => db.from('listings').select('id, available_quantity').in('id', listingIds))
   let consistent = true
   for (const l of after) {

@@ -32,7 +32,7 @@ To find out what a paid plan gets you, **upgrade only the test project for the d
 ## What you need
 
 - A **new, separate Supabase project** for testing. Never your real one. Free accounts get two free projects.
-- **For the free-plan test:** one machine (your laptop is fine) runs the app, the mock and the load scripts. 200 viewers is light.
+- **For the free-plan test:** one machine runs the app, the mock and the load scripts. 200 viewers is light. **That machine must be close to the Supabase region**, the way Vercel's servers are in production. A laptop in another country adds a long round trip to every database call, and the test then measures that distance instead of your app. `scripts/preflight.mjs` (step 4) tells you whether yours is close enough. If it isn't, use a small cloud VM (4 vCPU / 8 GB) in the same region as the project.
 - **For paid-plan tests at thousands of viewers:**
   - **App machine:** 1 cloud VM, 8+ vCPU, runs the app and the mock.
   - **Load machines:** 1–3 cloud VMs, 4 vCPU / 8 GB each. One load process carries about 2,000 simulated viewers using ~750 MB of memory, so 20,000 viewers is about 10 processes.
@@ -99,6 +99,8 @@ node loadtest/mocks/mock-services.mjs
 npm run start
 ```
 
+For a port other than 3000, use `npm run start -- -p 4000`. Don't use `npm run dev`: development mode is many times slower and rejects the test's server actions.
+
 **More app capacity:** one `npm run start` is a single Node process and uses one CPU core. On a bigger machine, start one per core on different ports (`PORT=3001 npm run start`, `PORT=3002 npm run start`, …) and list them all in `LOADTEST_APP_URL` (step 3). The scripts spread simulated people across them, so you don't need a load balancer.
 
 If you use several app machines, build once and copy the whole folder, including `.next`, to each one so the server-action ids match. Run one mock per app machine.
@@ -135,7 +137,18 @@ If you run load scripts on more than one machine, copy the whole `loadtest/out/`
 
 ## Step 4 — Run the tests
 
-**Always start with a smoke test.** Every line in it should say PASS:
+**Run the pre-flight check before every test session.** Fix anything it reports first:
+
+```bash
+node loadtest/scripts/preflight.mjs
+```
+
+It checks:
+- that the app is the **production build** (`npm run start`, not `npm run dev`), and the same build `actions.json` came from (otherwise every server action fails with `HTTP 404`);
+- that this machine is **close to the Supabase region**;
+- that this machine's **clock** is correct.
+
+**Then run a smoke test.** Every line in it should say PASS:
 
 ```bash
 node loadtest/scenarios/live.mjs --role suppliers --suppliers 5 --duration 240

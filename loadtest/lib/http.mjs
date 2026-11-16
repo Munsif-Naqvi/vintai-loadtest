@@ -53,14 +53,12 @@ export async function callAction(appUrl, pagePath, actionName, args, { cookie } 
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   const text = await res.text()
+  if (res.headers.get('x-nextjs-action-not-found') || (res.status === 404 && text.includes('Server action not found'))) {
+    throw new HttpError(404, 'HTTP 404 action not found: app is not the build actions.json came from (npm run dev, or rebuilt). Run scripts/preflight.mjs')
+  }
   if (res.status >= 400) throw new HttpError(res.status, `HTTP ${res.status}`)
   const line = text.split('\n').find((l) => l.startsWith('1:'))
-  if (!line) {
-    if (text.includes('Server action not found') || res.headers.get('x-nextjs-action-not-found')) {
-      throw new Error('action not found (app was rebuilt; re-run extract-actions)')
-    }
-    throw new Error('unexpected action response')
-  }
+  if (!line) throw new Error('unexpected action response')
   return JSON.parse(line.slice(2))
 }
 
