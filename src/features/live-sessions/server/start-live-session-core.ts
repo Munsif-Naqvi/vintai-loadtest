@@ -94,12 +94,16 @@ export async function startLiveSessionCore(
   let cloudflareStreamId = session.cloudflare_stream_id
   let ingest: Extract<LiveIngestResult, { success: true }>['ingest']
   let createdNewLiveInput = false
+  // Saved with the session so the watch page never has to ask Cloudflare
+  // for it (see get-public-live-playback-info.ts).
+  let webRtcPlaybackUrl: string | null = null
 
   if (!cloudflareStreamId) {
     try {
       const liveInput = await createLiveInput(`live-session-${sessionId}`)
       cloudflareStreamId = liveInput.uid
       ingest = liveInput.ingest
+      webRtcPlaybackUrl = liveInput.ingest.webRtcPlaybackUrl || null
       createdNewLiveInput = true
     } catch {
       // Nothing persisted; the session stays Scheduled and can be retried.
@@ -130,7 +134,12 @@ export async function startLiveSessionCore(
 
   const { data: updated, error: updateError } = await serviceClient
     .from('live_sessions')
-    .update({ status: 'Live', started_at: nowIso, cloudflare_stream_id: cloudflareStreamId })
+    .update({
+      status: 'Live',
+      started_at: nowIso,
+      cloudflare_stream_id: cloudflareStreamId,
+      ...(webRtcPlaybackUrl ? { webrtc_playback_url: webRtcPlaybackUrl } : {}),
+    })
     .eq('id', sessionId)
     .eq('supplier_id', user.id)
     .eq('status', 'Scheduled')

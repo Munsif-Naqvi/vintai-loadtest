@@ -99,6 +99,8 @@ export async function goLiveNowCore(
       scheduled_start_at: nowIso,
       started_at: nowIso,
       cloudflare_stream_id: liveInput.uid,
+      // Saved so the watch page never has to ask Cloudflare for it.
+      webrtc_playback_url: liveInput.ingest.webRtcPlaybackUrl || null,
     })
     .select('id')
     .single()

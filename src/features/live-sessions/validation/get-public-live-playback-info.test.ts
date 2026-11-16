@@ -38,6 +38,49 @@ describe('getPublicLivePlaybackInfo — viewer-facing, no ownership check', () =
     })
   })
 
+  it('uses the playback URL saved at go-live, without asking Cloudflare', async () => {
+    const supabase = makeSupabase({
+      status: 'Live',
+      cloudflare_stream_id: 'cf-uid-1',
+      webrtc_playback_url: 'https://customer-x.cloudflarestream.com/uid/webRTC/play',
+    })
+
+    const result = await getPublicLivePlaybackInfo(supabase as any, 'session-1')
+
+    expect(result).toEqual({
+      status: 'ready',
+      webRtcPlaybackUrl: 'https://customer-x.cloudflarestream.com/uid/webRTC/play',
+    })
+    expect(getLiveInput).not.toHaveBeenCalled()
+  })
+
+  it('falls back to Cloudflare for a session started before the URL was saved (NULL)', async () => {
+    vi.mocked(getLiveInput).mockResolvedValue({
+      ingest: { webRtcPlaybackUrl: 'https://customer-x.cloudflarestream.com/uid/webRTC/play' },
+    } as any)
+    const supabase = makeSupabase({ status: 'Live', cloudflare_stream_id: 'cf-uid-1', webrtc_playback_url: null })
+
+    const result = await getPublicLivePlaybackInfo(supabase as any, 'session-1')
+
+    expect(result).toEqual({
+      status: 'ready',
+      webRtcPlaybackUrl: 'https://customer-x.cloudflarestream.com/uid/webRTC/play',
+    })
+    expect(getLiveInput).toHaveBeenCalledWith('cf-uid-1')
+  })
+
+  it('a saved URL is never served once the session is no longer Live', async () => {
+    const supabase = makeSupabase({
+      status: 'Ended',
+      cloudflare_stream_id: 'cf-uid-1',
+      webrtc_playback_url: 'https://customer-x.cloudflarestream.com/uid/webRTC/play',
+    })
+
+    const result = await getPublicLivePlaybackInfo(supabase as any, 'session-1')
+
+    expect(result).toEqual({ status: 'ended' })
+  })
+
   it('returns ended for a non-Live session', async () => {
     const supabase = makeSupabase({ status: 'Ended', cloudflare_stream_id: 'cf-uid-1' })
 

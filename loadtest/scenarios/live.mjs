@@ -103,8 +103,11 @@ async function runSuppliers() {
       if (!own.length) fail(`Supplier ${supplier.email} has no listings. Re-run seed.mjs.`)
 
       // Go live. Done with the service role so no Cloudflare live input is
-      // created; the app reads cloudflare_stream_id through the mock.
+      // created. Like the app's go-live, it saves the playback URL with the
+      // session, so watch pages don't call Cloudflare (the mock counts any
+      // that still do).
       const now = new Date().toISOString()
+      const streamId = crypto.randomBytes(16).toString('hex')
       const { data: session, error } = await metrics.time('supplier: go live (db insert)', async () => {
         const result = await db
           .from('live_sessions')
@@ -114,7 +117,8 @@ async function runSuppliers() {
             status: 'Live',
             scheduled_start_at: now,
             started_at: now,
-            cloudflare_stream_id: crypto.randomBytes(16).toString('hex'),
+            cloudflare_stream_id: streamId,
+            webrtc_playback_url: `https://mock.invalid/${streamId}/webRTC/play`,
           })
           .select('id')
           .single()
