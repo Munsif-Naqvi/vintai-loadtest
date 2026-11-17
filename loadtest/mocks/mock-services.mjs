@@ -97,6 +97,12 @@ async function stripe(req, res, url, body) {
     paymentIntents.set(id, pi)
     return send(res, 200, pi)
   }
+  // The webhook lists a PaymentIntent's charges to spot an earlier decline
+  // before claiming stock. A load-test card is never declined: no charges.
+  if (req.method === 'GET' && url.pathname === '/v1/charges') {
+    count('stripe list charges')
+    return send(res, 200, { object: 'list', data: [], has_more: false, url: '/v1/charges' })
+  }
   const m = url.pathname.match(/^\/v1\/payment_intents\/(pi_[A-Za-z0-9_]+?)(?:\/(capture|cancel))?$/)
   if (!m) return stripeError(res, 404, 'mock: unknown route')
   const [, id, action] = m
