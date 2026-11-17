@@ -171,7 +171,7 @@ If any condition fails, heartbeats stop and the server's recovery window runs. R
 - Which automatic payment methods appear. Restrict them in the Stripe Dashboard to ones that support manual capture.
 - Physical goods are exempt from app-store in-app purchase rules; confirm at submission.
 
-**External dependency.** Decline-then-retry acceptance depends on the separately owned Payment Failed retry fix (`scope.md`).
+**After a decline [V server; P app].** A decline ends the checkout: the server fails the order and cancels the PaymentIntent, so a retry inside the sheet is refused by Stripe. When `presentPaymentSheet()` reports a decline, the app should poll until `Payment Failed`, then offer a new checkout (new order, new PaymentIntent). It should never re-present the sheet for the same order (`docs/payments.md`).
 
 ## E. Native Validation Gate (M0)
 

@@ -3,7 +3,10 @@ import {
   isPhoneValidForCountry,
   normalizePhoneToE164,
   getPhoneValidationErrorMessage,
+  getPhoneExample,
+  isPhoneClearlyWrong,
 } from '@/data/phone'
+import { COUNTRY_CODES } from '@/data/countries'
 
 describe('isPhoneValidForCountry — valid examples', () => {
   it('United Kingdom + valid UK number', () => {
@@ -78,11 +81,14 @@ describe('normalizePhoneToE164', () => {
 })
 
 describe('getPhoneValidationErrorMessage', () => {
-  it('uses the plain country name, not the ISO code or library internals', () => {
-    expect(getPhoneValidationErrorMessage('GB')).toBe(
-      'Enter a valid phone number for United Kingdom.'
-    )
-    expect(getPhoneValidationErrorMessage('FR')).toBe('Enter a valid phone number for France.')
+  it('is one brief message with the plain country name, not the ISO code', () => {
+    expect(getPhoneValidationErrorMessage('GB')).toBe("This isn't a valid United Kingdom number.")
+    expect(getPhoneValidationErrorMessage('FR')).toBe("This isn't a valid France number.")
+  })
+
+  it('never explains the reason or gives an example (deliberately discreet)', () => {
+    const message = getPhoneValidationErrorMessage('DE')
+    expect(message).not.toMatch(/short|long|example|\d/i)
   })
 
   it('never exposes library-internal terminology (ParseError, numbering-plan jargon)', () => {
@@ -91,7 +97,99 @@ describe('getPhoneValidationErrorMessage', () => {
   })
 
   it('falls back gracefully for an unknown code rather than crashing', () => {
-    expect(() => getPhoneValidationErrorMessage('ZZ')).not.toThrow()
+    expect(getPhoneValidationErrorMessage('ZZ')).toBe("This isn't a valid phone number.")
+  })
+})
+
+describe('the calling code never has to be typed', () => {
+  // The selected country supplies the calling code, so the local form,
+  // the national form with its trunk 0, and the full international form
+  // all validate and save the same E.164 number.
+  it.each(['7911 123456', '07911 123456', '+44 7911 123456', '0044 7911 123456'])(
+    'GB: "%s" is valid and saves as +447911123456',
+    (input) => {
+      expect(isPhoneValidForCountry(input, 'GB')).toBe(true)
+      expect(normalizePhoneToE164(input, 'GB')).toBe('+447911123456')
+    }
+  )
+
+  it('NO: works without +47', () => {
+    expect(normalizePhoneToE164('412 34 567', 'NO')).toBe('+4741234567')
+  })
+})
+
+describe('the number must belong to the selected country', () => {
+  it.each(['+92 300 1234567', '0092 300 1234567', '+47 412 34 567', '+33 6 12 34 56 78'])(
+    'GB selected: a valid foreign number "%s" is rejected and never saved',
+    (input) => {
+      expect(isPhoneValidForCountry(input, 'GB')).toBe(false)
+      expect(normalizePhoneToE164(input, 'GB')).toBeNull()
+    }
+  )
+
+  it('the same foreign number is accepted when its own country is selected', () => {
+    expect(normalizePhoneToE164('+47 412 34 567', 'NO')).toBe('+4741234567')
+  })
+
+  it('GB selected: Crown Dependency numbers on +44 (Jersey, Isle of Man) are accepted', () => {
+    expect(normalizePhoneToE164('07797 123456', 'GB')).toBe('+447797123456')
+    expect(normalizePhoneToE164('+44 7624 123456', 'GB')).toBe('+447624123456')
+  })
+})
+
+describe('getPhoneExample', () => {
+  it("gives a mobile example in the country's local format", () => {
+    expect(getPhoneExample('GB')).toBe('07400 123456')
+    expect(getPhoneExample('FR')).toBe('06 12 34 56 78')
+  })
+
+  it('every supported country has an example, and it validates for that country', () => {
+    for (const code of COUNTRY_CODES) {
+      const example = getPhoneExample(code)
+      expect(example).not.toBeNull()
+      expect(isPhoneValidForCountry(example as string, code)).toBe(true)
+    }
+  })
+
+  it('returns null for an unknown country rather than throwing', () => {
+    expect(getPhoneExample('ZZ')).toBeNull()
+  })
+})
+
+describe('isPhoneClearlyWrong', () => {
+  it('is false while a number could still become valid (too short is not clearly wrong)', () => {
+    expect(isPhoneClearlyWrong('7', 'GB')).toBe(false)
+    expect(isPhoneClearlyWrong('07911 12', 'GB')).toBe(false)
+  })
+
+  it('is false for a valid number, in any accepted format', () => {
+    expect(isPhoneClearlyWrong('07911 123456', 'GB')).toBe(false)
+    expect(isPhoneClearlyWrong('+44 (7911) 123-456', 'GB')).toBe(false)
+  })
+
+  it('is true once the number is too long for the country', () => {
+    expect(isPhoneClearlyWrong('07911 1234567890', 'GB')).toBe(true)
+  })
+
+  it("is true as soon as another country's calling code is complete", () => {
+    expect(isPhoneClearlyWrong('+47', 'GB')).toBe(true)
+    expect(isPhoneClearlyWrong('+92 3', 'GB')).toBe(true)
+    expect(isPhoneClearlyWrong('0092', 'GB')).toBe(true)
+  })
+
+  it('is false while the calling code is incomplete or matches the country', () => {
+    expect(isPhoneClearlyWrong('+4', 'GB')).toBe(false)
+    expect(isPhoneClearlyWrong('+44 79', 'GB')).toBe(false)
+    expect(isPhoneClearlyWrong('0044 79', 'GB')).toBe(false)
+  })
+
+  it('is true for characters a phone number never contains', () => {
+    expect(isPhoneClearlyWrong('0791a', 'GB')).toBe(true)
+    expect(isPhoneClearlyWrong('07911#123', 'GB')).toBe(true)
+  })
+
+  it('does not throw for an unknown country', () => {
+    expect(() => isPhoneClearlyWrong('123', 'ZZ')).not.toThrow()
   })
 })
 

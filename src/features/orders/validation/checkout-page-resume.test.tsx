@@ -158,6 +158,27 @@ describe('/checkout/[orderId] → getResumablePayment', () => {
     expect(mocks.checkoutFormProps).not.toHaveBeenCalled()
   })
 
+  it('Pending order, declined PaymentIntent (webhook not processed yet): the failure, no form, no secret', async () => {
+    cookieClient('buyer-1')
+    stripeWith({ ...PI, latest_charge: 'ch_declined', last_payment_error: { type: 'card_error', code: 'card_declined' } })
+
+    const html = await render()
+
+    expect(mocks.resultStatus).toHaveBeenCalledWith('Payment Failed')
+    expect(html).not.toContain('Your payment is being confirmed')
+    expect(html).not.toContain(SECRET)
+    expect(mocks.checkoutFormProps).not.toHaveBeenCalled()
+  })
+
+  it('Pending order, never-attempted PaymentIntent: the payment form with the secret', async () => {
+    cookieClient('buyer-1')
+    stripeWith({ ...PI, latest_charge: null, last_payment_error: null })
+
+    await render()
+
+    expect(mocks.checkoutFormProps).toHaveBeenCalledWith({ orderId: 'order-1', clientSecret: SECRET })
+  })
+
   it('Stripe unreachable: the existing "could not be loaded" message', async () => {
     cookieClient('buyer-1')
     vi.mocked(getStripeClient).mockReturnValue({ paymentIntents: { retrieve: vi.fn().mockRejectedValue(new Error('down')) } } as never)

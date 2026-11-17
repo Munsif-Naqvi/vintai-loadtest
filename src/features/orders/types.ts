@@ -51,9 +51,11 @@ export type InitiatePurchaseResult =
   | { success: false; error: string }
 
 // Outcomes of claim_inventory_for_payment_intent (claims inventory only;
-// doesn't mark Paid).
+// doesn't mark Paid). 'already_claimed': still Pending but this order
+// already holds its stock, so nothing was decremented.
 export type InventoryClaimOutcome =
   | 'claimed'
+  | 'already_claimed'
   | 'already_paid'
   | 'not_pending'
   | 'insufficient_inventory'

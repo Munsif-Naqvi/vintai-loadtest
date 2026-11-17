@@ -103,13 +103,13 @@ Mobile app ──Bearer JWT──▶ /api/mobile/* route handlers ──▶ shar
   - `create_grading_job_media`: needs the service-role Storage upload first.
   - [V] The grants exist because the web actions call these with the user's client. A direct call only harms the caller's own session, so this is a client convention enforced by lint and review, **not** a security boundary.
 
-**Approved web-side changes (all M1, all planned) [P]:**
-1. `src/lib/supabase/bearer.ts`.
-2. Core-function extraction for the actions listed in `api-contract.md`.
-3. The 14 `/api/mobile/*` routes.
-4. Grading upload hardening: a unique storage path per attempt, optional `expectedImageNumber`, and resuming processing when a job already has three images (`native-integrations.md` § C).
-5. A checkout-resume core that the existing `src/app/checkout/[orderId]/page.tsx` also uses. This deliberately fixes a web exposure, see `api-contract.md` § 14.
-6. Root `tsconfig.json`, `eslint.config.mjs` and `vitest.config.ts` exclude `mobile/**`.
+**Web-side changes for M1:**
+1. `src/lib/supabase/bearer.ts` [V, M1.1].
+2. Core-function extraction for the actions listed in `api-contract.md`, under `src/features/*/server/` [V, M1.2–M1.10].
+3. The 14 `/api/mobile/*` routes, with shared helpers in `src/lib/api/` [V, M1.11].
+4. Grading upload hardening: a unique storage path per attempt, optional `expectedImageNumber`, and resuming processing when a job already has three images (`native-integrations.md` § C) [V, M1.9].
+5. A checkout-resume core that the existing `src/app/checkout/[orderId]/page.tsx` also uses. This deliberately fixes a web exposure, see `api-contract.md` § 14 [V, M1.10].
+6. Root `tsconfig.json`, `eslint.config.mjs` and `vitest.config.ts` exclude `mobile/**` [P]. Not done yet: `mobile/` has no TypeScript, so nothing needs excluding until M0/M4.
 
 ## E. Repository Isolation
 
@@ -141,7 +141,7 @@ Keeping it in the same repository (rather than a separate one) lets shared types
 - **Not on mobile in V1.** Sign-up and password reset stay on the web.
 - **Mobile Supabase client** [P]: a dedicated `@supabase/supabase-js` client with persistent session storage (AsyncStorage) and `autoRefreshToken`. Realtime subscriptions use the same client and session.
 - **Calling `/api/mobile/*`** [P]: the app sends `Authorization: Bearer <Supabase access token (JWT)>`.
-- **Server validation** [P] in `src/lib/supabase/bearer.ts#getBearerContext(request)`:
+- **Server validation** [V, M1.1] in `src/lib/supabase/bearer.ts#getBearerContext(request)`, unit-tested in `bearer.test.ts`. Behaviour against a live Supabase Auth server is still [A] (see `testing.md` § 2):
   1. Strictly parse `Bearer <token>`.
   2. Create a **per-request** anon-key client with `global.headers.Authorization` and session persistence and refresh switched off.
   3. Call `auth.getUser(token)`. That request goes to the Supabase Auth server, which rejects expired, invalid and signed-out tokens.

@@ -72,11 +72,8 @@ V1 keeps parity with these web limitations:
 
 Owned separately, and not implemented, modified or estimated by the mobile project:
 
-1. **Listings privilege fix.** `listings` has a table-wide `insert, update` grant to `authenticated` users (`supabase/migrations/20261015232623_explicit_api_grants.sql`) [V]. **Must be resolved before mobile release.** The mobile project does not change its grants, policies or migrations.
-2. **Payment Failed retry fix.**
-   - A declined confirmation fires `payment_intent.payment_failed`, which moves the order to the terminal `Payment Failed`.
-   - A later successful retry on the same PaymentIntent then gets `not_pending` from the inventory claim, and the webhook neither captures nor cancels [V code; A Stripe event order].
-   - **Precondition for M6 checkout acceptance testing.**
+1. **Listings privilege fix.** Resolved: `20261108130000_listings_column_privileges.sql` replaced the table-wide `insert, update` grant with column-level grants (`docs/authorization.md`). The mobile project does not change its grants, policies or migrations.
+2. **Payment Failed retry fix.** Resolved. A decline is terminal for its checkout: the webhook fails the order and cancels the PaymentIntent, so a retry inside PaymentSheet is refused by Stripe. If a retry authorizes before the decline is processed, the webhook finds the earlier failed attempt before claiming stock, fails the order and releases the hold (`docs/payments.md`, "Decline Then Retry"). After a decline the buyer starts a new checkout (new order, new PaymentIntent).
 
 Other release prerequisites (configuration, not code):
 - Stripe Dashboard payment methods compatible with manual capture.

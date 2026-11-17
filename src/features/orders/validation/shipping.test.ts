@@ -37,7 +37,9 @@ describe('shippingSchema — country-aware phone validation', () => {
     const result = shippingSchema.safeParse({ ...VALID_UK, phone: '123' })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.issues[0].message).toBe('Enter a valid phone number for United Kingdom.')
+      expect(result.error.issues[0].message).toBe(
+        "This isn't a valid United Kingdom number."
+      )
       expect(result.error.issues[0].path).toEqual(['phone'])
     }
   })
@@ -50,7 +52,18 @@ describe('shippingSchema — country-aware phone validation', () => {
     })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.issues[0].message).toBe('Enter a valid phone number for France.')
+      expect(result.error.issues[0].message).toBe(
+        "This isn't a valid France number."
+      )
+    }
+  })
+
+  it('rejects a valid foreign number when it does not belong to the selected country', () => {
+    const result = shippingSchema.safeParse({ ...VALID_UK, phone: '+92 300 1234567' })
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error.issues[0].path).toEqual(['phone'])
+      expect(result.error.issues[0].message).toBe("This isn't a valid United Kingdom number.")
     }
   })
 
