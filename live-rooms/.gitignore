@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+# Local secrets for `wrangler dev` (ROOM_PUBLISH_SECRET=...). Never commit.
+.dev.vars

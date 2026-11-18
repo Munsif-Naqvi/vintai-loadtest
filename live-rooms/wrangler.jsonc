@@ -1,0 +1,34 @@
+{
+  // VintAI live rooms: one Durable Object per live session.
+  // Deploy with `npm run deploy:test` / `npm run deploy:production`
+  // (live-rooms/README.md). Secrets are never in this file:
+  //   wrangler secret put ROOM_PUBLISH_SECRET --env test
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vintai-live-rooms",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE_ROOM", "class_name": "LiveRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
+  "vars": { "ALLOWED_ORIGINS": "", "MAX_VIEWERS_PER_ROOM": "10000" },
+  "env": {
+    // Used with the test Supabase project and Vercel preview deployments.
+    "test": {
+      "name": "vintai-live-rooms-test",
+      "durable_objects": {
+        "bindings": [{ "name": "LIVE_ROOM", "class_name": "LiveRoom" }]
+      },
+      "vars": { "ALLOWED_ORIGINS": "", "MAX_VIEWERS_PER_ROOM": "10000" }
+    },
+    "production": {
+      "name": "vintai-live-rooms",
+      "durable_objects": {
+        "bindings": [{ "name": "LIVE_ROOM", "class_name": "LiveRoom" }]
+      },
+      // Set to the production site's origins before going live.
+      "vars": { "ALLOWED_ORIGINS": "", "MAX_VIEWERS_PER_ROOM": "10000" }
+    }
+  }
+}
