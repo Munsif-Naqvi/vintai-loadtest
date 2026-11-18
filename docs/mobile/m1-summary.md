@@ -46,7 +46,7 @@ Routes are grouped by **what they act on**, so the URL reads like the thing it c
 | `POST /api/mobile/live-sessions` | Go live now |
 | `POST …/live-sessions/:id/start` | Start a scheduled session |
 | `POST …/:id/publish-credentials` | Get the WHIP URL to broadcast to |
-| `POST …/:id/heartbeat` | "Still broadcasting" ping every 5 s |
+| `POST …/:id/heartbeat` | "Still broadcasting" ping every 15 s (5 s until 2026-11-18) |
 | `POST …/:id/startup-extension` | One-time +2 min to start broadcasting |
 | `GET  …/:id/timing` | Deadlines + server clock |
 | `POST …/:id/end` | End the session |

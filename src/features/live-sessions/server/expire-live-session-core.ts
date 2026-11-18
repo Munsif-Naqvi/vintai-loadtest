@@ -10,7 +10,7 @@ import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 // No role or ownership check, on purpose: expire_overdue_live_sessions()
 // (SECURITY DEFINER) only expires a Live session that is already past a
 // deadline by the database clock (startup window, 60 minutes, or the
-// 95-second heartbeat gap), so a wrong client clock or another caller
+// 105-second heartbeat gap), so a wrong client clock or another caller
 // changes nothing. The cron sweep may get there first; only the call
 // whose UPDATE matches runs the cascade below.
 //

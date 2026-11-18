@@ -33,7 +33,7 @@ function rpcLike(row: Row) {
     started !== null &&
     ((broadcast === null && startupDeadline! <= NOW) ||
       (broadcast !== null && broadcast + 3_600_000 <= NOW) ||
-      (broadcast !== null && lastSeen! + 95_000 <= NOW))
+      (broadcast !== null && lastSeen! + 105_000 <= NOW))
   return vi.fn().mockResolvedValue({ data: overdue ? [{ live_session_id: 'session-1' }] : [], error: null })
 }
 
@@ -66,7 +66,7 @@ beforeEach(() => {
 describe('expireLiveSessionCore (shared core)', () => {
   it.each([
     ['60-minute cap reached', { ...LIVE_BROADCASTING, broadcast_started_at: minutesAgo(61) }],
-    ['heartbeat gap over 95 s', { ...LIVE_BROADCASTING, broadcast_last_seen_at: secondsAgo(96) }],
+    ['heartbeat gap over 105 s', { ...LIVE_BROADCASTING, broadcast_last_seen_at: secondsAgo(106) }],
     ['startup window (3 min) passed without broadcasting', { ...LIVE_BROADCASTING, started_at: minutesAgo(4), broadcast_started_at: null, broadcast_last_seen_at: null }],
   ])('overdue (%s): expired, then viewers notified, then Cloudflare cleaned up', async (_name, row) => {
     const supabase = makeSupabase(rpcLike(row))
@@ -87,6 +87,7 @@ describe('expireLiveSessionCore (shared core)', () => {
 
   it.each([
     ['broadcasting, within every deadline', LIVE_BROADCASTING],
+    ['heartbeat gap of 100 s: inside the 105 s window (15 s heartbeat + 90 s recovery)', { ...LIVE_BROADCASTING, broadcast_last_seen_at: secondsAgo(100) }],
     ['startup window still open', { ...LIVE_BROADCASTING, started_at: minutesAgo(2), broadcast_started_at: null, broadcast_last_seen_at: null }],
     ['startup extension keeps it open (4 min of 5)', { ...LIVE_BROADCASTING, started_at: minutesAgo(4), broadcast_started_at: null, broadcast_last_seen_at: null, startup_extended_at: minutesAgo(2) }],
   ])('not yet eligible (%s): not expired, no notification, no cleanup', async (_name, row) => {

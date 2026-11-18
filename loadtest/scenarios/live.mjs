@@ -3,7 +3,7 @@
 // and never touches our servers. Everything else a live session does to
 // the app and Supabase is reproduced as the real code does it today:
 //
-//   supplier  heartbeat to /api/live-sessions/:id/broadcast-heartbeat every 5s,
+//   supplier  heartbeat to /api/live-sessions/:id/broadcast-heartbeat every 15s,
 //             switches the presented item every --present-every seconds
 //   viewer    loads the watch page, joins the same 3 realtime channels the
 //             page joins, registers + heartbeats every 10s, polls the viewer
@@ -51,7 +51,7 @@ const WATCH_PAGE_FAILURES = [
   'This session hasn&#x27;t gone live yet',
 ]
 
-const SUPPLIER_HEARTBEAT_MS = 5_000 // BROADCAST_HEARTBEAT_INTERVAL_MS
+const SUPPLIER_HEARTBEAT_MS = 15_000 // BROADCAST_HEARTBEAT_INTERVAL_MS
 const VIEWER_HEARTBEAT_MS = 10_000 // VIEWER_HEARTBEAT_INTERVAL_MS
 const VIEWER_COUNT_POLL_MS = 7_000 // VIEWER_COUNT_POLL_INTERVAL_MS
 

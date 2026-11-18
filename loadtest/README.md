@@ -4,7 +4,7 @@ This kit measures how much traffic the **current** app and Supabase setup can ta
 
 | Scenario | What a simulated person does |
 |---|---|
-| `live.mjs --role suppliers` | Goes live, sends the broadcast heartbeat every 5 s (as `BrowserBroadcaster` does), switches the item it's presenting every ~2 minutes |
+| `live.mjs --role suppliers` | Goes live, sends the broadcast heartbeat every 15 s (as `BrowserBroadcaster` does), switches the item it's presenting every ~2 minutes |
 | `live.mjs --role viewers` | Opens the watch page, joins the same 3 realtime channels the page joins, registers as a viewer, sends a heartbeat every 10 s, polls the viewer count every 7 s, and fetches the new listing and the upcoming list on every item switch |
 | `browse.mjs` | Moves around the homepage, listings, search, listing pages, live discovery and suppliers, pausing 2–6 s between pages |
 | `orders.mjs` | Buys through the real purchase action and the real Stripe webhook route, then checks every order ended in the right state, and that stock is never oversold |

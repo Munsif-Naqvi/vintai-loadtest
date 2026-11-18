@@ -15,14 +15,20 @@ export const BROADCAST_STARTUP_WINDOW_MS = 180 * 1000
 // One-time extension of the startup window (5 minutes maximum in total).
 export const BROADCAST_STARTUP_EXTENSION_MS = 120 * 1000
 export const BROADCAST_MAX_DURATION_MS = 60 * 60 * 1000
-export const BROADCAST_HEARTBEAT_INTERVAL_MS = 5 * 1000
+// Every 15 s (was 5 s until 2026-11-18): each heartbeat is a database
+// write, so 1,000 live suppliers made 200 writes a second at 5 s. The
+// database's recovery check is last heartbeat + this + the recovery window
+// (105 s: 20261118120000_supplier_heartbeat_15s.sql).
+export const BROADCAST_HEARTBEAT_INTERVAL_MS = 15 * 1000
 export const BROADCAST_RECOVERY_WINDOW_MS = 90 * 1000
 // At this point the startup countdown offers the extension (if unused) or
 // turns into a prominent reminder.
 export const BROADCAST_STARTUP_REMINDER_MS = 30 * 1000
-// Three missed heartbeats: the broadcast is treated as interrupted for
-// display purposes (buyers see "Reconnecting").
-export const BROADCAST_STALE_AFTER_MS = 3 * BROADCAST_HEARTBEAT_INTERVAL_MS
+// No heartbeat for 25 s (one missed at 15 s, plus slack for a slow one):
+// the broadcast is treated as interrupted for display purposes (buyers see
+// "Reconnecting"). Fixed rather than 3 × the interval, which would now be
+// 45 s.
+export const BROADCAST_STALE_AFTER_MS = 25 * 1000
 
 export interface BroadcastTiming {
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
