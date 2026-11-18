@@ -1,0 +1,75 @@
+import { cachePublic, PUBLIC_TAGS, publicSupabase } from '@/lib/cache/public-cache'
+import { getLiveListingIds, getLiveListingIdsForSessions, getLiveSessionsByListing, type LiveSessionPresentingListing } from './get-live-listings'
+import { getLiveSessionsWithPresenting } from './get-live-sessions-with-presenting'
+import {
+  fetchPublicLiveSessions,
+  fetchPublicUpcomingLiveSessions,
+  type PublicLiveSessionSummary,
+} from './get-public-live-sessions'
+import {
+  fetchSupplierSessionStatuses,
+  type SupplierSessionStatus,
+  type SupplierSessionStatusesResult,
+} from './get-supplier-session-statuses'
+
+// Cached, sign-in-free versions of the public live-session queries used by
+// the browsing pages (see lib/cache/public-cache.ts). Refreshed instantly by
+// PUBLIC_TAGS.live when a session is scheduled, goes live, presents, ends or
+// is expired by the app; a session the pg_cron sweep expires drops off
+// within the 60 s backstop.
+//
+// Timing-dependent answers ("starting soon", "reconnecting") are worked out
+// when the entry is filled, so they can lag by up to that backstop too.
+// The watch page itself is not cached.
+
+const LIVE = [PUBLIC_TAGS.live] as const
+
+export function getCachedPublicLiveSessions() {
+  return cachePublic('public-live-sessions', [], LIVE, () => fetchPublicLiveSessions(publicSupabase()))
+}
+
+export function getCachedPublicUpcomingLiveSessions() {
+  return cachePublic('public-upcoming-live-sessions', [], LIVE, () => fetchPublicUpcomingLiveSessions(publicSupabase()))
+}
+
+export function getCachedLiveSessionsWithPresenting(sessions: PublicLiveSessionSummary[]) {
+  return cachePublic('live-sessions-with-presenting', [sessions], [PUBLIC_TAGS.live, PUBLIC_TAGS.listings], () =>
+    getLiveSessionsWithPresenting(publicSupabase(), sessions)
+  )
+}
+
+// The originals below return a Set or Map, which the cache can't store: the
+// ids or entries are cached inside an object (so "nothing live" is cached
+// too) and the Set or Map rebuilt.
+
+export async function getCachedLiveListingIdsForSessions(sessions: PublicLiveSessionSummary[]): Promise<Set<string>> {
+  const cached = await cachePublic('live-listing-ids-for-sessions', [sessions], LIVE, async () => ({
+    ids: [...(await getLiveListingIdsForSessions(publicSupabase(), sessions))],
+  }))
+  return new Set(cached.ids)
+}
+
+export async function getCachedLiveListingIds(): Promise<Set<string>> {
+  const cached = await cachePublic('live-listing-ids', [], LIVE, async () => ({
+    ids: [...(await getLiveListingIds(publicSupabase()))],
+  }))
+  return new Set(cached.ids)
+}
+
+export async function getCachedLiveSessionsByListing(): Promise<Map<string, LiveSessionPresentingListing>> {
+  const cached = await cachePublic('live-sessions-by-listing', [], [PUBLIC_TAGS.live, PUBLIC_TAGS.listings], async () => ({
+    entries: [...(await getLiveSessionsByListing(publicSupabase())).entries()],
+  }))
+  return new Map(cached.entries)
+}
+
+export async function getCachedSupplierSessionStatuses(
+  input: { supplierId?: string | null } = {}
+): Promise<SupplierSessionStatusesResult> {
+  const supplierId = input.supplierId ?? null
+  const cached = await cachePublic('supplier-session-statuses', [supplierId], LIVE, async () => {
+    const result = await fetchSupplierSessionStatuses(publicSupabase(), { supplierId })
+    return result.ok ? { ok: true as const, entries: [...result.bySupplierId.entries()] } : { ok: false as const }
+  })
+  return cached.ok ? { ok: true, bySupplierId: new Map<string, SupplierSessionStatus>(cached.entries) } : { ok: false }
+}

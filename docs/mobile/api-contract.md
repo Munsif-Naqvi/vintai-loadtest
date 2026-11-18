@@ -80,7 +80,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 | | |
 |---|---|
 | Reuses | The body of the existing `src/app/api/live-sessions/[sessionId]/broadcast-heartbeat/route.ts` (cookie-authenticated) → `record-heartbeat-core.ts`; the existing route also uses it |
-| Auth | Bearer. Enforced by `record_broadcast_heartbeat` (`SECURITY DEFINER`): owner, `Verified`, `Live`, within the startup deadline or 60 min since `broadcast_started_at`, and last heartbeat under 95 s ago [V] |
+| Auth | Bearer. Enforced by `record_broadcast_heartbeat` (`SECURITY DEFINER`): owner, `Verified`, `Live`, within the startup deadline or 60 min since `broadcast_started_at`, and last heartbeat under 105 s ago [V] |
 | Response 200 | `{ "active": true, "recorded": true, "broadcastStartedAt", "broadcastLastSeenAt", "serverNow" }` (same shape as the existing route [V]) |
 | Errors | 401 · 409 `{ "active": false }`: the session is over, so the client must stop and must not resume · 503 `{ "active": true, "recorded": false }`: transient, so keep trying |
 

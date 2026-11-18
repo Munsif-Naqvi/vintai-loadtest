@@ -65,6 +65,7 @@ describe('goLiveNowCore (shared core)', () => {
       scheduled_start_at: NOW,
       started_at: NOW,
       cloudflare_stream_id: 'cf-uid-1',
+      webrtc_playback_url: 'https://customer-x.cloudflarestream.com/uid/webRTC/play',
     })
     expect(select).toHaveBeenCalledWith('id')
     expect(deleteLiveInput).not.toHaveBeenCalled()

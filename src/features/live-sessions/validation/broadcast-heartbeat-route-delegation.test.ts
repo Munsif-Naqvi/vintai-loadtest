@@ -14,7 +14,14 @@ import { POST } from '../../../app/api/live-sessions/[sessionId]/broadcast-heart
 const call = () => POST(new Request('http://x/api', { method: 'POST' }), { params: Promise.resolve({ sessionId: 'sess-1' }) })
 
 function signedIn(user: object | null = { id: 'supplier-1' }) {
-  const supabase = { auth: { getUser: vi.fn().mockResolvedValue({ data: { user } }) } }
+  const supabase = {
+    auth: {
+      getClaims: vi.fn().mockResolvedValue(
+          user ? { data: { claims: { sub: (user as { id: string }).id } }, error: null } : { data: null, error: null }
+        ),
+        getUser: vi.fn(),
+    },
+  }
   vi.mocked(createClient).mockResolvedValue(supabase as never)
   return supabase
 }

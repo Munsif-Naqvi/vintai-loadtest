@@ -16,6 +16,8 @@ Live      → Expired              (automatic — hit the 60-minute cap)
 
 A supplier can either go live immediately (creating a session directly at `Live`) or start a session that was previously `Scheduled`. **Both paths require the same two checks**: the supplier must be `Verified`, and the supplier must have **at least one currently `Published` listing** — a supplier with nothing published cannot go live at all, regardless of which entry path they use.
 
+Both paths also save the Cloudflare live input's WHEP playback URL on the session (`live_sessions.webrtc_playback_url`), in the same service-role write that records `cloudflare_stream_id`. The watch page reads it from there, so a viewer joining never calls the Cloudflare API: Cloudflare limits API calls per account, and a popular session would otherwise make one per viewer. Sessions started before the column existed have `NULL` and fall back to a Cloudflare lookup until they end.
+
 ## The 60-Minute Cap
 
 The deadline is `started_at + 60 minutes` — **never `scheduled_start_at`**. A session scheduled 12 hours in advance that actually starts broadcasting late still gets its full, uninterrupted 60 minutes from the moment it actually starts.

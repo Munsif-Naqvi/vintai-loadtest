@@ -95,6 +95,22 @@ describe('startLiveSessionCore (shared core)', () => {
     expect(deleteLiveInput).not.toHaveBeenCalled()
   })
 
+  it('saves the new input\'s playback URL with the Live update, so the watch page never asks Cloudflare', async () => {
+    const playbackUrl = 'https://customer-x.cloudflarestream.com/uid/webRTC/play'
+    vi.mocked(createLiveInput).mockResolvedValue({ uid: 'cf-uid-1', ingest: { ...INGEST, webRtcPlaybackUrl: playbackUrl } })
+    const { from } = userClient({ ...SCHEDULED, supplier_id: 'supplier-1' })
+    const { update } = serviceClient()
+
+    await run({ from })
+
+    expect(update).toHaveBeenCalledWith({
+      status: 'Live',
+      started_at: new Date(NOW).toISOString(),
+      cloudflare_stream_id: 'cf-uid-1',
+      webrtc_playback_url: playbackUrl,
+    })
+  })
+
   it('session owned by another supplier: not found, no Cloudflare call', async () => {
     const { from } = userClient({ ...SCHEDULED, supplier_id: 'supplier-2' })
 

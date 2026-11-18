@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { authorizeRoute } from '@/features/auth/routing/authorize-route'
 import { getPostAuthRoute } from '@/features/auth/routing/get-post-auth-route'
+import { getSessionUserId } from './session-user'
 
 // Orchestration only: refresh session -> auth check -> load profile ->
 // authorizeRoute(), which holds all role/verification rules.
@@ -42,25 +43,24 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  // Do not remove this call — it refreshes the auth token by revalidating
-  // the session with the Supabase Auth server, and is also the source of
-  // truth used for the checks below.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Do not remove this call — it refreshes the auth token (rewriting the
+  // cookies above) and is the source of truth for the checks below. It
+  // checks the token locally rather than asking Supabase Auth on every
+  // request (see getSessionUserId).
+  const userId = await getSessionUserId(supabase)
 
   if (isProtectedPath(request.nextUrl.pathname)) {
-    if (!user) {
+    if (!userId) {
       return NextResponse.redirect(new URL('/sign-in', request.url))
     }
 
     // getCurrentUserProfile() needs next/headers cookies(), unavailable
     // in middleware, so use the underlying query with this client.
-    const profile = await getProfileById(supabase, user.id)
+    const profile = await getProfileById(supabase, userId)
 
     if (!profile) {
   throw new Error(
-    `Authenticated user has no business profile: ${user.id}`
+    `Authenticated user has no business profile: ${userId}`
   )
 }
 

@@ -30,12 +30,21 @@ function live(overrides: Partial<BroadcastTiming> = {}): BroadcastTiming {
 }
 
 describe('intervals match the database migration', () => {
-  it('180 s startup (+120 s once), 60 min broadcast, 5 s heartbeat, 90 s recovery', () => {
+  it('180 s startup (+120 s once), 60 min broadcast, 15 s heartbeat, 90 s recovery', () => {
     expect(BROADCAST_STARTUP_WINDOW_MS).toBe(180 * SEC)
     expect(BROADCAST_STARTUP_EXTENSION_MS).toBe(120 * SEC)
     expect(BROADCAST_MAX_DURATION_MS).toBe(60 * MIN)
-    expect(BROADCAST_HEARTBEAT_INTERVAL_MS).toBe(5 * SEC)
+    expect(BROADCAST_HEARTBEAT_INTERVAL_MS).toBe(15 * SEC)
     expect(BROADCAST_RECOVERY_WINDOW_MS).toBe(90 * SEC)
+  })
+
+  it('heartbeat + recovery = the 105 s the database allows since the last heartbeat (20261118120000)', () => {
+    expect(BROADCAST_HEARTBEAT_INTERVAL_MS + BROADCAST_RECOVERY_WINDOW_MS).toBe(105 * SEC)
+  })
+
+  it('buyers see "Reconnecting" after 25 s without a heartbeat: one missed at 15 s, not three (45 s)', () => {
+    expect(BROADCAST_STALE_AFTER_MS).toBe(25 * SEC)
+    expect(BROADCAST_STALE_AFTER_MS).toBeGreaterThan(BROADCAST_HEARTBEAT_INTERVAL_MS)
   })
 })
 
@@ -71,7 +80,7 @@ describe('getBroadcastDeadlines', () => {
 
   it('6. recovery window: 90 s counted from the first missed heartbeat', () => {
     const d = getBroadcastDeadlines(live({ broadcast_started_at: at(0), broadcast_last_seen_at: at(5 * MIN) }))
-    expect(d.recoveryDeadline).toBe(T0 + 5 * MIN + 5 * SEC + 90 * SEC)
+    expect(d.recoveryDeadline).toBe(T0 + 5 * MIN + 15 * SEC + 90 * SEC)
   })
 })
 
@@ -95,8 +104,8 @@ describe('deriveBuyerAvailability (10. buyers never see a non-broadcasting sessi
   it('heartbeats stopped: reconnecting inside the window, unavailable after it', () => {
     const t = live({ broadcast_started_at: at(30 * SEC), broadcast_last_seen_at: at(10 * MIN) })
     expect(deriveBuyerAvailability(t, T0 + 10 * MIN + BROADCAST_STALE_AFTER_MS + 1)).toBe('reconnecting')
-    expect(deriveBuyerAvailability(t, T0 + 10 * MIN + 94 * SEC)).toBe('reconnecting')
-    expect(deriveBuyerAvailability(t, T0 + 10 * MIN + 95 * SEC)).toBe('unavailable')
+    expect(deriveBuyerAvailability(t, T0 + 10 * MIN + 104 * SEC)).toBe('reconnecting')
+    expect(deriveBuyerAvailability(t, T0 + 10 * MIN + 105 * SEC)).toBe('unavailable')
   })
 
   it('past 60 minutes of broadcasting: unavailable even with a fresh heartbeat', () => {

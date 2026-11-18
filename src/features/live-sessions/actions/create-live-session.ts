@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createLiveSessionSchema } from '../validation/create-live-session'
 import type { CreateLiveSessionResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // The proxy already requires a supplier for /supplier/*; these checks
 // are defense in depth and are what enforce "verified" (the route
@@ -67,5 +68,7 @@ export async function createLiveSession(
     return { success: false, error: 'This live session could not be created.' }
   }
 
+  // Live and upcoming lists on the cached browsing pages changed.
+  refreshPublicData(PUBLIC_TAGS.live)
   redirect('/supplier/live-sessions')
 }

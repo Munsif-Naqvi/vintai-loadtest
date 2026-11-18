@@ -1,13 +1,14 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getPublicSupplierById } from '@/features/suppliers/queries/search-suppliers'
-import { fetchSupplierSessionStatuses } from '@/features/live-sessions/queries/get-supplier-session-statuses'
-import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
-import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
-import { searchListings } from '@/features/listings/queries/search-listings'
-import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
+import { getCachedPublicSupplierById } from '@/features/suppliers/queries/cached'
+import {
+  getCachedLiveListingIdsForSessions,
+  getCachedLiveSessionsWithPresenting,
+  getCachedSupplierSessionStatuses,
+} from '@/features/live-sessions/queries/cached'
+import { getCachedListingCoversByIds, getCachedSearchListings } from '@/features/listings/queries/cached'
 import { buildSearchHref } from '@/features/listings/validation/search-listings'
-import { getSupplierReviews } from '@/features/reviews/queries/get-reviews'
+import { getCachedSupplierReviews } from '@/features/reviews/queries/cached'
 import { ReviewsSection } from '@/features/reviews/components/reviews-section'
 import {
   SupplierProfile,
@@ -29,7 +30,7 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
   const { id } = await params
   const supabase = await createClient()
 
-  const result = await getPublicSupplierById(supabase, id)
+  const result = await getCachedPublicSupplierById(id)
   if (!result.ok) {
     throw new Error('Supplier profile could not be loaded.')
   }
@@ -42,8 +43,8 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
   // supplier, newest first, so View All continues the same list.
   // Reviews: direct supplier ratings only (never the listing ratings).
   const [sessionStatuses, listingResult, reviews] = await Promise.all([
-    fetchSupplierSessionStatuses(supabase, { supplierId: supplier.id }),
-    searchListings(supabase, {
+    getCachedSupplierSessionStatuses({ supplierId: supplier.id }),
+    getCachedSearchListings({
       query: null,
       category: null,
       supplierId: supplier.id,
@@ -57,16 +58,16 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
       offset: 0,
       scope: 'direct',
     }),
-    getSupplierReviews(supabase, supplier.id),
+    getCachedSupplierReviews(supplier.id),
   ])
 
   const status = sessionStatuses.ok ? sessionStatuses.bySupplierId.get(supplier.id) ?? { live: null, upcoming: null } : null
 
   const [liveWithPresenting, liveListingIds, covers] = await Promise.all([
-    status?.live ? getLiveSessionsWithPresenting(supabase, [status.live]) : Promise.resolve([]),
-    status?.live ? getLiveListingIdsForSessions(supabase, [status.live]) : Promise.resolve(new Set<string>()),
+    status?.live ? getCachedLiveSessionsWithPresenting([status.live]) : Promise.resolve([]),
+    status?.live ? getCachedLiveListingIdsForSessions([status.live]) : Promise.resolve(new Set<string>()),
     listingResult.ok
-      ? getListingCoversByIds(supabase, listingResult.data.items.map((listing) => listing.id))
+      ? getCachedListingCoversByIds(listingResult.data.items.map((listing) => listing.id))
       : Promise.resolve([]),
   ])
 

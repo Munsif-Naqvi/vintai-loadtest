@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { deleteLiveInput } from '@/lib/cloudflare/stream'
 import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Shared overdue-expiry logic for the web Server Action
 // (actions/expire-live-session.ts) and the planned mobile route. The
@@ -10,7 +11,7 @@ import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 // No role or ownership check, on purpose: expire_overdue_live_sessions()
 // (SECURITY DEFINER) only expires a Live session that is already past a
 // deadline by the database clock (startup window, 60 minutes, or the
-// 95-second heartbeat gap), so a wrong client clock or another caller
+// 105-second heartbeat gap), so a wrong client clock or another caller
 // changes nothing. The cron sweep may get there first; only the call
 // whose UPDATE matches runs the cascade below.
 //
@@ -65,5 +66,7 @@ export async function expireLiveSessionCore(
     }
   }
 
+  // Live and upcoming lists on the cached browsing pages changed.
+  refreshPublicData(PUBLIC_TAGS.live)
   return { expired: true }
 }

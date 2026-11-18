@@ -5,6 +5,7 @@ import { createLiveInput, deleteLiveInput } from '@/lib/cloudflare/stream'
 import { hasPublishedListing } from '@/features/listings/queries/has-published-listing'
 import { goLiveNowSchema } from '../validation/go-live-now'
 import type { LiveSessionStartResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Shared "Go Live Now" logic for the web Server Action
 // (actions/go-live-now.ts) and the planned mobile route. The caller
@@ -99,6 +100,8 @@ export async function goLiveNowCore(
       scheduled_start_at: nowIso,
       started_at: nowIso,
       cloudflare_stream_id: liveInput.uid,
+      // Saved so the watch page never has to ask Cloudflare for it.
+      webrtc_playback_url: liveInput.ingest.webRtcPlaybackUrl || null,
     })
     .select('id')
     .single()
@@ -116,5 +119,7 @@ export async function goLiveNowCore(
     return { success: false, error: 'The live session could not be created.' }
   }
 
+  // Live and upcoming lists on the cached browsing pages changed.
+  refreshPublicData(PUBLIC_TAGS.live)
   return { success: true, sessionId: inserted.id as string, ingest: liveInput.ingest }
 }

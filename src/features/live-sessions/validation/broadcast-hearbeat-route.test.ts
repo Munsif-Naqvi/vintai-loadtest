@@ -7,7 +7,14 @@ import { POST } from '../../../app/api/live-sessions/[sessionId]/broadcast-heart
 
 function client(rpcResult: { data: unknown; error: unknown }, user: object | null = { id: 'supplier-1' }) {
   return {
-    auth: { getUser: vi.fn().mockResolvedValue({ data: { user } }) },
+    // getClaims() is the route's sign-in check; getUser() must never be
+    // needed (it would be a Supabase Auth call on every heartbeat).
+    auth: {
+      getClaims: vi.fn().mockResolvedValue(
+        user ? { data: { claims: { sub: (user as { id: string }).id } }, error: null } : { data: null, error: null }
+      ),
+      getUser: vi.fn(),
+    },
     rpc: vi.fn().mockResolvedValue(rpcResult),
   }
 }
@@ -57,6 +64,27 @@ describe('POST /api/live-sessions/[sessionId]/broadcast-heartbeat', () => {
 
   it('signed-out callers are rejected without touching the RPC', async () => {
     const c = client({ data: [], error: null }, null)
+    vi.mocked(createClient).mockResolvedValue(c as never)
+
+    const response = await call()
+
+    expect(response.status).toBe(401)
+    expect(c.rpc).not.toHaveBeenCalled()
+  })
+
+  it('checks the session locally (getClaims), never with a Supabase Auth call (getUser)', async () => {
+    const c = client({ data: [{ broadcast_started_at: 'a', broadcast_last_seen_at: 'b', server_now: 'c' }], error: null })
+    vi.mocked(createClient).mockResolvedValue(c as never)
+
+    await call()
+
+    expect(c.auth.getClaims).toHaveBeenCalledTimes(1)
+    expect(c.auth.getUser).not.toHaveBeenCalled()
+  })
+
+  it('an invalid or expired session (getClaims error) is signed out', async () => {
+    const c = client({ data: [], error: null })
+    c.auth.getClaims.mockResolvedValue({ data: null, error: new Error('invalid JWT') })
     vi.mocked(createClient).mockResolvedValue(c as never)
 
     const response = await call()

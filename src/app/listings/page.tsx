@@ -7,17 +7,19 @@ import {
   type RawSearchParams,
 } from '@/features/listings/validation/search-listings'
 import { parseSimilarModeParams, type SimilarModeParams } from '@/features/listings/validation/similar-listings'
-import { getSimilarPageData } from '@/features/listings/queries/get-similar-page-data'
 import { SimilarResults } from '@/features/listings/components/similar-results'
-import { getSearchPageData } from '@/features/listings/queries/get-search-page-data'
-import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
-import { getListingRatings } from '@/features/reviews/queries/get-reviews'
+import {
+  getCachedAvailableCuratedBrands,
+  getCachedListingCoversByIds,
+  getCachedSearchPageData,
+  getCachedSimilarPageData,
+} from '@/features/listings/queries/cached'
+import { getCachedListingRatings } from '@/features/reviews/queries/cached'
 import { ListingSearchBox } from '@/features/listings/components/listing-search-box'
 import { SearchFilterChips } from '@/features/listings/components/search-filter-chips'
 import { SearchResults } from '@/features/listings/components/search-results'
-import { getPublicSupplierById } from '@/features/suppliers/queries/search-suppliers'
-import { getAvailableCuratedBrands } from '@/features/listings/queries/get-available-curated-brands'
-import { getLiveListingIds } from '@/features/live-sessions/queries/get-live-listings'
+import { getCachedPublicSupplierById } from '@/features/suppliers/queries/cached'
+import { getCachedLiveListingIds } from '@/features/live-sessions/queries/cached'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -62,10 +64,10 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
   // Brands feed the Brand chip; live ids the "Live now" flags. Both are
   // optional extras: a failure just leaves them out.
   const [view, supplierLookup, brandsResult, liveListingIds] = await Promise.all([
-    getSearchPageData(supabase, input),
-    input.supplierId ? getPublicSupplierById(supabase, input.supplierId) : Promise.resolve(null),
-    getAvailableCuratedBrands(supabase),
-    getLiveListingIds(supabase),
+    getCachedSearchPageData(input),
+    input.supplierId ? getCachedPublicSupplierById(input.supplierId) : Promise.resolve(null),
+    getCachedAvailableCuratedBrands(),
+    getCachedLiveListingIds(),
   ])
   const supplierName = supplierLookup?.ok ? (supplierLookup.supplier?.display_name ?? null) : null
 
@@ -79,8 +81,8 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
         : []
   const shownIds = shown.map((listing) => listing.id)
   const [covers, ratingByListingId] = await Promise.all([
-    getListingCoversByIds(supabase, shownIds),
-    getListingRatings(supabase, shownIds),
+    getCachedListingCoversByIds(shownIds),
+    getCachedListingRatings(shownIds),
   ])
   const coverUrlByListingId = coverUrls(supabase, covers)
 
@@ -115,13 +117,13 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
 // instead. Searching from the box leaves the mode (its URL has no
 // similar_to).
 async function renderSimilarMode(supabase: SupabaseClient, params: SimilarModeParams, raw: RawSearchParams) {
-  const [view, liveListingIds] = await Promise.all([getSimilarPageData(supabase, params), getLiveListingIds(supabase)])
+  const [view, liveListingIds] = await Promise.all([getCachedSimilarPageData(params), getCachedLiveListingIds()])
 
   const shown = view.kind === 'results' ? view.page.items : []
   const shownIds = shown.map((listing) => listing.id)
   const [covers, ratingByListingId] = await Promise.all([
-    getListingCoversByIds(supabase, shownIds),
-    getListingRatings(supabase, shownIds),
+    getCachedListingCoversByIds(shownIds),
+    getCachedListingRatings(shownIds),
   ])
   const reference = 'reference' in view ? view.reference : null
 

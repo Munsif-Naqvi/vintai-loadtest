@@ -1,12 +1,11 @@
 import { createClient } from '@/lib/supabase/server'
 import type { RawSearchParams } from '@/features/listings/validation/search-listings'
 import { parseSupplierDirectoryParams } from '@/features/suppliers/validation/supplier-directory'
-import { getSupplierDirectory } from '@/features/suppliers/queries/get-supplier-directory'
+import { getCachedSupplierDirectory } from '@/features/suppliers/queries/cached'
 import { SupplierDirectory } from '@/features/suppliers/components/supplier-directory'
-import { getSupplierListingPreviews } from '@/features/listings/queries/get-supplier-listing-previews'
-import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
-import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
-import { getSupplierRatings } from '@/features/reviews/queries/get-reviews'
+import { getCachedListingCoversByIds, getCachedSupplierListingPreviews } from '@/features/listings/queries/cached'
+import { getCachedLiveListingIdsForSessions } from '@/features/live-sessions/queries/cached'
+import { getCachedSupplierRatings } from '@/features/reviews/queries/cached'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -29,21 +28,21 @@ interface SuppliersPageProps {
 export default async function SuppliersPage({ searchParams }: SuppliersPageProps) {
   const state = parseSupplierDirectoryParams(await searchParams)
   const supabase = await createClient()
-  const view = await getSupplierDirectory(supabase, state)
+  const view = await getCachedSupplierDirectory(state)
 
   const entries = view.kind === 'ok' ? view.entries : []
   const supplierIds = entries.map((entry) => entry.supplier.id)
   const [previews, ratingBySupplierId] = await Promise.all([
-    getSupplierListingPreviews(supabase, supplierIds),
-    getSupplierRatings(supabase, supplierIds),
+    getCachedSupplierListingPreviews(supplierIds),
+    getCachedSupplierRatings(supplierIds),
   ])
   const previewsBySupplierId = previews.ok ? previews.bySupplierId : new Map()
   const previewIds = [...previewsBySupplierId.values()].flat().map((listing) => listing.id)
   const liveSessions = entries.flatMap((entry) => (entry.live ? [entry.live] : []))
 
   const [covers, liveListingIds] = await Promise.all([
-    getListingCoversByIds(supabase, previewIds),
-    getLiveListingIdsForSessions(supabase, liveSessions),
+    getCachedListingCoversByIds(previewIds),
+    getCachedLiveListingIdsForSessions(liveSessions),
   ])
   const coverUrlByListingId = new Map(
     covers.map((cover) => [

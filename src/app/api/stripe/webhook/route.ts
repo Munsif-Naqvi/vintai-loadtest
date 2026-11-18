@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getStripeClient } from '@/lib/stripe/client'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { ConfirmPaidOutcome, InventoryClaimOutcome } from '@/features/orders/types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 type StripeClient = ReturnType<typeof getStripeClient>
 type ServiceClient = ReturnType<typeof createServiceRoleClient>
@@ -109,6 +110,9 @@ export async function POST(request: NextRequest) {
       | undefined
 
     if (outcome === 'claimed') {
+      // Stock went down (and the listing may now be Out of Stock): the
+      // cached browsing pages must show it at once.
+      refreshPublicData(PUBLIC_TAGS.listings)
       return settlementResponse(await captureAndConfirm(stripe, supabase, paymentIntent.id))
     } else if (outcome === 'already_claimed') {
       return settlementResponse(await recoverClaimedPayment(stripe, supabase, paymentIntent.id))
@@ -185,6 +189,8 @@ export async function POST(request: NextRequest) {
         console.error('release_inventory_and_fail_order (from canceled event) failed:', releaseError)
         return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
       }
+      // Any stock given back shows on the cached browsing pages at once.
+      refreshPublicData(PUBLIC_TAGS.listings)
     }
 
     return NextResponse.json({ received: true })
@@ -268,6 +274,8 @@ async function releaseClaim(supabase: ServiceClient, paymentIntentId: string): P
     return 'unresolved'
   }
 
+  // The stock given back shows on the cached browsing pages at once.
+  refreshPublicData(PUBLIC_TAGS.listings)
   return 'settled'
 }
 

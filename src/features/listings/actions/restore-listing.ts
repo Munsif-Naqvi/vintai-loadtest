@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { CreateListingResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Bound with listingId via .bind(null, listingId) at the call site.
 // Restoring sets status to Draft only; it does not publish.
@@ -63,5 +64,7 @@ export async function restoreListing(
 
   revalidatePath('/supplier/listings')
 
+  // Public listing data changed: refresh the cached browsing pages.
+  refreshPublicData(PUBLIC_TAGS.listings)
   return { success: true }
 }

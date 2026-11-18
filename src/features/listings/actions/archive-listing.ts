@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { CreateListingResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Bound with listingId via .bind(null, listingId) at the call site. Only
 // status is written.
@@ -64,5 +65,7 @@ export async function archiveListing(
 
   revalidatePath('/supplier/listings')
 
+  // Public listing data changed: refresh the cached browsing pages.
+  refreshPublicData(PUBLIC_TAGS.listings)
   return { success: true }
 }

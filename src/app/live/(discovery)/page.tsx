@@ -1,17 +1,13 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import {
-  getPublicLiveSessions,
-  getPublicUpcomingLiveSessions,
-} from '@/features/live-sessions/queries/get-public-live-sessions'
-import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
-import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
-import {
-  getLivePageListings,
-  LIVE_PAGE_LISTINGS_HREF,
-  LIVE_PAGE_LISTINGS_LIMIT,
-} from '@/features/listings/queries/get-live-page-listings'
-import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
+  getCachedLiveListingIdsForSessions,
+  getCachedLiveSessionsWithPresenting,
+  getCachedPublicLiveSessions,
+  getCachedPublicUpcomingLiveSessions,
+} from '@/features/live-sessions/queries/cached'
+import { LIVE_PAGE_LISTINGS_HREF, LIVE_PAGE_LISTINGS_LIMIT } from '@/features/listings/queries/get-live-page-listings'
+import { getCachedListingCoversByIds, getCachedLivePageListings } from '@/features/listings/queries/cached'
 import { ListingGrid } from '@/features/listings/components/listing-grid'
 import { ListingRail } from '@/features/listings/components/listing-rail'
 import { LiveDiscoverySections } from '@/features/live-sessions/components/live-discovery-sections'
@@ -26,21 +22,21 @@ const BROWSE_HEADING_ID = 'live-browse-listings'
 export default async function LiveSessionsDiscoveryPage() {
   const supabase = await createClient()
 
-  const [liveSessions, upcomingSessions, listingsResult] = await Promise.all([
-    getPublicLiveSessions(supabase),
-    getPublicUpcomingLiveSessions(supabase),
-    getLivePageListings(supabase),
+  const [liveResult, upcomingResult, listingsResult] = await Promise.all([
+    getCachedPublicLiveSessions(),
+    getCachedPublicUpcomingLiveSessions(),
+    getCachedLivePageListings(),
   ])
+  // A failed fetch shows nothing for that section, as before.
+  const liveSessions = liveResult.ok ? liveResult.sessions : []
+  const upcomingSessions = upcomingResult.ok ? upcomingResult.sessions : []
 
   const listings = listingsResult.ok ? listingsResult.listings : []
   const [liveSessionsWithPresenting, liveListingIds, covers] = await Promise.all([
-    getLiveSessionsWithPresenting(supabase, liveSessions),
-    getLiveListingIdsForSessions(supabase, liveSessions),
+    getCachedLiveSessionsWithPresenting(liveSessions),
+    getCachedLiveListingIdsForSessions(liveSessions),
     // Covers only for the cards shown.
-    getListingCoversByIds(
-      supabase,
-      listings.map((listing) => listing.id)
-    ),
+    getCachedListingCoversByIds(listings.map((listing) => listing.id)),
   ])
 
   const coverUrlByListingId = new Map(

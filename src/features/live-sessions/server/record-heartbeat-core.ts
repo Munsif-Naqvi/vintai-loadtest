@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Shared broadcast-heartbeat logic for the web route
 // (app/api/live-sessions/[sessionId]/broadcast-heartbeat) and the planned
@@ -42,6 +43,15 @@ export async function recordBroadcastHeartbeat(
 
   if (!row) {
     return { status: 'inactive' }
+  }
+
+  // The first accepted heartbeat starts the broadcast: the database sets
+  // broadcast_started_at to now() in this same statement, so it equals
+  // server_now exactly. That turns the session from "starting soon" to
+  // live on the cached browsing pages, so refresh them; later heartbeats
+  // change nothing public and refresh nothing.
+  if (row.broadcast_started_at === row.server_now) {
+    refreshPublicData(PUBLIC_TAGS.live)
   }
 
   return {

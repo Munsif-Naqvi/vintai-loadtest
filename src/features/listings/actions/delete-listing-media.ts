@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { getListingForEdit } from '../queries/get-listing-for-edit'
 import type { CreateListingResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 const STORAGE_BUCKET = 'listing-media'
 
@@ -87,5 +88,7 @@ export async function deleteListingMedia(
   // Deleting the cover leaves the listing without one, by design.
   revalidatePath(`/supplier/listings/${listingId}/edit`)
 
+  // Public listing data changed: refresh the cached browsing pages.
+  refreshPublicData(PUBLIC_TAGS.listings)
   return { success: true }
 }

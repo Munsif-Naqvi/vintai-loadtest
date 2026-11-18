@@ -10,6 +10,7 @@ import {
   MIME_TYPE_EXTENSIONS,
 } from '../validation/listing-media'
 import type { CreateListingResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 const STORAGE_BUCKET = 'listing-media'
 const MAX_IMAGES_PER_LISTING = 3
@@ -113,5 +114,7 @@ export async function uploadListingMedia(
 
   revalidatePath(`/supplier/listings/${listingId}/edit`)
 
+  // Public listing data changed: refresh the cached browsing pages.
+  refreshPublicData(PUBLIC_TAGS.listings)
   return { success: true }
 }

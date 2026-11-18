@@ -41,7 +41,7 @@ These are **proposed pins, not proof of a working build**. They were checked aga
 - **Camera and microphone:** `getUserMedia({ video: { facingMode: 'environment' }, audio: true })`. Switching cameras uses `RTCRtpSender.replaceTrack` with the new device's track, without reconnecting. Mute toggles `audioTrack.enabled`.
 - **Codec:** prefers H.264 via `setCodecPreferences`. The repo records no reason for this; `createLiveInput` sets only `recording`.
 - **Connection setup:** waits up to 2 s for ICE gathering before sending the offer; POSTs the offer to the WHIP URL; keeps `Location` for `DELETE` on stop. STUN only (Cloudflare and Google).
-- **Heartbeat:** every 5 s while the connection is `connected`. Reconnecting means a new connection and a new WHIP POST.
+- **Heartbeat:** every 15 s while the connection is `connected` (5 s until 2026-11-18). Reconnecting means a new connection and a new WHIP POST.
 - **Playback:** recvonly WHEP with retries at 2, 3, 5, 5, 8, 8 and 10 s (about 41 s in total), then a manual Reconnect.
 - **Viewer presence:** registered only once connected; heartbeat every 10 s.
 
@@ -53,10 +53,10 @@ These are **proposed pins, not proof of a working build**. They were checked aga
 **Session timing (server-authoritative) [V]:**
 - 3-minute startup window after activation, plus a one-time 2-minute extension.
 - 60-minute cap from `broadcast_started_at`.
-- `record_broadcast_heartbeat` accepts heartbeats only while the last one was under 95 s ago.
-- The recovery deadline is last heartbeat + 5 s + 90 s (`getBroadcastDeadlines`).
+- `record_broadcast_heartbeat` accepts heartbeats only while the last one was under 105 s ago (`20261118120000_supplier_heartbeat_15s.sql`).
+- The recovery deadline is last heartbeat + 15 s + 90 s (`getBroadcastDeadlines`).
 - pg_cron expires overdue sessions every 30 s.
-- Viewers see `reconnecting` once heartbeats are 15 s stale (`deriveBuyerAvailability`).
+- Viewers see `reconnecting` once heartbeats are 25 s stale (`BROADCAST_STALE_AFTER_MS`, `deriveBuyerAvailability`).
 - Mobile uses `serverNow` from #4/#5/#6 (`api-contract.md`) to correct for device clock skew, as the web does.
 
 **Heartbeat rule [P].** Every 5 s, the app sends a heartbeat **only if all of these hold**:

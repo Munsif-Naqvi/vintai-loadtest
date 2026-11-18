@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { submitOrderReviewsSchema } from '../validation/submit-order-reviews'
 import type { ReviewField, SubmitOrderReviewsOutcome, SubmitOrderReviewsResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // submit_order_reviews() (SECURITY DEFINER) is the real check: the caller
 // must be the order's buyer, a reseller, not the listing's supplier, and
@@ -67,6 +68,8 @@ export async function submitOrderReviews(
     case 'already_reviewed':
       // A retry after a lost response lands here too: the review is saved.
       revalidatePath(`/reseller/orders/${orderId}`)
+      // New ratings and reviews show on the cached browsing pages at once.
+      refreshPublicData(PUBLIC_TAGS.reviews)
       return { success: true, outcome }
     case 'not_completed':
       return { success: false, error: 'Only completed orders can be reviewed.' }
