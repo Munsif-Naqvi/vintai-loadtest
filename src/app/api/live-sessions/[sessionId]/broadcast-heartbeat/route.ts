@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUserId } from '@/lib/supabase/session-user'
 import { recordBroadcastHeartbeat } from '@/features/live-sessions/server/record-heartbeat-core'
 
 // Broadcast heartbeat (2026-10-12). Called by BrowserBroadcaster every
@@ -21,11 +22,11 @@ export async function POST(_request: Request, { params }: { params: Promise<{ se
   const { sessionId } = await params
   const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Every 15 s per live supplier: checked locally (see getSessionUserId).
+  // Who may heartbeat which session is still the RPC's decision.
+  const userId = await getSessionUserId(supabase)
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ active: false, error: 'Not signed in.' }, { status: 401 })
   }
 

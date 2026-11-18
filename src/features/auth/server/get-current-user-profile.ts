@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUserId } from '@/lib/supabase/session-user'
 import { getProfileById } from '../queries/get-profile-by-id'
 import type { Profile } from '../types'
 
@@ -6,13 +7,12 @@ import type { Profile } from '../types'
 export async function getCurrentUserProfile(): Promise<Profile | null> {
   const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Runs behind almost every page: checked locally (see getSessionUserId).
+  const userId = await getSessionUserId(supabase)
 
-  if (!user) {
+  if (!userId) {
     return null
   }
 
-  return getProfileById(supabase, user.id)
+  return getProfileById(supabase, userId)
 }
