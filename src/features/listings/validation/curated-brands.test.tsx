@@ -25,6 +25,12 @@ vi.mock('next/navigation', () => ({
     throw new Error('NEXT_REDIRECT')
   },
 }))
+// The browsing pages read public data through the shared cache's
+// sign-in-free client (lib/cache/public-cache.ts); give it the same fake.
+vi.mock('@/lib/cache/public-cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/cache/public-cache')>()),
+  publicSupabase: () => ({ rpc: mocks.rpc }),
+}))
 vi.mock('@/lib/supabase/server', () => ({ createClient: mocks.createClient }))
 vi.mock('@/features/auth/server/get-current-user-profile', () => ({ getCurrentUserProfile: async () => ({ id: 'user-1' }) }))
 vi.mock('../queries/search-listings', async (importOriginal) => ({

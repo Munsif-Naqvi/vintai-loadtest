@@ -3,6 +3,7 @@ import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { deleteLiveInput } from '@/lib/cloudflare/stream'
 import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 import type { EndLiveSessionResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Shared end-session logic for the web Server Action
 // (actions/end-live-session.ts) and the planned mobile route. The caller
@@ -90,5 +91,7 @@ export async function endLiveSessionCore(
     }
   }
 
+  // Live and upcoming lists on the cached browsing pages changed.
+  refreshPublicData(PUBLIC_TAGS.live)
   return { success: true, cloudflareCleanupWarning }
 }

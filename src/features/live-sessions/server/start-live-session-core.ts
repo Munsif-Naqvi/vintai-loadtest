@@ -4,6 +4,7 @@ import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createLiveInput, deleteLiveInput } from '@/lib/cloudflare/stream'
 import { hasPublishedListing } from '@/features/listings/queries/has-published-listing'
 import type { LiveIngestResult, LiveSessionStartResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Shared scheduled-session start for the web Server Action
 // (actions/start-live-session.ts) and the planned mobile route. The
@@ -166,5 +167,7 @@ export async function startLiveSessionCore(
     }
   }
 
+  // Live and upcoming lists on the cached browsing pages changed.
+  refreshPublicData(PUBLIC_TAGS.live)
   return { success: true, sessionId, ingest }
 }

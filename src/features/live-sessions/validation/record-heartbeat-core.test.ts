@@ -1,4 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+const cache = vi.hoisted(() => ({ refreshPublicData: vi.fn() }))
+vi.mock('@/lib/cache/public-cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/cache/public-cache')>()),
+  refreshPublicData: cache.refreshPublicData,
+}))
+
 import { recordBroadcastHeartbeat } from '../server/record-heartbeat-core'
 
 // Stands in for record_broadcast_heartbeat(): like the SECURITY DEFINER
@@ -100,5 +107,31 @@ describe('recordBroadcastHeartbeat (shared core)', () => {
 
     expect(from).not.toHaveBeenCalled()
     expect(getUser).not.toHaveBeenCalled()
+  })
+})
+
+describe('first heartbeat refreshes the cached browsing pages ("starting soon" becomes live)', () => {
+  beforeEach(() => cache.refreshPublicData.mockReset())
+
+  const row = (startedAt: string, now: string) =>
+    vi.fn(async () => ({
+      data: [{ broadcast_started_at: startedAt, broadcast_last_seen_at: now, server_now: now }],
+      error: null,
+    }))
+
+  it('the heartbeat that starts the broadcast (started_at set to now() by this statement): refresh live', async () => {
+    const rpc = row('2026-10-12T10:00:00.5Z', '2026-10-12T10:00:00.5Z')
+
+    await recordBroadcastHeartbeat({ supabase: { rpc } as never }, 'own-live')
+
+    expect(cache.refreshPublicData).toHaveBeenCalledWith('public:live')
+  })
+
+  it('every later heartbeat (every 15 s) changes nothing public: no refresh', async () => {
+    const rpc = row('2026-10-12T10:00:00.5Z', '2026-10-12T10:05:00.5Z')
+
+    await recordBroadcastHeartbeat({ supabase: { rpc } as never }, 'own-live')
+
+    expect(cache.refreshPublicData).not.toHaveBeenCalled()
   })
 })

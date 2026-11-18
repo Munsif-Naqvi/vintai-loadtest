@@ -2,17 +2,19 @@ import Link from 'next/link'
 import { cn } from '@/utils/utils'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
-import { getHomepageListingSections } from '@/features/listings/queries/get-homepage-listing-sections'
-import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
-import { getListingRatings } from '@/features/reviews/queries/get-reviews'
+import {
+  getCachedAvailableCuratedBrands,
+  getCachedHomepageListingSections,
+  getCachedListingCoversByIds,
+} from '@/features/listings/queries/cached'
+import { getCachedListingRatings } from '@/features/reviews/queries/cached'
 import { HomepageListingSections } from '@/features/listings/components/homepage-listing-sections'
 import {
-  fetchPublicLiveSessions,
-  fetchPublicUpcomingLiveSessions,
-} from '@/features/live-sessions/queries/get-public-live-sessions'
-import { getLiveSessionsWithPresenting } from '@/features/live-sessions/queries/get-live-sessions-with-presenting'
-import { getLiveListingIdsForSessions } from '@/features/live-sessions/queries/get-live-listings'
-import { getAvailableCuratedBrands } from '@/features/listings/queries/get-available-curated-brands'
+  getCachedLiveListingIdsForSessions,
+  getCachedLiveSessionsWithPresenting,
+  getCachedPublicLiveSessions,
+  getCachedPublicUpcomingLiveSessions,
+} from '@/features/live-sessions/queries/cached'
 import { BrandCarousel } from '@/features/listings/components/brand-carousel'
 import { buildSearchHref } from '@/features/listings/validation/search-listings'
 import { LiveDiscoverySections } from '@/features/live-sessions/components/live-discovery-sections'
@@ -31,10 +33,10 @@ export default async function HomePage() {
 
   const [profile, listingSections, liveResult, upcomingResult, brandsResult] = await Promise.all([
     getCurrentUserProfile(),
-    getHomepageListingSections(supabase),
-    fetchPublicLiveSessions(supabase),
-    fetchPublicUpcomingLiveSessions(supabase),
-    getAvailableCuratedBrands(supabase),
+    getCachedHomepageListingSections(),
+    getCachedPublicLiveSessions(),
+    getCachedPublicUpcomingLiveSessions(),
+    getCachedAvailableCuratedBrands(),
   ])
 
   // A failed fetch renders exactly as before (nothing for that section);
@@ -65,10 +67,10 @@ export default async function HomePage() {
   // so any presented listing in the rows below gets its "Live now" flag.
   // Card ratings: one batched read for the same listings as the covers.
   const [liveSessionsWithPresenting, covers, liveListingIds, ratingByListingId] = await Promise.all([
-    getLiveSessionsWithPresenting(supabase, liveSessionsPreview),
-    getListingCoversByIds(supabase, shownListingIds),
-    getLiveListingIdsForSessions(supabase, liveSessions),
-    getListingRatings(supabase, shownListingIds),
+    getCachedLiveSessionsWithPresenting(liveSessionsPreview),
+    getCachedListingCoversByIds(shownListingIds),
+    getCachedLiveListingIdsForSessions(liveSessions),
+    getCachedListingRatings(shownListingIds),
   ])
 
   // Curated brands with at least one public listing, each linking to its

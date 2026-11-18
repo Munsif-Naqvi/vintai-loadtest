@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createListingSchema } from '../validation/create-listing'
 import { resolveBrandInput } from '../validation/listing-brand'
 import type { CreateListingResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Reuses createListingSchema. id, supplier_id and status never come from
 // the client; status is computed server-side below. Bound with listingId
@@ -101,5 +102,7 @@ export async function updateListing(
     }
   }
 
+  // Public listing data changed: refresh the cached browsing pages.
+  refreshPublicData(PUBLIC_TAGS.listings)
   redirect('/supplier/listings')
 }

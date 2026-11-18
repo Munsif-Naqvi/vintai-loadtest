@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { updateDisplayNameSchema } from '../validation/update-display-name'
 import type { ProfileUpdateResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // users_update_own RLS is the real protection; .eq('id', user.id) is
 // defense in depth. display_name is never used for authorization.
@@ -42,6 +43,8 @@ export async function updateDisplayName(
   }
 
   revalidatePath('/settings')
+  // A supplier's name and photo appear on the cached public pages.
+  refreshPublicData(PUBLIC_TAGS.suppliers)
 
   return { success: true }
 }

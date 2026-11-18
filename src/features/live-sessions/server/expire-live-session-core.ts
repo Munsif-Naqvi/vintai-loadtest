@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { deleteLiveInput } from '@/lib/cloudflare/stream'
 import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Shared overdue-expiry logic for the web Server Action
 // (actions/expire-live-session.ts) and the planned mobile route. The
@@ -65,5 +66,7 @@ export async function expireLiveSessionCore(
     }
   }
 
+  // Live and upcoming lists on the cached browsing pages changed.
+  refreshPublicData(PUBLIC_TAGS.live)
   return { expired: true }
 }

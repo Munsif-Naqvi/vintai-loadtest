@@ -5,6 +5,7 @@ import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { createListingSchema } from '../validation/create-listing'
 import { resolveBrandInput } from '../validation/listing-brand'
 import type { CreateListingResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // The proxy already restricts this to verified suppliers; the identity
 // check below is defense in depth.
@@ -89,5 +90,7 @@ export async function createListing(
     return { success: false, error: error.message }
   }
 
+  // Public listing data changed: refresh the cached browsing pages.
+  refreshPublicData(PUBLIC_TAGS.listings)
   return { success: true, listingId: data.id, status: requestedStatus }
 }

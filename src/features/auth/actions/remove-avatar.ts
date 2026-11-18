@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import type { ProfileUpdateResult } from '../types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 const STORAGE_BUCKET = 'avatars'
 
@@ -41,6 +42,8 @@ export async function removeAvatar(
   }
 
   revalidatePath('/settings')
+  // A supplier's name and photo appear on the cached public pages.
+  refreshPublicData(PUBLIC_TAGS.suppliers)
 
   return { success: true }
 }

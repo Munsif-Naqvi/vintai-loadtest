@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { CreateLiveSessionResult } from '@/features/live-sessions/types'
+import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Bound with liveSessionId and listingId via .bind() at the call site.
 // The checks below are an early, friendly rejection; present_listing()
@@ -58,5 +59,7 @@ export async function presentListing(
  
   revalidatePath(`/supplier/live-sessions/${liveSessionId}/present`)
  
+  // "Presenting now" on the cached browsing pages changed.
+  refreshPublicData(PUBLIC_TAGS.live)
   return { success: true }
 }

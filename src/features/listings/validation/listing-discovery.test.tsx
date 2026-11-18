@@ -44,7 +44,11 @@ vi.mock('@/features/auth/server/get-current-user-profile', () => ({ getCurrentUs
 vi.mock('@/features/live-sessions/queries/get-public-live-sessions', () => ({
   getPublicLiveSessions: mocks.liveSessions,
   getPublicUpcomingLiveSessions: mocks.upcomingSessions,
-  fetchPublicLiveSessions: mocks.fetchLiveSessions,
+  // /live reads the result-shaped versions (through the shared cache):
+  // unless a test sets fetchLiveSessions, they return the list mocks.
+  fetchPublicLiveSessions: async (...args: unknown[]) =>
+    (await mocks.fetchLiveSessions(...args)) ?? { ok: true, sessions: await mocks.liveSessions() },
+  fetchPublicUpcomingLiveSessions: async () => ({ ok: true, sessions: await mocks.upcomingSessions() }),
 }))
 vi.mock('@/features/live-sessions/queries/get-live-sessions-with-presenting', () => ({
   getLiveSessionsWithPresenting: async (_: unknown, sessions: { id: string; title: string; availability: string }[]) =>
@@ -61,6 +65,12 @@ vi.mock('next/navigation', () => ({
     mocks.notFound()
     throw new Error('NEXT_NOT_FOUND')
   },
+}))
+// The browsing pages read public data through the shared cache's
+// sign-in-free client (lib/cache/public-cache.ts); give it the same fake.
+vi.mock('@/lib/cache/public-cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/cache/public-cache')>()),
+  publicSupabase: () => ({ rpc: mocks.rpc }),
 }))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({

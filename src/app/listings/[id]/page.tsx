@@ -1,18 +1,20 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getPublishedListingWithSupplier } from '@/features/listings/queries/get-published-listing-by-id'
-import { getListingMedia } from '@/features/listings/queries/get-listing-media'
-import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
-import { getMoreFromSupplier } from '@/features/listings/queries/get-more-from-supplier'
-import { getSimilarListings } from '@/features/listings/queries/get-similar-listings'
+import {
+  getCachedListingCoversByIds,
+  getCachedListingMedia,
+  getCachedMoreFromSupplier,
+  getCachedPublishedListingWithSupplier,
+  getCachedSimilarListings,
+} from '@/features/listings/queries/cached'
 import { LISTING_PAGE_SECTION_LIMIT } from '@/features/listings/validation/similar-listings'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { ListingDetail } from '@/features/listings/components/listing-detail'
 import { RelatedListings } from '@/features/listings/components/related-listings'
-import { getLiveSessionsByListing } from '@/features/live-sessions/queries/get-live-listings'
-import { getPublicSupplierById } from '@/features/suppliers/queries/search-suppliers'
+import { getCachedLiveSessionsByListing } from '@/features/live-sessions/queries/cached'
+import { getCachedPublicSupplierById } from '@/features/suppliers/queries/cached'
 import { supplierProfileHref } from '@/features/suppliers/validation/supplier-directory'
-import { getListingReviews } from '@/features/reviews/queries/get-reviews'
+import { getCachedListingReviews } from '@/features/reviews/queries/cached'
 import { ReviewsSection } from '@/features/reviews/components/reviews-section'
 
 const STORAGE_BUCKET = 'listing-media'
@@ -27,7 +29,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
 
   const supabase = await createClient()
   const [found, viewerProfile] = await Promise.all([
-    getPublishedListingWithSupplier(supabase, id),
+    getCachedPublishedListingWithSupplier(id),
     getCurrentUserProfile(),
   ])
 
@@ -45,12 +47,12 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
   // the plain name. Reviews are this listing's own (verified purchases);
   // a failure shows an error in that section only.
   const [media, liveSessionsByListing, moreFromSupplier, similar, publicSupplier, reviews] = await Promise.all([
-    getListingMedia(supabase, id),
-    getLiveSessionsByListing(supabase),
-    getMoreFromSupplier(supabase, { supplierId, excludeListingId: listing.id, limit: LISTING_PAGE_SECTION_LIMIT }),
-    getSimilarListings(supabase, listing.id, { limit: LISTING_PAGE_SECTION_LIMIT }),
-    getPublicSupplierById(supabase, supplierId),
-    getListingReviews(supabase, listing.id),
+    getCachedListingMedia(id),
+    getCachedLiveSessionsByListing(),
+    getCachedMoreFromSupplier({ supplierId, excludeListingId: listing.id, limit: LISTING_PAGE_SECTION_LIMIT }),
+    getCachedSimilarListings(listing.id, { limit: LISTING_PAGE_SECTION_LIMIT }),
+    getCachedPublicSupplierById(supplierId),
+    getCachedListingReviews(listing.id),
   ])
   const supplierHref = publicSupplier.ok && publicSupplier.supplier ? supplierProfileHref(publicSupplier.supplier.id) : null
 
@@ -59,7 +61,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
 
   // One cover lookup for every card in both sections.
   const relatedIds = [...new Set([...moreFromSupplierListings, ...similarListings].map((item) => item.id))]
-  const relatedCovers = await getListingCoversByIds(supabase, relatedIds)
+  const relatedCovers = await getCachedListingCoversByIds(relatedIds)
   const publicUrl = (path: string) => supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl
   const coverUrlByListingId = new Map(relatedCovers.map((cover) => [cover.listing_id, publicUrl(cover.storage_path)]))
 
