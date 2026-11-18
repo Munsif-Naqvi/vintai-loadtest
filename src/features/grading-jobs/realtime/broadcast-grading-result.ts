@@ -1,5 +1,6 @@
 import { publishToLiveSessionChannel } from '@/features/live-sessions/realtime/publish-to-live-session-channel'
 import type { GradingJobResult } from '../types'
+import { publishGradingToRoom, safely } from '@/features/live-sessions/realtime/live-room'
 
 // Callers must have verified ownership of the grading job first.
 //
@@ -16,6 +17,9 @@ export async function broadcastGradingResult(
   gradingJobId: string,
   result: GradingJobResult
 ): Promise<void> {
+  await safely('grading result', liveSessionId, () =>
+    publishGradingToRoom(liveSessionId, { status: 'result', presentationId, gradingJobId, result })
+  )
   await publishToLiveSessionChannel(liveSessionId, 'grading_result', {
     presentationId,
     gradingJobId,

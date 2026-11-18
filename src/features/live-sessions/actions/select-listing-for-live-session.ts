@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { publishUpcomingToRoom, safely } from '../realtime/live-room'
 import { createClient } from '@/lib/supabase/server'
 
 export type SelectListingResult = { success: true } | { success: false; error: string }
@@ -36,6 +37,8 @@ export async function selectListingForLiveSession(
   }
 
   revalidatePath(`/supplier/live-sessions/${liveSessionId}/present`)
+  // Viewers' upcoming list, through the session's live room.
+  await safely('upcoming list', liveSessionId, () => publishUpcomingToRoom(liveSessionId))
 
   return { success: true }
 }
@@ -69,6 +72,8 @@ export async function deselectListingForLiveSession(
   }
 
   revalidatePath(`/supplier/live-sessions/${liveSessionId}/present`)
+  // Viewers' upcoming list, through the session's live room.
+  await safely('upcoming list', liveSessionId, () => publishUpcomingToRoom(liveSessionId))
 
   return { success: true }
 }

@@ -1,0 +1,88 @@
+import { publicSupabase } from '@/lib/cache/public-cache'
+import { liveRoomsConfig, publishRoomEvent } from '@/lib/live-rooms/client'
+import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
+import type { PublicListing } from '@/features/listings/types'
+import type { GradingJobResult } from '@/features/grading-jobs/types'
+import type { Json } from '../../../../live-rooms/src/protocol'
+import {
+  getUpcomingListingsForLiveSession,
+  type UpcomingListing,
+} from '../queries/get-upcoming-listings-for-live-session'
+
+// What the app publishes to a session's live room (live-rooms/), and so
+// what the watch page receives. Each event carries everything the page
+// needs, so receiving one never sends a viewer back to the app or the
+// database (design rule 4).
+//
+// Listing details and the upcoming list are read with the sign-in-free
+// client: exactly what any viewer may see, never the supplier's own
+// drafts.
+//
+// `at` is this server's clock. The room uses it only to drop an event that
+// arrives later than a newer one of the same kind. A grading result always
+// names its presentation, and the watch page ignores grading for any
+// presentation other than the current one.
+
+export interface RoomPresentation {
+  presentationId: string
+  listingId: string
+  // null if the listing is no longer publicly viewable.
+  listing: PublicListing | null
+}
+
+export type RoomGrading =
+  | { status: 'started'; presentationId: string }
+  | { status: 'result'; presentationId: string; gradingJobId: string; result: GradingJobResult }
+
+// The room relays JSON as is; this drops undefined and makes the types fit.
+const asJson = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Json
+const now = () => new Date().toISOString()
+
+// A new item is being presented. Also sends the upcoming list, which the
+// switch can change.
+export async function publishPresentationToRoom(
+  liveSessionId: string,
+  presentation: { presentationId: string; listingId: string }
+): Promise<void> {
+  // Rooms switched off: don't even read what would have been sent.
+  if (!liveRoomsConfig()) return
+  const supabase = publicSupabase()
+  const [listing, upcoming] = await Promise.all([
+    getPublishedListingById(supabase, presentation.listingId),
+    getUpcomingListingsForLiveSession(supabase, liveSessionId),
+  ])
+  const payload: RoomPresentation = { ...presentation, listing }
+  await publishRoomEvent(liveSessionId, {
+    type: 'presentation',
+    at: now(),
+    presentation: asJson(payload),
+    upcoming: asJson(upcoming) as Json[],
+  })
+}
+
+// The supplier added or removed a listing from the upcoming list.
+export async function publishUpcomingToRoom(liveSessionId: string): Promise<void> {
+  // Rooms switched off: don't even read what would have been sent.
+  if (!liveRoomsConfig()) return
+  const upcoming: UpcomingListing[] = await getUpcomingListingsForLiveSession(publicSupabase(), liveSessionId)
+  await publishRoomEvent(liveSessionId, { type: 'upcoming', at: now(), upcoming: asJson(upcoming) as Json[] })
+}
+
+export async function publishGradingToRoom(liveSessionId: string, grading: RoomGrading): Promise<void> {
+  await publishRoomEvent(liveSessionId, { type: 'grading', at: now(), grading: asJson(grading) })
+}
+
+export async function publishSessionEndedToRoom(liveSessionId: string): Promise<void> {
+  await publishRoomEvent(liveSessionId, { type: 'session_ended', at: now() })
+}
+
+// Never let a room problem fail the caller: reading the listing or the
+// upcoming list could still throw. Logged; viewers catch up on the next
+// event or when they reconnect.
+export async function safely(what: string, liveSessionId: string, publish: () => Promise<void>): Promise<void> {
+  try {
+    await publish()
+  } catch (error) {
+    console.error(`Live room: could not publish ${what} for session ${liveSessionId}:`, error)
+  }
+}

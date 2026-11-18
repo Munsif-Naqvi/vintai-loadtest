@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import type { CreateLiveSessionResult } from '@/features/live-sessions/types'
 import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
+import { publishPresentationToRoom, safely } from '@/features/live-sessions/realtime/live-room'
 
 // Bound with liveSessionId and listingId via .bind() at the call site.
 // The checks below are an early, friendly rejection; present_listing()
@@ -43,7 +44,7 @@ export async function presentListing(
     }
   }
  
-  const { error } = await supabase.rpc('present_listing', {
+  const { data, error } = await supabase.rpc('present_listing', {
     p_live_session_id: liveSessionId,
     p_listing_id: listingId,
   })
@@ -61,5 +62,14 @@ export async function presentListing(
  
   // "Presenting now" on the cached browsing pages changed.
   refreshPublicData(PUBLIC_TAGS.live)
+
+  // Tell every viewer through the session's live room: the item, its
+  // details and the upcoming list, in one message.
+  const presentationId = (Array.isArray(data) ? data[0]?.presentation_id : undefined) as string | undefined
+  if (presentationId) {
+    await safely('presentation', liveSessionId, () =>
+      publishPresentationToRoom(liveSessionId, { presentationId, listingId })
+    )
+  }
   return { success: true }
 }
