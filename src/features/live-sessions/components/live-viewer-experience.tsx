@@ -1,5 +1,7 @@
 'use client'
 
+import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { Card } from '@/components/ui/card'
 import { WebRtcPlayer } from './webrtc-player'
 import { LiveViewerCountBadge } from './live-viewer-count-badge'
@@ -7,6 +9,7 @@ import { LiveGradingResultViewer } from './live-grading-result-viewer'
 import { PresentedListingPanel } from '@/features/presentations/components/presented-listing-panel'
 import { BuyNowForm } from '@/features/orders/components/buy-now-form'
 import { UpcomingListingsViewer } from './upcoming-listings-viewer'
+import { LiveRoomBusyNotice } from './live-room-busy-notice'
 import { useLiveRoom } from '../hooks/use-live-room'
 import { readRoomGrading, readRoomPresentation, readRoomUpcoming } from '../live-room-payloads'
 import type { LivePlaybackInfo } from '../queries/get-live-playback-info'
@@ -51,14 +54,32 @@ export function LiveViewerExperience({
   roomUrl,
 }: LiveViewerExperienceProps) {
   const room = useLiveRoom(roomUrl, sessionId)
+  const router = useRouter()
+  const [refreshing, startRefresh] = useTransition()
+  // Set when a viewer shut out of a full room asks for the latest item: the
+  // server's fresh data then wins over whatever the room sent before (if
+  // the viewer was connected once and got "full" on reconnecting).
+  const [refreshedWhileFull, setRefreshedWhileFull] = useState(false)
+  const roomFull = room.status === 'full'
+  // Back in the room: its state is newest again (React's "adjust state
+  // while rendering" pattern, no effect needed).
+  if (!roomFull && refreshedWhileFull) setRefreshedWhileFull(false)
+  const preferServerData = roomFull && refreshedWhileFull
+
+  function showLatest() {
+    setRefreshedWhileFull(true)
+    // Re-renders this page's server part only (the current item, its
+    // details, the upcoming list); the video and the room retry carry on.
+    startRefresh(() => router.refresh())
+  }
 
   // The room's item, once it has one; until then what the server rendered.
-  const roomPresentation = readRoomPresentation(room.state)
+  const roomPresentation = preferServerData ? null : readRoomPresentation(room.state)
   const activePresentation: ActivePresentation | null = roomPresentation
     ? { id: roomPresentation.presentationId, listing_id: roomPresentation.listingId }
     : initialActivePresentation
   const listingDetails = roomPresentation ? roomPresentation.listing : initialListingDetails
-  const upcomingListings = (room.version > 0 ? readRoomUpcoming(room.state) : null) ?? initialUpcomingListings
+  const upcomingListings = (room.version > 0 && !preferServerData ? readRoomUpcoming(room.state) : null) ?? initialUpcomingListings
   const grading = readRoomGrading(room.state)
   const sessionEnded = room.status === 'ended'
 
@@ -120,6 +141,8 @@ export function LiveViewerExperience({
         </div>
 
         <div className="flex flex-col gap-4">
+          {roomFull && <LiveRoomBusyNotice onShowLatest={showLatest} pending={refreshing} />}
+
           {activePresentation && listingDetails ? (
             <PresentedListingPanel
               listing={listingDetails}
