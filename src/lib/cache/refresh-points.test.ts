@@ -27,7 +27,7 @@ const REFRESH_POINTS: Record<string, string[]> = {
     'features/live-sessions/server/record-heartbeat-core.ts',
     'features/live-sessions/server/end-live-session-core.ts',
     'features/live-sessions/server/expire-live-session-core.ts',
-    'features/presentations/actions/present-listing.ts',
+    'features/presentations/server/present-listing-core.ts',
   ],
   'PUBLIC_TAGS.reviews': ['features/reviews/actions/submit-order-reviews.ts'],
   'PUBLIC_TAGS.suppliers': [

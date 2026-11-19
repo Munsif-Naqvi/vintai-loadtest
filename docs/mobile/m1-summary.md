@@ -58,6 +58,8 @@ Routes are grouped by **what they act on**, so the URL reads like the thing it c
 | `POST /api/mobile/orders` | Buy Now |
 | `GET  /api/mobile/orders/:id/payment` | Resume an unfinished payment |
 
+**Added after M1, with the live rooms (2026-11-19):** `POST …/:id/present` (switch the item), `POST`/`DELETE …/:id/upcoming/:listingId` (upcoming list) and `GET /api/mobile/live-sessions/viewer-counts` (public). Playback now also returns the session's live-room address: one WebSocket for everything a viewer sees change. Switching and the upcoming list moved from direct Supabase to routes because only the server can tell the room. Details: `api-contract.md` #15–17 and § Live Room.
+
 Creating a grading job lives under `live-sessions/:id/` because a job is always for the session's current item. Once a job exists, it's addressed by its own id under `grading-jobs/:id/`.
 
 ## Things changed on purpose (not just moved)

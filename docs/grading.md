@@ -32,7 +32,7 @@ A job transitions to `Failed` (not left stuck in `Processing`) if: the OpenAI AP
 
 ## How Results Reach Viewers
 
-Grading results are pushed to already-watching viewers via a dedicated Realtime Broadcast channel (`broadcast-grading-result`), published by the server with the service role only after it has verified ownership of the job — a supplier can't publish to the channel themselves, so they can't forge a result for their own item. Not `postgres_changes` — consistent with this project's general pattern of using Broadcast wherever RLS visibility could not otherwise be relied upon to notify viewers precisely at the moment a row changes (see `architecture.md`).
+Grading results reach viewers through the session's live room (`live-sessions.md` § Live Updates). The server publishes them only after it has verified ownership of the job, and only the server holds the room's publish secret, so a supplier can't forge a result for their own item. The room keeps the latest grading, so a viewer who joins later still sees the result for the item on screen.
 
 ## Overlay/Visibility Behavior
 

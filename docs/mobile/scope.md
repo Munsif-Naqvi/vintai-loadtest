@@ -64,7 +64,7 @@ All remain available on the web where they exist today.
 V1 keeps parity with these web limitations:
 
 - **Scheduled sessions can't be edited or cancelled** [V]. Clients have no update or delete privilege on `live_sessions`. Unstarted sessions expire through the pg_cron sweep 12 hours after their scheduled time.
-- **Viewers who join late don't receive earlier grading results** [V]. Results are delivered only by realtime broadcast, and `grading_jobs` is readable only by the owning supplier.
+- ~~Viewers who join late don't receive earlier grading results.~~ Resolved by the live rooms (2026-11-19) [V]: the room keeps the latest grading for the item on screen and sends it in its first message.
 - **Web viewers stop auto-retrying playback after about 41 s** [V] (`webrtc-player.tsx`). If a supplier's recovery takes longer, web viewers tap Reconnect.
 - **Abandoned `Pending` orders are never cleaned up** [V]. This is unchanged.
 

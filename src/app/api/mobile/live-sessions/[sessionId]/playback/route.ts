@@ -1,5 +1,6 @@
 import { getPublicLivePlaybackInfo } from '@/features/live-sessions/queries/get-public-live-playback-info'
 import { createAnonClient, mobileJson, readId } from '@/lib/api/mobile-route'
+import { liveRoomSocketUrl } from '@/lib/live-rooms/client'
 
 export const runtime = 'nodejs'
 
@@ -11,6 +12,10 @@ export const runtime = 'nodejs'
 //
 // The body is the web's LivePlaybackInfo; the HTTP status says the same
 // thing for clients that branch on it.
+//
+// `roomUrl` is the session's live room (wss://…/rooms/:id): the one
+// WebSocket a viewer opens for everything that changes while watching
+// (docs/mobile/api-contract.md § Live room). null when live rooms are off.
 const STATUS = {
   ready: 200,
   not_found: 404,
@@ -26,7 +31,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ses
   const info = await getPublicLivePlaybackInfo(createAnonClient(), id.id)
 
   if (info.status === 'ready') {
-    return mobileJson({ status: 'ready', webRtcPlaybackUrl: info.webRtcPlaybackUrl })
+    const rooms = liveRoomSocketUrl()
+    return mobileJson({
+      status: 'ready',
+      webRtcPlaybackUrl: info.webRtcPlaybackUrl,
+      roomUrl: rooms ? `${rooms}/rooms/${id.id}` : null,
+    })
   }
 
   return mobileJson({ status: info.status }, STATUS[info.status])

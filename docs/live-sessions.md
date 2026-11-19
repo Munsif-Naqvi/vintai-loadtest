@@ -1,6 +1,6 @@
 # Live Sessions
 
-Lifecycle, scheduling, the 60-minute duration cap, the optional "upcoming listings" feature, and viewer presence.
+Lifecycle, scheduling, the 60-minute duration cap, the optional "upcoming listings" feature, and live updates through the live rooms.
 
 ## Lifecycle
 

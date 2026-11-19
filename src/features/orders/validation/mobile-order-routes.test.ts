@@ -275,9 +275,22 @@ describe('GET /api/mobile/live-sessions/:id/playback (public)', () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
-    expect(await response.json()).toEqual({ status: 'ready', webRtcPlaybackUrl: 'https://customer-x/uid/webRTC/play' })
+    expect(await response.json()).toEqual({ status: 'ready', webRtcPlaybackUrl: 'https://customer-x/uid/webRTC/play', roomUrl: null })
     expect(getPublicLivePlaybackInfo).toHaveBeenCalledWith({ marker: 'anon-client' }, SESSION_ID)
     expect(getBearerContext).not.toHaveBeenCalled()
+  })
+
+  it('ready, with live rooms on: also the session\'s room address (wss), never the publish secret', async () => {
+    vi.stubEnv('LIVE_ROOMS_URL', 'https://rooms.example.workers.dev/')
+    vi.stubEnv('LIVE_ROOMS_PUBLISH_SECRET', 'room-SECRET')
+    vi.mocked(getPublicLivePlaybackInfo).mockResolvedValue({ status: 'ready', webRtcPlaybackUrl: 'u' })
+
+    const response = await playback(json('GET', undefined, ''), sessionParams())
+    const text = await response.text()
+    vi.unstubAllEnvs()
+
+    expect(JSON.parse(text)).toEqual({ status: 'ready', webRtcPlaybackUrl: 'u', roomUrl: `wss://rooms.example.workers.dev/rooms/${SESSION_ID}` })
+    expect(text).not.toContain('SECRET')
   })
 
   it('a token, even an invalid one, is ignored (same access as a signed-out web viewer)', async () => {

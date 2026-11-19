@@ -18,6 +18,7 @@ vi.mock('@/features/live-sessions/realtime/live-room', async (importOriginal) =>
 }))
 
 import { presentListing } from '../actions/present-listing'
+// The action delegates to presentListingCore; this exercises both.
 
 const run = () => presentListing('session-1', 'listing-1', null, new FormData())
 
