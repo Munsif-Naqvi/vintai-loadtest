@@ -359,7 +359,10 @@ async function runViewers() {
     if (!v.subscribedAt) continue
     for (const p of bySession.get(v.sessionId) || []) {
       const seenAt = v.received.get(p.id)
-      if (seenAt) metrics.sample('room: item switch delivery', Math.max(0, seenAt - p.at))
+      // Only switches made while this viewer was already watching: one made
+      // before it joined arrives in its first message, and the gap would
+      // measure when the viewer joined, not how fast the room delivered.
+      if (seenAt && p.at > v.subscribedAt) metrics.sample('room: item switch delivery', Math.max(0, seenAt - p.at))
       if (p.at > v.subscribedAt + 2000 && p.at < endedAt - 5000) {
         expected++
         if (seenAt) delivered++
