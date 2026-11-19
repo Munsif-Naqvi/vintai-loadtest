@@ -116,6 +116,7 @@ export function LiveDiscoverySections({
                   title={session.title}
                   availability={session.availability}
                   presenting={session.presenting}
+                  viewerCount={session.viewerCount}
                 />
               ))}
             </div>

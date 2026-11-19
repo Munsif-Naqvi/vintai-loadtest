@@ -8,6 +8,7 @@ import { getPublishedListingById } from '@/features/listings/queries/get-publish
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
 import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
 import { LiveViewerExperience } from '@/features/live-sessions/components/live-viewer-experience'
+import { liveRoomSocketUrl } from '@/lib/live-rooms/client'
 import { LiveViewerUnavailableState } from '@/features/live-sessions/components/live-viewer-unavailable-state'
 import { deriveBuyerAvailability } from '@/features/live-sessions/broadcast-lifecycle'
 
@@ -112,6 +113,7 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
         playbackInfo={playbackInfo}
         viewerRole={viewerProfile?.role ?? null}
         initialUpcomingListings={upcomingListings}
+        roomUrl={liveRoomSocketUrl()}
       />
     </div>
   )

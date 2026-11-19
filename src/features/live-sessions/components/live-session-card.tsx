@@ -15,6 +15,8 @@ interface LiveSessionCardProps {
   // so the pulsing LIVE badge only appears while video is actually up.
   availability: "live" | "starting_soon" | "reconnecting"
   presenting: PresentingInfo | null
+  // From the live rooms, up to a minute old; null or absent: not shown.
+  viewerCount?: number | null
 }
 
 // Maps the wireframe's .stream-card onto real live-session data. The
@@ -26,7 +28,7 @@ interface LiveSessionCardProps {
 // presentation (getActivePresentation + getPublishedListingById,
 // composed in the page, not reimplemented here); a session with
 // nothing currently presented says so honestly instead of guessing.
-export function LiveSessionCard({ sessionId, title, availability, presenting }: LiveSessionCardProps) {
+export function LiveSessionCard({ sessionId, title, availability, presenting, viewerCount = null }: LiveSessionCardProps) {
   return (
     <Link
       href={`/live/${sessionId}/watch`}
@@ -45,7 +47,7 @@ export function LiveSessionCard({ sessionId, title, availability, presenting }: 
             </div>
           )}
           <div className="absolute top-2.5 right-2.5">
-            <LiveViewerCountBadge liveSessionId={sessionId} />
+            <LiveViewerCountBadge count={viewerCount} />
           </div>
         </div>
 

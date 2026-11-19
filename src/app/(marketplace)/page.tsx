@@ -11,6 +11,7 @@ import { getCachedListingRatings } from '@/features/reviews/queries/cached'
 import { HomepageListingSections } from '@/features/listings/components/homepage-listing-sections'
 import {
   getCachedLiveListingIdsForSessions,
+  withViewerCounts,
   getCachedLiveSessionsWithPresenting,
   getCachedPublicLiveSessions,
   getCachedPublicUpcomingLiveSessions,
@@ -67,7 +68,7 @@ export default async function HomePage() {
   // so any presented listing in the rows below gets its "Live now" flag.
   // Card ratings: one batched read for the same listings as the covers.
   const [liveSessionsWithPresenting, covers, liveListingIds, ratingByListingId] = await Promise.all([
-    getCachedLiveSessionsWithPresenting(liveSessionsPreview),
+    getCachedLiveSessionsWithPresenting(liveSessionsPreview).then(withViewerCounts),
     getCachedListingCoversByIds(shownListingIds),
     getCachedLiveListingIdsForSessions(liveSessions),
     getCachedListingRatings(shownListingIds),

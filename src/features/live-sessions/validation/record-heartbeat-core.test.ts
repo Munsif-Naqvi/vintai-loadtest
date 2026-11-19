@@ -111,7 +111,9 @@ describe('recordBroadcastHeartbeat (shared core)', () => {
 })
 
 describe('first heartbeat refreshes the cached browsing pages ("starting soon" becomes live)', () => {
-  beforeEach(() => cache.refreshPublicData.mockReset())
+  beforeEach(() => {
+  cache.refreshPublicData.mockReset()
+})
 
   const row = (startedAt: string, now: string) =>
     vi.fn(async () => ({

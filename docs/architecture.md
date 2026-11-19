@@ -48,10 +48,11 @@ Two deliberate, coexisting patterns:
 State-transition RPCs use an **atomic conditional `UPDATE`** — the expected current status is part of the `UPDATE`'s own `WHERE` clause, never a separate read-then-write. This is what makes concurrent or repeated calls safe without extra locking.
  
 ## Realtime
- 
-Two distinct mechanisms are both in use, deliberately:
-- **`postgres_changes`** — used where RLS already permits the relevant `SELECT` (e.g. `presentations` inserts, live-session viewer-selection changes).
-- **Realtime Broadcast** on a private channel — used specifically where RLS would otherwise stop matching at the exact moment of the event (e.g. a live session transitioning out of `Scheduled`/`Live` means viewers would never receive a `postgres_changes` notification that it just ended, since the row no longer satisfies the public-read policy at that instant). `broadcastSessionEnded()` and the grading-result broadcast both exist for this reason.
+
+- **Viewers: live rooms, not Supabase Realtime.** Every live update a viewer sees (item switches, upcoming list, grading, viewer count, session end) comes from the session's live room on the `live-rooms/` Cloudflare Worker (see `live-sessions.md`, "Live Updates and the Viewer Count"). Design rules: audience features go only through the room; rooms wake only on events; an update carries everything the page needs, so viewers never call back. **New audience-facing realtime features (chat, reactions, bids) must go through the room too, batched per room**, never Supabase Realtime, whose per-viewer messages and connection caps don't fit large audiences.
+- **Publishing:** server code calls the helpers in `features/live-sessions/realtime/live-room.ts` after its database write succeeds. They never throw, and they do nothing when `LIVE_ROOMS_URL` / `LIVE_ROOMS_PUBLISH_SECRET` aren't set.
+- **Supabase Realtime** is no longer used by the app for viewers. The `supabase_realtime` publication on `presentations` and `live_session_selected_listings`, and the `live-session:%` realtime.messages policies, are left in place but unused.
+
 ## Infrastructure Notes Worth Knowing
 
 - **Public data cache** (`lib/cache/public-cache.ts`, 2026-11-18). The browsing pages (home, `/listings`, listing pages, `/live`, `/suppliers`, supplier pages) read public data through `features/*/queries/cached.ts`, which wrap the plain queries in Next's `unstable_cache`. Rules:

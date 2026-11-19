@@ -58,6 +58,7 @@ function SessionArea({ sessions }: { sessions: SupplierProfileSessions }) {
           title={sessions.live.title}
           availability={sessions.live.availability}
           presenting={sessions.live.presenting}
+          viewerCount={sessions.live.viewerCount}
         />
       </div>
     )

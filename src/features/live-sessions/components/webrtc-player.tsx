@@ -2,20 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  registerLiveSessionViewer,
-  heartbeatLiveSessionViewer,
-  unregisterLiveSessionViewer,
-} from '../actions/viewer-presence'
-import { VIEWER_HEARTBEAT_INTERVAL_MS } from '../hooks/viewer-presence-constants'
-
 interface WebRtcPlayerProps {
   playbackUrl: string
-  // Opt-in: the supplier's self-preview passes neither prop so it doesn't
-  // count itself as a viewer.
-  liveSessionId?: string
-  countAsViewer?: boolean
 }
+
+// Video only. Viewers are counted by the session's live room (their
+// WebSocket connection), not by the player; see useLiveRoom.
 
 type PlaybackState = 'connecting' | 'live' | 'connection_lost' | 'error'
 
@@ -27,19 +19,13 @@ const ICE_SERVERS: RTCIceServer[] = [
 ]
 const RETRY_DELAYS_MS = [2000, 3000, 5000, 5000, 8000, 8000, 10000]
 
-export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebRtcPlayerProps) {
+export function WebRtcPlayer({ playbackUrl }: WebRtcPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const pcRef = useRef<RTCPeerConnection | null>(null)
   const [state, setState] = useState<PlaybackState>('connecting')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [retryIndex, setRetryIndex] = useState(0)
   const [manualRetryToken, setManualRetryToken] = useState(0)
-
-  // Presence refs live for the whole component lifetime, not per connect
-  // run, so a retry/reconnect reuses the same viewer token instead of
-  // inflating the count. Only the unmount effect below clears them.
-  const viewerTokenRef = useRef<string | null>(null)
-  const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Temporary diagnostic logging: remove once mobile playback quality is
   // confirmed acceptable.
@@ -68,42 +54,6 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
 
   useEffect(() => {
     let cancelled = false
-
-    // Fire-and-forget; must never affect playback. Registers once per
-    // component lifetime (guarded by viewerTokenRef).
-    async function startViewerPresenceIfNeeded() {
-      if (!countAsViewer || !liveSessionId || viewerTokenRef.current) {
-        return
-      }
-      const token = await registerLiveSessionViewer(liveSessionId)
-      if (cancelled || !token) {
-        return
-      }
-      viewerTokenRef.current = token
-      startHeartbeat(token, liveSessionId)
-    }
-
-    function startHeartbeat(token: string, sessionId: string) {
-      if (heartbeatIntervalRef.current) {
-        return
-      }
-      heartbeatIntervalRef.current = setInterval(async () => {
-        const stillPresent = await heartbeatLiveSessionViewer(token, sessionId)
-        // Token expired server-side: clear it so the next 'connected'
-        // transition registers a fresh one.
-        if (!stillPresent && viewerTokenRef.current === token) {
-          viewerTokenRef.current = null
-          stopHeartbeat()
-        }
-      }, VIEWER_HEARTBEAT_INTERVAL_MS)
-    }
-
-    function stopHeartbeat() {
-      if (heartbeatIntervalRef.current) {
-        clearInterval(heartbeatIntervalRef.current)
-        heartbeatIntervalRef.current = null
-      }
-    }
 
     function waitForIceGatheringComplete(pc: RTCPeerConnection): Promise<void> {
       // Bounded ICE gathering wait, same as BrowserBroadcaster.
@@ -194,13 +144,8 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
             setState('live')
             setRetryIndex(0)
             startInboundStatsLogging(pc)
-            startViewerPresenceIfNeeded()
           } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
             setState('connection_lost')
-            // Stop heartbeating but keep viewerTokenRef: a reconnect can
-            // reuse it. If the viewer never returns, server-side expiry
-            // removes them.
-            stopHeartbeat()
           }
         }
 
@@ -242,23 +187,10 @@ export function WebRtcPlayer({ playbackUrl, liveSessionId, countAsViewer }: WebR
 
     return () => {
       cancelled = true
-      stopHeartbeat()
       pcRef.current?.close()
       pcRef.current = null
     }
-  }, [playbackUrl, retryIndex, manualRetryToken, countAsViewer, liveSessionId])
-
-  // True unmount only (the connect effect's cleanup also runs on every
-  // retry). Unregister is best-effort; server-side expiry is the real
-  // mechanism.
-  useEffect(() => {
-    return () => {
-      if (viewerTokenRef.current) {
-        unregisterLiveSessionViewer(viewerTokenRef.current)
-        viewerTokenRef.current = null
-      }
-    }
-  }, [])
+  }, [playbackUrl, retryIndex, manualRetryToken])
 
   const [isMuted, setIsMuted] = useState(true)
 

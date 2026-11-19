@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { getActivePresentation } from '@/features/presentations/queries/get-presenting-context'
-import { publishToLiveSessionChannel } from '../realtime/publish-to-live-session-channel'
 import type { StartLiveGradingJobResult } from '../types'
 import { publishGradingToRoom, safely } from '../realtime/live-room'
 
@@ -97,16 +96,6 @@ export async function startGradingJobCore(
   await safely('grading started', liveSessionId, () =>
     publishGradingToRoom(liveSessionId, { status: 'started', presentationId: activePresentation.id })
   )
-  try {
-    await publishToLiveSessionChannel(liveSessionId, 'grading_started', {
-      presentationId: activePresentation.id,
-    })
-  } catch (error) {
-    console.error(
-      `Failed to broadcast grading_started for session ${liveSessionId}:`,
-      error
-    )
-  }
 
   return {
     success: true,

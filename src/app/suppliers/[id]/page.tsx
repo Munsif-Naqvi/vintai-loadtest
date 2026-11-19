@@ -5,6 +5,7 @@ import {
   getCachedLiveListingIdsForSessions,
   getCachedLiveSessionsWithPresenting,
   getCachedSupplierSessionStatuses,
+  withViewerCounts,
 } from '@/features/live-sessions/queries/cached'
 import { getCachedListingCoversByIds, getCachedSearchListings } from '@/features/listings/queries/cached'
 import { buildSearchHref } from '@/features/listings/validation/search-listings'
@@ -64,7 +65,7 @@ export default async function SupplierProfilePage({ params }: SupplierProfilePag
   const status = sessionStatuses.ok ? sessionStatuses.bySupplierId.get(supplier.id) ?? { live: null, upcoming: null } : null
 
   const [liveWithPresenting, liveListingIds, covers] = await Promise.all([
-    status?.live ? getCachedLiveSessionsWithPresenting([status.live]) : Promise.resolve([]),
+    status?.live ? getCachedLiveSessionsWithPresenting([status.live]).then(withViewerCounts) : Promise.resolve([]),
     status?.live ? getCachedLiveListingIdsForSessions([status.live]) : Promise.resolve(new Set<string>()),
     listingResult.ok
       ? getCachedListingCoversByIds(listingResult.data.items.map((listing) => listing.id))

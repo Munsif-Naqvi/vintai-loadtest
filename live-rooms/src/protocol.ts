@@ -80,6 +80,13 @@ export interface RoomCount {
   ended: boolean
 }
 
+// POST /counts { sessionIds } → RoomCounts: many rooms at once, for the
+// discovery cards (server-side, cached by the app).
+export const MAX_COUNTS_PER_REQUEST = 100
+export interface RoomCounts {
+  counts: Record<string, number>
+}
+
 // WebSocket close codes the room uses (4000–4999 are application codes).
 export const CLOSE_SESSION_ENDED = 4000
 export const CLOSE_ROOM_FULL = 4001

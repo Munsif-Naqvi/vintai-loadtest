@@ -1,4 +1,5 @@
 import { cachePublic, PUBLIC_TAGS, publicSupabase } from '@/lib/cache/public-cache'
+import { getRoomViewerCounts } from '@/lib/live-rooms/client'
 import { getLiveListingIds, getLiveListingIdsForSessions, getLiveSessionsByListing, type LiveSessionPresentingListing } from './get-live-listings'
 import { getLiveSessionsWithPresenting } from './get-live-sessions-with-presenting'
 import {
@@ -72,4 +73,24 @@ export async function getCachedSupplierSessionStatuses(
     return result.ok ? { ok: true as const, entries: [...result.bySupplierId.entries()] } : { ok: false as const }
   })
   return cached.ok ? { ok: true, bySupplierId: new Map<string, SupplierSessionStatus>(cached.entries) } : { ok: false }
+}
+
+// Viewer counts for discovery cards, from the live rooms in one request,
+// shared by every visitor for up to a minute: a page view never wakes the
+// rooms (each would otherwise be woken by every visitor's page load).
+// Session ids are sorted so the same set of cards shares one entry.
+export async function getCachedRoomViewerCounts(sessionIds: string[]): Promise<Record<string, number>> {
+  if (sessionIds.length === 0) return {}
+  const ids = [...new Set(sessionIds)].sort()
+  const cached = await cachePublic('room-viewer-counts', [ids], LIVE, async () => {
+    const counts = await getRoomViewerCounts(ids)
+    return counts ? { ok: true as const, counts } : { ok: false as const }
+  })
+  return cached.ok ? cached.counts : {}
+}
+
+// Adds each session's viewer count (cached as above) for its card.
+export async function withViewerCounts<T extends { id: string }>(sessions: T[]): Promise<(T & { viewerCount: number | null })[]> {
+  const counts = await getCachedRoomViewerCounts(sessions.map((session) => session.id))
+  return sessions.map((session) => ({ ...session, viewerCount: counts[session.id] ?? null }))
 }

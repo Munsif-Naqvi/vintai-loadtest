@@ -1,8 +1,7 @@
 import { publicSupabase } from '@/lib/cache/public-cache'
 import { liveRoomsConfig, publishRoomEvent } from '@/lib/live-rooms/client'
 import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
-import type { PublicListing } from '@/features/listings/types'
-import type { GradingJobResult } from '@/features/grading-jobs/types'
+import type { RoomGrading, RoomPresentation } from '../live-room-payloads'
 import type { Json } from '../../../../live-rooms/src/protocol'
 import {
   getUpcomingListingsForLiveSession,
@@ -21,18 +20,8 @@ import {
 // `at` is this server's clock. The room uses it only to drop an event that
 // arrives later than a newer one of the same kind. A grading result always
 // names its presentation, and the watch page ignores grading for any
-// presentation other than the current one.
-
-export interface RoomPresentation {
-  presentationId: string
-  listingId: string
-  // null if the listing is no longer publicly viewable.
-  listing: PublicListing | null
-}
-
-export type RoomGrading =
-  | { status: 'started'; presentationId: string }
-  | { status: 'result'; presentationId: string; gradingJobId: string; result: GradingJobResult }
+// presentation other than the current one. Payload types and their checks:
+// ../live-room-payloads.ts.
 
 // The room relays JSON as is; this drops undefined and makes the types fit.
 const asJson = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Json

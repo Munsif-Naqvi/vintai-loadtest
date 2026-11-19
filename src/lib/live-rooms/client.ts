@@ -1,4 +1,10 @@
-import type { PublishResult, RoomEvent } from '../../../live-rooms/src/protocol'
+import {
+  MAX_COUNTS_PER_REQUEST,
+  type PublishResult,
+  type RoomCount,
+  type RoomCounts,
+  type RoomEvent,
+} from '../../../live-rooms/src/protocol'
 
 // Server-side client for the live-rooms Worker (live-rooms/README.md): the
 // app publishes each live-session event once, and the session's room sends
@@ -25,6 +31,14 @@ export function liveRoomsConfig(): { url: string; secret: string } | null {
   const url = process.env.LIVE_ROOMS_URL?.trim().replace(/\/+$/, '')
   const secret = process.env.LIVE_ROOMS_PUBLISH_SECRET?.trim()
   return url && secret ? { url, secret } : null
+}
+
+// The address browsers open WebSockets to (wss://…), passed to the watch
+// page and the supplier workspace; null when live rooms are off. The
+// Worker's address isn't secret: every viewer connects to it.
+export function liveRoomSocketUrl(): string | null {
+  const config = liveRoomsConfig()
+  return config ? config.url.replace(/^http/, 'ws') : null
 }
 
 export async function publishRoomEvent(sessionId: string, event: RoomEvent): Promise<PublishResult | null> {
@@ -63,4 +77,48 @@ export async function publishRoomEvent(sessionId: string, event: RoomEvent): Pro
     if (attempt < ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
   }
   return null
+}
+
+// Server-side reads (the supplier dashboard, discovery cards). Never
+// throw: a count is a display extra, so a failure is null and the badge
+// is simply not shown.
+
+async function readFromRooms<T>(path: string, init: RequestInit = {}): Promise<T | null> {
+  const config = liveRoomsConfig()
+  if (!config) return null
+  try {
+    const response = await fetch(`${config.url}${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${config.secret}`, 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: 'no-store',
+    })
+    if (!response.ok) {
+      console.error(`Live rooms read ${path} failed (${response.status}).`)
+      return null
+    }
+    return (await response.json()) as T
+  } catch (error) {
+    console.error(`Live rooms read ${path} errored:`, error)
+    return null
+  }
+}
+
+export async function getRoomViewerCount(sessionId: string): Promise<number | null> {
+  const result = await readFromRooms<RoomCount>(`/rooms/${encodeURIComponent(sessionId)}/count`)
+  return result ? result.viewerCount : null
+}
+
+// Many sessions at once (in batches of 100); null if live rooms are off or
+// any batch failed.
+export async function getRoomViewerCounts(sessionIds: string[]): Promise<Record<string, number> | null> {
+  const unique = [...new Set(sessionIds)]
+  if (unique.length === 0) return {}
+  const batches: string[][] = []
+  for (let i = 0; i < unique.length; i += MAX_COUNTS_PER_REQUEST) batches.push(unique.slice(i, i + MAX_COUNTS_PER_REQUEST))
+  const results = await Promise.all(
+    batches.map((ids) => readFromRooms<RoomCounts>('/counts', { method: 'POST', body: JSON.stringify({ sessionIds: ids }) }))
+  )
+  if (results.some((result) => result === null)) return null
+  return Object.assign({}, ...results.map((result) => result!.counts))
 }

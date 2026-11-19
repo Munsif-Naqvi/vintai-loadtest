@@ -1,11 +1,6 @@
-'use client'
-
-import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import type { GradingJobResult } from '@/features/grading-jobs/types'
 import { getVerificationTone, type VerificationTone } from '@/features/grading-jobs/hooks/verification-tone'
-import { gradingResultBroadcastPayloadSchema } from '../validation/grading-result-broadcast'
-import { gradingStartedBroadcastPayloadSchema } from '@/features/grading-jobs/validation/grading-started-broadcast'
+import type { RoomGrading } from '../live-room-payloads'
 
 // On-video palette (bright colors on a dark backdrop), intentionally
 // different from LiveGradingPanel's semantic tokens.
@@ -22,87 +17,22 @@ const TONE_LABELS: Record<VerificationTone, string> = {
 }
 
 interface LiveGradingResultViewerProps {
-  liveSessionId: string
+  // The room's latest grading (validated by readRoomGrading), or null.
+  grading: RoomGrading | null
   activePresentationId: string | null
 }
- 
-// Listens on the private 'live-session:{id}' Broadcast channel (see
-// grading-jobs/realtime/broadcast-grading-result.ts).
-// - private: true activates the realtime.messages RLS policies; without
-//   it anyone could forge a 'grading_result' event on this channel.
-// - Payloads are validated with gradingResultBroadcastPayloadSchema.
-// - Broadcasts for a presentation other than activePresentationId are
-//   discarded. That is a correctness check only, not a security control.
-export function LiveGradingResultViewer({
-  liveSessionId,
-  activePresentationId,
-}: LiveGradingResultViewerProps) {
-  const [result, setResult] = useState<GradingJobResult | null>(null)
-  const [isGradingInProgress, setIsGradingInProgress] = useState(false)
- 
-  // A result belongs to its presentation; clear it when that changes.
-  const [prevPresentationId, setPrevPresentationId] = useState(activePresentationId)
-  if (activePresentationId !== prevPresentationId) {
-    setPrevPresentationId(activePresentationId)
-    setResult(null)
-    setIsGradingInProgress(false)
-  }
- 
-  useEffect(() => {
-    if (!activePresentationId) {
-      return
-    }
- 
-    const supabase = createClient()
-    const channel = supabase.channel(`live-session:${liveSessionId}`, {
-      config: { private: true },
-    })
- 
-    channel
-      .on('broadcast', { event: 'grading_started' }, (message) => {
-        const parsed = gradingStartedBroadcastPayloadSchema.safeParse(message.payload)
-        if (!parsed.success) {
-          return
-        }
-        if (parsed.data.presentationId !== activePresentationId) {
-          // Not the presentation currently being watched.
-          return
-        }
-        setIsGradingInProgress(true)
-      })
-      .on('broadcast', { event: 'grading_result' }, (message) => {
-        const parsed = gradingResultBroadcastPayloadSchema.safeParse(message.payload)
- 
-        if (!parsed.success) {
-          // Malformed payload: silently discarded.
-          return
-        }
- 
-        const payload = parsed.data
- 
-        if (payload.presentationId !== activePresentationId) {
-          // Not the presentation currently being watched.
-          return
-        }
- 
-        setIsGradingInProgress(false)
 
-        // Cancelled: nothing to show, back to the pre-grading state.
-        if (payload.result.status === 'Cancelled') {
-          setResult(null)
-          return
-        }
+// Grading for the item on screen, from the session's live room. Only the
+// app can publish to a room (shared secret), so a viewer can't forge a
+// result. Grading for any presentation other than the active one is
+// ignored: a correctness check for late or reordered events.
+export function LiveGradingResultViewer({ grading, activePresentationId }: LiveGradingResultViewerProps) {
+  const current = grading && activePresentationId && grading.presentationId === activePresentationId ? grading : null
+  const isGradingInProgress = current?.status === 'started'
+  // Cancelled: nothing to show, back to the pre-grading state.
+  const result: GradingJobResult | null =
+    current?.status === 'result' && current.result.status !== 'Cancelled' ? current.result : null
 
-        setResult(payload.result as GradingJobResult)
-      })
-      .subscribe()
- 
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [liveSessionId, activePresentationId])
- 
- 
   // Renders nothing until grading starts for the active presentation.
   if (isGradingInProgress && !result) {
     return (

@@ -17,6 +17,9 @@ export interface LiveSessionWithPresenting {
   title: string
   availability: PublicLiveSessionSummary['availability']
   presenting: PresentingInfo | null
+  // How many are watching, from the live rooms (attached by the page;
+  // see withViewerCounts). Absent or null: not shown.
+  viewerCount?: number | null
 }
 
 // Refinement 9 (2026-08-28): extracted from the live discovery page's own

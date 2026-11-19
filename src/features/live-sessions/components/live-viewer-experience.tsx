@@ -1,7 +1,5 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { Card } from '@/components/ui/card'
 import { WebRtcPlayer } from './webrtc-player'
 import { LiveViewerCountBadge } from './live-viewer-count-badge'
@@ -9,9 +7,8 @@ import { LiveGradingResultViewer } from './live-grading-result-viewer'
 import { PresentedListingPanel } from '@/features/presentations/components/presented-listing-panel'
 import { BuyNowForm } from '@/features/orders/components/buy-now-form'
 import { UpcomingListingsViewer } from './upcoming-listings-viewer'
-import { getPresentedListingDetails } from '@/features/presentations/actions/get-presented-listing'
-import { getUpcomingListingsForLiveSessionAction } from '../actions/get-upcoming-listings-action'
-import { sessionEndedBroadcastPayloadSchema } from '../validation/session-ended-broadcast'
+import { useLiveRoom } from '../hooks/use-live-room'
+import { readRoomGrading, readRoomPresentation, readRoomUpcoming } from '../live-room-payloads'
 import type { LivePlaybackInfo } from '../queries/get-live-playback-info'
 import type { UpcomingListing } from '../queries/get-upcoming-listings-for-live-session'
 import type { PublicListing } from '@/features/listings/types'
@@ -28,18 +25,22 @@ interface LiveViewerExperienceProps {
   playbackInfo: LivePlaybackInfo
   // Resolved server-side; doesn't need to be reactive while watching.
   viewerRole: 'supplier' | 'reseller' | null
-  // Kept live via postgres_changes below. Already excludes any listing
-  // presented in this session, including the active one.
+  // Already excludes any listing presented in this session, including the
+  // active one.
   initialUpcomingListings: UpcomingListing[]
+  // The live-rooms Worker's WebSocket address (wss://…), or null when live
+  // rooms are not configured: the page then shows what it rendered with,
+  // and the video still plays.
+  roomUrl: string | null
 }
 
-// Reseller live viewer. Two Realtime subscriptions:
-//  1. Presentation/selection changes use postgres_changes: the tables have
-//     public RLS policies and are in the supabase_realtime publication.
-//  2. Session end uses Broadcast on the private 'live-session:{id}'
-//     channel, because live_sessions' public RLS policy stops matching the
-//     moment a session ends and would suppress that change event.
-// WebRtcPlayer never restarts when the presentation changes.
+// Reseller live viewer. Everything live (the item being presented, its
+// details, the upcoming list, grading, the viewer count, the session
+// ending) arrives on one WebSocket from the session's live room; nothing
+// here calls the app or the database while watching (design rule 4).
+// The page renders first with server data; the room's state takes over
+// once it has had an event. WebRtcPlayer never restarts when the item
+// changes.
 export function LiveViewerExperience({
   sessionId,
   initialActivePresentation,
@@ -47,115 +48,19 @@ export function LiveViewerExperience({
   playbackInfo,
   viewerRole,
   initialUpcomingListings,
+  roomUrl,
 }: LiveViewerExperienceProps) {
-  const [activePresentation, setActivePresentation] = useState<ActivePresentation | null>(
-    initialActivePresentation
-  )
-  const [listingDetails, setListingDetails] = useState<PublicListing | null>(
-    initialListingDetails
-  )
-  const [sessionEnded, setSessionEnded] = useState(false)
-  const [upcomingListings, setUpcomingListings] = useState<UpcomingListing[]>(
-    initialUpcomingListings
-  )
+  const room = useLiveRoom(roomUrl, sessionId)
 
-  useEffect(() => {
-    const supabase = createClient()
-
-    const channel = supabase
-      .channel(`presentations-for-session:${sessionId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'presentations',
-          filter: `live_session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const row = payload.new as { id?: string; listing_id?: string }
-
-          // RLS guarantees the row is real; this only guards against an
-          // unexpected payload shape.
-          if (!row.id || !row.listing_id) {
-            return
-          }
-
-          setActivePresentation({ id: row.id, listing_id: row.listing_id })
-          setListingDetails(null)
-
-          getPresentedListingDetails(row.listing_id).then(setListingDetails)
-
-          // A new presentation can drop a listing from the upcoming list.
-          getUpcomingListingsForLiveSessionAction(sessionId).then(setUpcomingListings)
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [sessionId])
-
-  // Full refetch on change rather than an incremental patch (see
-  // getUpcomingListingsForLiveSessionAction).
-  useEffect(() => {
-    const supabase = createClient()
-
-    const channel = supabase
-      .channel(`selected-listings-for-session:${sessionId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'live_session_selected_listings',
-          filter: `live_session_id=eq.${sessionId}`,
-        },
-        () => {
-          getUpcomingListingsForLiveSessionAction(sessionId).then(setUpcomingListings)
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'live_session_selected_listings',
-          filter: `live_session_id=eq.${sessionId}`,
-        },
-        () => {
-          getUpcomingListingsForLiveSessionAction(sessionId).then(setUpcomingListings)
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [sessionId])
-
-  // Session ending: Broadcast on the private channel.
-  useEffect(() => {
-    const supabase = createClient()
-    const channel = supabase.channel(`live-session:${sessionId}`, {
-      config: { private: true },
-    })
-
-    channel
-      .on('broadcast', { event: 'session_ended' }, (message) => {
-        const parsed = sessionEndedBroadcastPayloadSchema.safeParse(message.payload)
-        if (!parsed.success) {
-          return
-        }
-        setSessionEnded(true)
-      })
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [sessionId])
+  // The room's item, once it has one; until then what the server rendered.
+  const roomPresentation = readRoomPresentation(room.state)
+  const activePresentation: ActivePresentation | null = roomPresentation
+    ? { id: roomPresentation.presentationId, listing_id: roomPresentation.listingId }
+    : initialActivePresentation
+  const listingDetails = roomPresentation ? roomPresentation.listing : initialListingDetails
+  const upcomingListings = (room.version > 0 ? readRoomUpcoming(room.state) : null) ?? initialUpcomingListings
+  const grading = readRoomGrading(room.state)
+  const sessionEnded = room.status === 'ended'
 
   if (sessionEnded) {
     return (
@@ -183,18 +88,11 @@ export function LiveViewerExperience({
             // would hide them. `relative` only anchors the overlays.
             // Edge to edge on phones, rounded from sm up.
             <div className="relative w-full overflow-hidden sm:rounded-2xl">
-              <WebRtcPlayer
-                playbackUrl={playbackInfo.webRtcPlaybackUrl}
-                liveSessionId={sessionId}
-                countAsViewer
-              />
+              <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
               <div className="pointer-events-none absolute top-3 right-3 z-20">
-                <LiveViewerCountBadge liveSessionId={sessionId} />
+                <LiveViewerCountBadge count={room.viewerCount} />
               </div>
-              <LiveGradingResultViewer
-                liveSessionId={sessionId}
-                activePresentationId={activePresentation?.id ?? null}
-              />
+              <LiveGradingResultViewer grading={grading} activePresentationId={activePresentation?.id ?? null} />
             </div>
           )}
 

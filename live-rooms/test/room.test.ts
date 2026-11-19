@@ -337,3 +337,31 @@ describe('room capacity', () => {
     expect(observer.messages[0]).toMatchObject({ type: 'snapshot', viewerCount: 3 })
   })
 })
+
+describe('many counts at once (discovery cards)', () => {
+  const counts = (body: unknown, secret = SECRET) =>
+    SELF.fetch(`${BASE}/counts`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+  it('returns each room\'s viewer count in one request; empty rooms are 0', async () => {
+    const busy = newSession()
+    const empty = newSession()
+    await connect(busy)
+    await connect(busy)
+
+    const response = await counts({ sessionIds: [busy, empty, busy] })
+
+    expect(await response.json()).toEqual({ counts: { [busy]: 2, [empty]: 0 } })
+  })
+
+  it('app only, UUIDs only, at most 100', async () => {
+    expect((await counts({ sessionIds: [newSession()] }, 'wrong-secret')).status).toBe(401)
+    expect((await counts({ sessionIds: ['nope'] })).status).toBe(400)
+    expect((await counts({ sessionIds: Array.from({ length: 101 }, newSession) })).status).toBe(400)
+    expect((await counts({})).status).toBe(400)
+  })
+})
+
