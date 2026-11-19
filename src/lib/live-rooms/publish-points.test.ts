@@ -20,12 +20,13 @@ describe('live-session events reach the live room', () => {
   it.each(PUBLISH_POINTS)('%s publishes %s', (file, call) => {
     const source = readFileSync(join(ROOT, file), 'utf8')
     expect(source).toContain(call)
-    // ...and through safely(), so a room problem can't fail the caller.
-    expect(source).toContain('safely(')
+    // ...and through safely() (directly or via publishAfterResponse), so a
+    // room problem can't fail the caller.
+    expect(source.includes('safely(') || source.includes('publishAfterResponse(')).toBe(true)
   })
 
   it('the deselect path also refreshes the upcoming list', () => {
     const source = readFileSync(join(ROOT, 'features/live-sessions/server/upcoming-selection-core.ts'), 'utf8')
-    expect(source.split('publishUpcomingToRoom(liveSessionId)').length - 1).toBe(2)
+    expect(source.split('publishUpcomingToRoom(liveSessionId, at)').length - 1).toBe(2)
   })
 })

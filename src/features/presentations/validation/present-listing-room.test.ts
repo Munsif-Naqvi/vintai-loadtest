@@ -33,7 +33,7 @@ describe('presentListing → the session\'s live room', () => {
 
     expect(await run()).toEqual({ success: true })
     expect(m.publish).toHaveBeenCalledTimes(1)
-    expect(m.publish).toHaveBeenCalledWith('session-1', { presentationId: 'pres-9', listingId: 'listing-1' })
+    expect(m.publish).toHaveBeenCalledWith('session-1', { presentationId: 'pres-9', listingId: 'listing-1' }, expect.any(String))
   })
 
   it('a refused switch publishes nothing', async () => {

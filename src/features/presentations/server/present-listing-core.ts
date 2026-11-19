@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
-import { publishPresentationToRoom, safely } from '@/features/live-sessions/realtime/live-room'
+import { publishAfterResponse, publishPresentationToRoom, savedAt } from '@/features/live-sessions/realtime/live-room'
 
 export type PresentListingCoreResult =
   | { success: true; presentationId: string | null }
@@ -18,7 +18,8 @@ export const PRESENT_REFUSED_MESSAGE =
 // The checks below are an early, friendly rejection; present_listing()
 // ends the current presentation and starts the new one atomically and
 // enforces ownership and status. Only after it succeeds: the cached
-// browsing pages are refreshed and the session's live room is told.
+// browsing pages are refreshed and the session's live room is told
+// (after the response, see publishAfterResponse).
 // Mobile must switch items through this, never the RPC directly: viewers
 // would not be told.
 export async function presentListingCore(
@@ -54,16 +55,18 @@ export async function presentListingCore(
     // Not owned, not Live, or listing not presentable: one generic message.
     return { success: false, error: PRESENT_REFUSED_MESSAGE }
   }
+  const at = savedAt()
 
   // "Presenting now" on the cached browsing pages changed.
   refreshPublicData(PUBLIC_TAGS.live)
 
   // Tell every viewer through the session's live room: the item, its
-  // details and the upcoming list, in one message.
+  // details and the upcoming list, in one message, sent just after the
+  // supplier gets their answer.
   const presentationId = (Array.isArray(data) ? data[0]?.presentation_id : undefined) as string | undefined
   if (presentationId) {
-    await safely('presentation', liveSessionId, () =>
-      publishPresentationToRoom(liveSessionId, { presentationId, listingId })
+    await publishAfterResponse('presentation', liveSessionId, () =>
+      publishPresentationToRoom(liveSessionId, { presentationId, listingId }, at)
     )
   }
   return { success: true, presentationId: presentationId ?? null }

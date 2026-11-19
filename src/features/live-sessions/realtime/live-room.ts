@@ -1,3 +1,4 @@
+import { after } from 'next/server'
 import { publicSupabase } from '@/lib/cache/public-cache'
 import { liveRoomsConfig, publishRoomEvent } from '@/lib/live-rooms/client'
 import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
@@ -31,7 +32,8 @@ const now = () => new Date().toISOString()
 // switch can change.
 export async function publishPresentationToRoom(
   liveSessionId: string,
-  presentation: { presentationId: string; listingId: string }
+  presentation: { presentationId: string; listingId: string },
+  at: string = now()
 ): Promise<void> {
   // Rooms switched off: don't even read what would have been sent.
   if (!liveRoomsConfig()) return
@@ -43,18 +45,18 @@ export async function publishPresentationToRoom(
   const payload: RoomPresentation = { ...presentation, listing }
   await publishRoomEvent(liveSessionId, {
     type: 'presentation',
-    at: now(),
+    at,
     presentation: asJson(payload),
     upcoming: asJson(upcoming) as Json[],
   })
 }
 
 // The supplier added or removed a listing from the upcoming list.
-export async function publishUpcomingToRoom(liveSessionId: string): Promise<void> {
+export async function publishUpcomingToRoom(liveSessionId: string, at: string = now()): Promise<void> {
   // Rooms switched off: don't even read what would have been sent.
   if (!liveRoomsConfig()) return
   const upcoming: UpcomingListing[] = await getUpcomingListingsForLiveSession(publicSupabase(), liveSessionId)
-  await publishRoomEvent(liveSessionId, { type: 'upcoming', at: now(), upcoming: asJson(upcoming) as Json[] })
+  await publishRoomEvent(liveSessionId, { type: 'upcoming', at, upcoming: asJson(upcoming) as Json[] })
 }
 
 export async function publishGradingToRoom(liveSessionId: string, grading: RoomGrading): Promise<void> {
@@ -63,6 +65,25 @@ export async function publishGradingToRoom(liveSessionId: string, grading: RoomG
 
 export async function publishSessionEndedToRoom(liveSessionId: string): Promise<void> {
   await publishRoomEvent(liveSessionId, { type: 'session_ended', at: now() })
+}
+
+// The time a change was saved, for an event published later (below).
+export const savedAt = now
+
+// Publishes after the response has been sent (Next.js after()), so the
+// supplier's click doesn't wait for the reads and the call to the room;
+// viewers get it a moment later. Pass `at` taken when the change was
+// saved: the room orders events by it, so two quick switches can never
+// end up the wrong way round, whichever publish finishes first.
+// Outside a request (tests, scripts) after() is unavailable: publish now.
+export function publishAfterResponse(what: string, liveSessionId: string, publish: () => Promise<void>): Promise<void> {
+  const task = () => safely(what, liveSessionId, publish)
+  try {
+    after(task)
+  } catch {
+    return task()
+  }
+  return Promise.resolve()
 }
 
 // Never let a room problem fail the caller: reading the listing or the

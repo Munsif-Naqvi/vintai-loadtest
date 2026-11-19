@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { publishUpcomingToRoom, safely } from '../realtime/live-room'
+import { publishAfterResponse, publishUpcomingToRoom, savedAt } from '../realtime/live-room'
 
 export type SelectListingResult = { success: true } | { success: false; error: string }
 
@@ -30,7 +30,8 @@ export async function selectListingCore({ supabase }: Ctx, liveSessionId: string
     return { success: false, error: SELECT_REFUSED_MESSAGE }
   }
 
-  await safely('upcoming list', liveSessionId, () => publishUpcomingToRoom(liveSessionId))
+  const at = savedAt()
+  await publishAfterResponse('upcoming list', liveSessionId, () => publishUpcomingToRoom(liveSessionId, at))
   return { success: true }
 }
 
@@ -47,6 +48,7 @@ export async function deselectListingCore({ supabase }: Ctx, liveSessionId: stri
     return { success: false, error: DESELECT_FAILED_MESSAGE }
   }
 
-  await safely('upcoming list', liveSessionId, () => publishUpcomingToRoom(liveSessionId))
+  const at = savedAt()
+  await publishAfterResponse('upcoming list', liveSessionId, () => publishUpcomingToRoom(liveSessionId, at))
   return { success: true }
 }
