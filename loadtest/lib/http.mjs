@@ -1,5 +1,6 @@
 // HTTP helpers for driving the Next.js app the way a browser does.
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { readJson, fail } from './env.mjs'
 
@@ -55,6 +56,34 @@ export async function callAction(appUrl, pagePath, actionName, args, { cookie } 
   const text = await res.text()
   if (res.headers.get('x-nextjs-action-not-found') || (res.status === 404 && text.includes('Server action not found'))) {
     throw new HttpError(404, 'HTTP 404 action not found: app is not the build actions.json came from (npm run dev, or rebuilt). Run scripts/preflight.mjs')
+  }
+  if (res.status >= 400) throw new HttpError(res.status, `HTTP ${res.status}`)
+  const line = text.split('\n').find((l) => l.startsWith('1:'))
+  if (!line) throw new Error('unexpected action response')
+  return JSON.parse(line.slice(2))
+}
+
+// A Server Action whose arguments include a FormData (form actions bound
+// with useActionState, e.g. presentListing). The browser encodes those with
+// React's encodeReply into a multipart body; this uses the same encoder,
+// from the Next.js build this kit ships with, so the app receives exactly
+// what a browser would send.
+const require = createRequire(import.meta.url)
+let encodeReply = null
+export async function callFormAction(appUrl, pagePath, actionName, args, { cookie } = {}) {
+  encodeReply ??= require('next/dist/compiled/react-server-dom-webpack/client.node').encodeReply
+  const id = loadActionIds()[actionName]
+  if (!id) fail(`Server action "${actionName}" not in out/actions.json. Re-run scripts/extract-actions.mjs after building.`)
+  const body = await encodeReply(args)
+  const res = await fetch(appUrl + pagePath, {
+    method: 'POST',
+    headers: { 'next-action': id, accept: 'text/x-component', ...(cookie ? { cookie } : {}) },
+    body,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  const text = await res.text()
+  if (res.headers.get('x-nextjs-action-not-found')) {
+    throw new HttpError(404, 'HTTP 404 action not found: app is not the build actions.json came from. Run scripts/preflight.mjs')
   }
   if (res.status >= 400) throw new HttpError(res.status, `HTTP ${res.status}`)
   const line = text.split('\n').find((l) => l.startsWith('1:'))

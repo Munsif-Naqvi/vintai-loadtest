@@ -1,26 +1,28 @@
 // Live-session load test: suppliers broadcasting and viewers watching.
 // No video is sent or played: video goes from Cloudflare to the browser
 // and never touches our servers. Everything else a live session does to
-// the app and Supabase is reproduced as the real code does it today:
+// the app, Supabase and the live rooms is reproduced as the real code does:
 //
-//   supplier  heartbeat to /api/live-sessions/:id/broadcast-heartbeat every 15s,
+//   supplier  heartbeat to /api/live-sessions/:id/broadcast-heartbeat every 15s;
 //             switches the presented item every --present-every seconds
-//   viewer    loads the watch page, joins the same 3 realtime channels the
-//             page joins, registers + heartbeats every 10s, polls the viewer
-//             count every 7s, and on every item switch fetches the listing
-//             and the upcoming list (what the page does)
+//             through the real presentListing action, which saves it and
+//             publishes it to the session's live room; ends the session
+//             through the real end route (which tells the room)
+//   viewer    loads the watch page once, then holds one WebSocket to the
+//             session's live room (LOADTEST_ROOMS_URL), with the page's
+//             keep-alive ping and reconnect behaviour. Like the real page,
+//             it calls nothing else while watching.
 //
 // Run the two roles in separate processes (and viewers across several
 // processes or machines once you go past ~2,000 viewers per process):
 //
 //   node loadtest/scenarios/live.mjs --role suppliers --suppliers 100 --duration 1800
 //   node loadtest/scenarios/live.mjs --role viewers --viewers 2000 --ramp 600 --duration 1800
-import { RealtimeClient } from '@supabase/realtime-js'
 import crypto from 'node:crypto'
 import { loadEnv, parseArgs, readJson, fail, sleep, jitter, pick, pickAppUrl } from '../lib/env.mjs'
 import { Metrics } from '../lib/stats.mjs'
-import { getPage, callAction } from '../lib/http.mjs'
-import { serviceClient, selectAll, chunk, rpcAsUser } from '../lib/supabase.mjs'
+import { getPage, callFormAction } from '../lib/http.mjs'
+import { serviceClient, selectAll, chunk } from '../lib/supabase.mjs'
 
 const args = parseArgs({
   role: '',
@@ -52,14 +54,18 @@ const WATCH_PAGE_FAILURES = [
 ]
 
 const SUPPLIER_HEARTBEAT_MS = 15_000 // BROADCAST_HEARTBEAT_INTERVAL_MS
-const VIEWER_HEARTBEAT_MS = 10_000 // VIEWER_HEARTBEAT_INTERVAL_MS
-const VIEWER_COUNT_POLL_MS = 7_000 // VIEWER_COUNT_POLL_INTERVAL_MS
+// The watch page's live-room client (hooks/use-live-room.ts).
+const KEEPALIVE_MS = 30_000
+const CLOSE_SESSION_ENDED = 4000
+const CLOSE_ROOM_FULL = 4001
+const reconnectDelay = (attempt) => Math.round(Math.min(30_000, 1_000 * 2 ** attempt) * (0.5 + Math.random()))
 
 const metrics = new Metrics(`live-${args.role}`, {
   thresholds: {
     default: { p95: 1000, errorPct: 1 },
-    'realtime: presentation delivery': { p95: 2000 },
-    'realtime: join channel': { p95: 5000, errorPct: 1 },
+    // Supplier's switch saved → app publishes → room → every viewer.
+    'room: item switch delivery': { p95: 2000 },
+    'room: join (first message)': { p95: 5000, errorPct: 1 },
   },
 })
 
@@ -160,9 +166,16 @@ async function runSuppliers() {
         if (Date.now() >= nextPresentAt) {
           const listing = own[itemIndex++ % own.length]
           await metrics
-            .time('supplier: present listing (rpc)', () =>
-              rpcAsUser(auth.accessToken, 'present_listing', { p_live_session_id: session.id, p_listing_id: listing.id })
-            )
+            .time('supplier: present listing (action)', async () => {
+              const result = await callFormAction(
+                appUrl,
+                `/supplier/live-sessions/${session.id}/present`,
+                'presentListing',
+                [session.id, listing.id, null, new FormData()],
+                { cookie: auth.cookie }
+              )
+              if (!result?.success) throw new Error(result?.error || 'present refused')
+            })
             .catch(() => {})
           nextPresentAt = Date.now() + jitter(args.presentEvery * 1000, 0.3)
         }
@@ -171,7 +184,19 @@ async function runSuppliers() {
       }
 
       if (active) {
-        await rpcAsUser(auth.accessToken, 'end_live_session', { p_live_session_id: session.id }).catch(() => {})
+        // The real end path (shared with the web action): ends it in the
+        // database and tells the room, which disconnects its viewers.
+        await metrics
+          .time('supplier: end session', async () => {
+            const r = await fetch(`${appUrl}/api/mobile/live-sessions/${session.id}/end`, {
+              method: 'POST',
+              headers: { authorization: `Bearer ${auth.accessToken}` },
+              signal: AbortSignal.timeout(30_000),
+            })
+            await r.text()
+            if (!r.ok) throw new Error(`HTTP ${r.status}`)
+          })
+          .catch(() => {})
         live--
       }
     })
@@ -215,6 +240,7 @@ function weightedPicker(ids) {
 }
 
 async function runViewers() {
+  if (!env.roomsUrl) fail('Set LOADTEST_ROOMS_URL to the live-rooms Worker the app publishes to (README step 3).')
   const sessionIds = await findLiveSessions()
   const choose = weightedPicker(sessionIds)
   const buyerSessions = users.buyers.map((b) => sessions[b.id]).filter(Boolean)
@@ -225,10 +251,12 @@ async function runViewers() {
   const viewers = []
   let started = 0
   let connected = 0
-  let disconnected = 0
+  let reconnects = 0
+  let messages = 0
   metrics.gauge('viewers', () => started)
-  metrics.gauge('realtime_connected', () => connected)
-  metrics.gauge('realtime_dropped', () => disconnected)
+  metrics.gauge('room_connected', () => connected)
+  metrics.gauge('reconnects', () => reconnects)
+  metrics.gauge('messages_in', () => messages)
 
   const testStartedAt = new Date().toISOString()
 
@@ -238,124 +266,80 @@ async function runViewers() {
     started++
     const sessionId = choose()
     const auth = Math.random() < args.loggedInViewers ? pick(buyerSessions) : null
-    const cookie = auth?.cookie
-    const watchPath = `/live/${sessionId}/watch`
     const appUrl = pickAppUrl()
-    const viewer = { sessionId, subscribedAt: null, received: new Set(), timers: [], client: null }
+    // presentation id -> when this viewer first saw it
+    const viewer = { sessionId, subscribedAt: null, received: new Map(), ended: false, socket: null, keepAlive: null, retry: null }
     viewers.push(viewer)
 
-    await metrics.time('viewer: watch page load', () => getPage(appUrl + watchPath, { cookie, failIfContains: WATCH_PAGE_FAILURES })).catch(() => {})
+    await metrics
+      .time('viewer: watch page load', () =>
+        getPage(`${appUrl}/live/${sessionId}/watch`, { cookie: auth?.cookie, failIfContains: WATCH_PAGE_FAILURES })
+      )
+      .catch(() => {})
     if (!running()) return
 
-    // Same three channels the watch page joins (live-viewer-experience.tsx,
-    // live-grading-result-viewer.tsx), on one socket as in the browser.
-    const token = auth?.accessToken || env.anonKey
-    const client = new RealtimeClient(`${env.supabaseUrl}/realtime/v1`, {
-      params: { apikey: env.anonKey },
-      accessToken: async () => token,
-    })
-    viewer.client = client
-    const onPresentation = (payload) => {
-      const row = payload.new || {}
-      if (!row.id || viewer.received.has(row.id)) return
-      viewer.received.add(row.id)
-      if (row.created_at) metrics.sample('realtime: presentation delivery', Date.now() - Date.parse(row.created_at))
-      // What the page does on every switch: both fire at once, from every viewer.
-      metrics.time('viewer: fetch presented listing', () => callAction(appUrl, watchPath, 'getPresentedListingDetails', [row.listing_id], { cookie })).catch(() => {})
-      metrics.time('viewer: fetch upcoming listings', () => callAction(appUrl, watchPath, 'getUpcomingListingsForLiveSessionAction', [sessionId], { cookie })).catch(() => {})
-    }
-
-    const channels = [
-      client.channel(`presentations-for-session:${sessionId}`).on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'presentations', filter: `live_session_id=eq.${sessionId}` },
-        onPresentation
-      ),
-      client
-        .channel(`selected-listings-for-session:${sessionId}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_session_selected_listings', filter: `live_session_id=eq.${sessionId}` }, () => {})
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'live_session_selected_listings', filter: `live_session_id=eq.${sessionId}` }, () => {}),
-      client.channel(`live-session:${sessionId}`, { config: { private: true } }).on('broadcast', { event: 'session_ended' }, () => {}),
-    ]
-
-    let joined = 0
-    let wasConnected = false
-    await Promise.all(
-      channels.map(
-        (channel) =>
-          new Promise((resolve) => {
-            const t0 = performance.now()
-            let settled = false
-            channel.subscribe((status, err) => {
-              if (status === 'SUBSCRIBED') {
-                if (!settled) {
-                  settled = true
-                  metrics.record('realtime: join channel', performance.now() - t0, true)
-                  resolve()
-                }
-                if (++joined === channels.length && !wasConnected) {
-                  wasConnected = true
-                  connected++
-                  viewer.subscribedAt = Date.now()
-                }
-              } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-                if (!settled) {
-                  settled = true
-                  metrics.record('realtime: join channel', performance.now() - t0, false, err?.message || status)
-                  resolve()
-                } else if (wasConnected && running()) {
-                  wasConnected = false
-                  connected--
-                  disconnected++
-                  metrics.count(`realtime: dropped after join (${status})`)
-                }
-              }
-            })
-          })
-      )
-    )
-
-    // Presence: registered once the player is "connected" (webrtc-player.tsx).
-    const viewerToken = await metrics
-      .time('viewer: register', async () => {
-        const t = await callAction(appUrl, watchPath, 'registerLiveSessionViewer', [sessionId], { cookie })
-        if (!t) throw new Error('register returned null')
-        return t
+    // Same connection the watch page holds (hooks/use-live-room.ts).
+    const url = `${env.roomsUrl.replace(/^http/, 'ws')}/rooms/${sessionId}`
+    let attempt = 0
+    let isConnected = false
+    const open = () => {
+      if (!running() || viewer.ended) return
+      const t0 = performance.now()
+      let first = true
+      const ws = new WebSocket(url)
+      viewer.socket = ws
+      ws.addEventListener('open', () => {
+        attempt = 0
+        viewer.keepAlive = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), KEEPALIVE_MS)
       })
-      .catch(() => null)
-
-    if (viewerToken) {
-      viewer.timers.push(
-        setInterval(() => {
-          metrics
-            .time('viewer: heartbeat', async () => {
-              const ok = await callAction(appUrl, watchPath, 'heartbeatLiveSessionViewer', [viewerToken, sessionId], { cookie })
-              if (ok !== true) throw new Error('heartbeat rejected (viewer expired)')
-            })
-            .catch(() => {})
-        }, VIEWER_HEARTBEAT_MS)
-      )
+      ws.addEventListener('message', (event) => {
+        if (typeof event.data !== 'string' || !event.data.startsWith('{')) return
+        messages++
+        const message = JSON.parse(event.data)
+        if (first) {
+          first = false
+          metrics.record('room: join (first message)', performance.now() - t0, true)
+          if (!isConnected) {
+            isConnected = true
+            connected++
+          }
+          viewer.subscribedAt ??= Date.now()
+        }
+        const id = message.state?.presentation?.presentationId
+        if (id && !viewer.received.has(id)) viewer.received.set(id, Date.now())
+      })
+      ws.addEventListener('close', (event) => {
+        clearInterval(viewer.keepAlive)
+        if (first) metrics.record('room: join (first message)', performance.now() - t0, false, `closed ${event.code}`)
+        if (isConnected) {
+          isConnected = false
+          connected--
+        }
+        if (!running()) return
+        if (event.code === CLOSE_SESSION_ENDED) {
+          viewer.ended = true
+          return
+        }
+        reconnects++
+        metrics.count(`room: disconnected (${event.code})`)
+        viewer.retry = setTimeout(open, event.code === CLOSE_ROOM_FULL ? 60_000 : reconnectDelay(attempt++))
+      })
     }
-    const poll = () =>
-      metrics
-        .time('viewer: poll viewer count', async () => {
-          const n = await callAction(appUrl, watchPath, 'getLiveSessionViewerCount', [sessionId], { cookie })
-          if (typeof n !== 'number') throw new Error('count returned null')
-        })
-        .catch(() => {})
-    poll()
-    viewer.timers.push(setInterval(poll, VIEWER_COUNT_POLL_MS))
+    open()
   }
 
   await Promise.all(Array.from({ length: args.viewers }, (_, i) => runOne(i)))
   while (running()) await sleep(1000)
 
   for (const v of viewers) {
-    v.timers.forEach(clearInterval)
-    v.client?.disconnect()
+    clearInterval(v.keepAlive)
+    clearTimeout(v.retry)
+    v.socket?.close(1000, 'test over')
   }
 
-  // Did every viewer get every item switch that happened while it was watching?
+  // Did every viewer get every item switch made while it was watching, and
+  // how long after the switch was saved? (presentations.created_at is when
+  // the supplier's switch reached the database.)
   const endedAt = Date.now()
   const presentations = []
   for (const ids of chunk(sessionIds, 100)) {
@@ -374,29 +358,31 @@ async function runViewers() {
   for (const v of viewers) {
     if (!v.subscribedAt) continue
     for (const p of bySession.get(v.sessionId) || []) {
+      const seenAt = v.received.get(p.id)
+      if (seenAt) metrics.sample('room: item switch delivery', Math.max(0, seenAt - p.at))
       if (p.at > v.subscribedAt + 2000 && p.at < endedAt - 5000) {
         expected++
-        if (v.received.has(p.id)) delivered++
+        if (seenAt) delivered++
       }
     }
   }
   const deliveryPct = expected ? +((delivered / expected) * 100).toFixed(2) : null
   const neverConnected = viewers.filter((v) => !v.subscribedAt).length
-  console.log(`\nItem-switch updates delivered: ${delivered}/${expected} (${deliveryPct ?? '-'}%)`)
-  console.log(`Viewers that never got a working realtime connection: ${neverConnected}/${viewers.length}`)
+  console.log(`\nItem switches delivered: ${delivered}/${expected} (${deliveryPct ?? '-'}%)`)
+  console.log(`Viewers that never connected to their room: ${neverConnected}/${viewers.length}; reconnects: ${reconnects}`)
 
   return metrics.finish({
     options: args,
     label: args.label,
-    details: { sessions: sessionIds.length, expectedUpdates: expected, deliveredUpdates: delivered, neverConnected },
+    details: { sessions: sessionIds.length, expectedUpdates: expected, deliveredUpdates: delivered, neverConnected, reconnects },
     checks: [
       {
-        op: 'realtime: item switches delivered ≥ 99%',
+        op: 'room: item switches delivered ≥ 99%',
         pass: deliveryPct == null || deliveryPct >= 99,
         problems: deliveryPct != null && deliveryPct < 99 ? [`${deliveryPct}% delivered`] : [],
       },
       {
-        op: 'realtime: viewers connected ≥ 99%',
+        op: 'room: viewers connected ≥ 99%',
         pass: neverConnected <= viewers.length * 0.01,
         problems: neverConnected > viewers.length * 0.01 ? [`${neverConnected} of ${viewers.length} never connected`] : [],
       },

@@ -107,7 +107,9 @@ for (const appUrl of env.appUrls) {
   else bad(`homepage takes ${(page / 1000).toFixed(1)} s with no load at all`, 'fix this before load testing: see the database-distance and dev-mode checks above')
 
   try {
-    await callAction(appUrl, '/live', 'registerLiveSessionViewer', [crypto.randomUUID()])
+    // Signed out, this refuses at once ("must be signed in"): proves the
+    // action id matches this build, with no side effects.
+    await callAction(appUrl, '/listings', 'initiatePurchase', [crypto.randomUUID(), 1, {}])
     ok('server actions match loadtest/out/actions.json')
   } catch (error) {
     if (error.status === 404) {
@@ -119,6 +121,32 @@ for (const appUrl of env.appUrls) {
     } else {
       bad(`server action call failed: ${error.message}`)
     }
+  }
+}
+
+console.log(`\nLive rooms${env.roomsUrl ? ` at ${env.roomsUrl}` : ''}`)
+if (!env.roomsUrl) {
+  bad('LOADTEST_ROOMS_URL is not set', "set it to the app's LIVE_ROOMS_URL (the live-rooms Worker); viewers connect there")
+} else {
+  try {
+    const health = await fetch(`${env.roomsUrl}/`, { signal: AbortSignal.timeout(10_000) })
+    if (!(await health.text()).includes('ok')) throw new Error(`HTTP ${health.status}`)
+    // A viewer connection, as the watch page opens it, to a room no one uses.
+    const t0 = performance.now()
+    const first = await new Promise((resolve, reject) => {
+      const ws = new WebSocket(`${env.roomsUrl.replace(/^http/, 'ws')}/rooms/${crypto.randomUUID()}`)
+      const timer = setTimeout(() => reject(new Error('no message within 10 s')), 10_000)
+      ws.addEventListener('message', (event) => {
+        clearTimeout(timer)
+        ws.close()
+        resolve(JSON.parse(event.data))
+      })
+      ws.addEventListener('error', () => reject(new Error('connection failed')))
+    })
+    if (first.type !== 'snapshot') throw new Error(`unexpected first message ${first.type}`)
+    ok(`a viewer connection gets its first message in ${Math.round(performance.now() - t0)} ms`)
+  } catch (error) {
+    bad(`live rooms not reachable: ${error.message}`, 'check LOADTEST_ROOMS_URL, and that the Worker is deployed (live-rooms/README.md)')
   }
 }
 

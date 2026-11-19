@@ -63,6 +63,9 @@ export function loadEnv({ needServiceRole = true } = {}) {
     // person sticks to one of them, so no load balancer is needed.
     appUrls: (values.LOADTEST_APP_URL || 'http://localhost:3000').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean),
     password: values.LOADTEST_PASSWORD || 'Loadtest-Only-Password-1!',
+    // The live-rooms Worker the app under test publishes to (its
+    // LIVE_ROOMS_URL); viewers connect to it.
+    roomsUrl: (values.LOADTEST_ROOMS_URL || '').trim().replace(/\/$/, ''),
     stripeWebhookSecret: values.LOADTEST_STRIPE_WEBHOOK_SECRET || '',
   }
   return cached
