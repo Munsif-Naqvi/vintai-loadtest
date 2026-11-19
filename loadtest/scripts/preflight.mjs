@@ -30,10 +30,10 @@ const timings = []
 let skewMs = null
 for (let i = 0; i < 7; i++) {
   const t0 = performance.now()
-  const res = await fetch(`${env.supabaseUrl}/rest/v1/rpc/get_live_session_viewer_count`, {
-    method: 'POST',
-    headers: { apikey: env.anonKey, authorization: `Bearer ${env.anonKey}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ p_live_session_id: crypto.randomUUID() }),
+  // A public read any signed-out visitor can make (live_sessions_select_public):
+  // proves the URL and anon key, and that the schema is there.
+  const res = await fetch(`${env.supabaseUrl}/rest/v1/live_sessions?select=id&limit=1`, {
+    headers: { apikey: env.anonKey, authorization: `Bearer ${env.anonKey}` },
   })
   await res.text()
   const elapsed = performance.now() - t0
