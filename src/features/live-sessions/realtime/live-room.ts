@@ -70,18 +70,20 @@ export async function publishSessionEndedToRoom(liveSessionId: string): Promise<
 // The time a change was saved, for an event published later (below).
 export const savedAt = now
 
-// Publishes after the response has been sent (Next.js after()), so the
-// supplier's click doesn't wait for the reads and the call to the room;
-// viewers get it a moment later. Pass `at` taken when the change was
-// saved: the room orders events by it, so two quick switches can never
-// end up the wrong way round, whichever publish finishes first.
-// Outside a request (tests, scripts) after() is unavailable: publish now.
+// Starts the publish now but doesn't make the caller wait for it: the
+// supplier's response (and their page re-render) goes out while the reads
+// and the call to the room run alongside. after() only keeps the server
+// running until the publish has finished (on Vercel, a function can
+// otherwise stop once the response is sent). Pass `at` taken when the
+// change was saved: the room orders events by it, so two quick switches
+// can never end up the wrong way round, whichever publish finishes first.
+// Outside a request (tests, scripts) after() is unavailable: wait for it.
 export function publishAfterResponse(what: string, liveSessionId: string, publish: () => Promise<void>): Promise<void> {
-  const task = () => safely(what, liveSessionId, publish)
+  const inFlight = safely(what, liveSessionId, publish)
   try {
-    after(task)
+    after(() => inFlight)
   } catch {
-    return task()
+    return inFlight
   }
   return Promise.resolve()
 }
