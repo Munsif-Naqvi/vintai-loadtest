@@ -58,7 +58,17 @@ const SUPPLIER_HEARTBEAT_MS = 15_000 // BROADCAST_HEARTBEAT_INTERVAL_MS
 const KEEPALIVE_MS = 30_000
 const CLOSE_SESSION_ENDED = 4000
 const CLOSE_ROOM_FULL = 4001
-const reconnectDelay = (attempt) => Math.round(Math.min(30_000, 1_000 * 2 ** attempt) * (0.5 + Math.random()))
+// Same reconnect rules as the watch page (hooks/use-live-room.ts,
+// reconnectDelay): the first retry spread over a window that grows with the
+// room's size (~500 reconnects/s per room, 1–30 s), later ones doubling
+// from 2 s to 30 s ±50%, and the backoff reset only after a connection has
+// stayed up for a minute.
+const STABLE_CONNECTION_MS = 60_000
+const reconnectDelay = (attempt, roomSize = 0) => {
+  const spread = Math.min(30_000, Math.max(1_000, (roomSize / 500) * 1000))
+  if (attempt === 0) return Math.round(Math.random() * spread)
+  return Math.round(Math.min(30_000, Math.max(spread, 1_000 * 2 ** attempt)) * (0.5 + Math.random()))
+}
 
 const metrics = new Metrics(`live-${args.role}`, {
   thresholds: {
@@ -259,6 +269,8 @@ async function runViewers() {
   metrics.gauge('messages_in', () => messages)
 
   const testStartedAt = new Date().toISOString()
+  const testStartedMs = Date.now()
+  const drops = []
 
   const runOne = async (index) => {
     await sleep((args.ramp * 1000 * index) / args.viewers)
@@ -281,6 +293,8 @@ async function runViewers() {
     // Same connection the watch page holds (hooks/use-live-room.ts).
     const url = `${env.roomsUrl.replace(/^http/, 'ws')}/rooms/${sessionId}`
     let attempt = 0
+    let roomSize = 0
+    let stableTimer = null
     let isConnected = false
     const open = () => {
       if (!running() || viewer.ended) return
@@ -289,13 +303,14 @@ async function runViewers() {
       const ws = new WebSocket(url)
       viewer.socket = ws
       ws.addEventListener('open', () => {
-        attempt = 0
+        stableTimer = setTimeout(() => (attempt = 0), STABLE_CONNECTION_MS)
         viewer.keepAlive = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), KEEPALIVE_MS)
       })
       ws.addEventListener('message', (event) => {
         if (typeof event.data !== 'string' || !event.data.startsWith('{')) return
         messages++
         const message = JSON.parse(event.data)
+        if (typeof message.viewerCount === 'number') roomSize = message.viewerCount
         if (first) {
           first = false
           metrics.record('room: join (first message)', performance.now() - t0, true)
@@ -310,6 +325,7 @@ async function runViewers() {
       })
       ws.addEventListener('close', (event) => {
         clearInterval(viewer.keepAlive)
+        clearTimeout(stableTimer)
         if (first) metrics.record('room: join (first message)', performance.now() - t0, false, `closed ${event.code}`)
         if (isConnected) {
           isConnected = false
@@ -322,7 +338,11 @@ async function runViewers() {
         }
         reconnects++
         metrics.count(`room: disconnected (${event.code})`)
-        viewer.retry = setTimeout(open, event.code === CLOSE_ROOM_FULL ? 60_000 : reconnectDelay(attempt++))
+        // Which room, and how big it was: tells a room restart (all of one
+        // session's viewers at once) from a network blip (spread across
+        // sessions).
+        drops.push({ t: Math.round((Date.now() - testStartedMs) / 1000), sessionId, code: event.code, roomSize, wasConnected: !first })
+        viewer.retry = setTimeout(open, event.code === CLOSE_ROOM_FULL ? 60_000 + reconnectDelay(0, roomSize) : reconnectDelay(attempt++, roomSize))
       })
     }
     open()
@@ -373,11 +393,13 @@ async function runViewers() {
   const neverConnected = viewers.filter((v) => !v.subscribedAt).length
   console.log(`\nItem switches delivered: ${delivered}/${expected} (${deliveryPct ?? '-'}%)`)
   console.log(`Viewers that never connected to their room: ${neverConnected}/${viewers.length}; reconnects: ${reconnects}`)
+  const dropBursts = summarizeDrops(drops)
 
   return metrics.finish({
     options: args,
     label: args.label,
-    details: { sessions: sessionIds.length, expectedUpdates: expected, deliveredUpdates: delivered, neverConnected, reconnects },
+    details: { sessions: sessionIds.length, expectedUpdates: expected, deliveredUpdates: delivered, neverConnected, reconnects, dropBursts },
+    files: { 'drops.csv': ['t_seconds,session_id,close_code,room_size,was_connected', ...drops.map((d) => [d.t, d.sessionId, d.code, d.roomSize, d.wasConnected].join(','))].join('\n') },
     checks: [
       {
         op: 'room: item switches delivered ≥ 99%',
@@ -391,6 +413,37 @@ async function runViewers() {
       },
     ],
   })
+}
+
+// Groups drops into 10-second windows: how many, from how many sessions,
+// and the biggest share from one session. "One session, most of its
+// viewers" = that room restarted; "many sessions" = something between this
+// machine and Cloudflare.
+function summarizeDrops(drops) {
+  const windows = new Map()
+  for (const d of drops) {
+    const w = Math.floor(d.t / 10) * 10
+    if (!windows.has(w)) windows.set(w, [])
+    windows.get(w).push(d)
+  }
+  const bursts = [...windows.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([t, list]) => {
+      const bySession = new Map()
+      for (const d of list) bySession.set(d.sessionId, (bySession.get(d.sessionId) || 0) + 1)
+      const [topSession, topCount] = [...bySession.entries()].sort((a, b) => b[1] - a[1])[0]
+      const roomSize = Math.max(...list.filter((d) => d.sessionId === topSession).map((d) => d.roomSize))
+      return { t, drops: list.length, sessions: bySession.size, topSession, topCount, topRoomSize: roomSize, codes: [...new Set(list.map((d) => d.code))] }
+    })
+  if (bursts.length) {
+    console.log('\nDisconnects by 10 s window (see drops.csv):')
+    for (const b of bursts) {
+      console.log(
+        `  t=${String(b.t).padStart(4)}s  ${String(b.drops).padStart(5)} drops from ${b.sessions} session(s); most from ${b.topSession.slice(0, 8)}: ${b.topCount} (room had ${b.topRoomSize})  codes ${b.codes.join('/')}`
+      )
+    }
+  }
+  return bursts
 }
 
 const passed = args.role === 'suppliers' ? await runSuppliers() : await runViewers()

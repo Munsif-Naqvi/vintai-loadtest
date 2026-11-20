@@ -212,6 +212,7 @@ export class Metrics {
     const keys = [...new Set(this.timeline.flatMap((r) => Object.keys(r)))]
     const csv = [keys.join(','), ...this.timeline.map((r) => keys.map((k) => r[k] ?? '').join(','))].join('\n')
     fs.writeFileSync(path.join(dir, 'timeline.csv'), csv)
+    for (const [name, content] of Object.entries(extra.files || {})) fs.writeFileSync(path.join(dir, name), content)
     console.log(`Results written to ${path.relative(process.cwd(), dir)}/`)
     return passed
   }

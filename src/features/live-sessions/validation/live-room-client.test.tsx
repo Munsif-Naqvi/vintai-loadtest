@@ -43,13 +43,33 @@ const state = (overrides: Partial<RoomState> = {}): RoomState => ({
 })
 const empty: LiveRoomView = { status: 'connecting', state: null, version: 0, viewerCount: null }
 
-describe('reconnecting: spread out, capped', () => {
-  it('doubles from ~1 s to a 30 s cap, with ±50% jitter so viewers never reconnect in step', () => {
-    expect(reconnectDelay(0, () => 0.5)).toBe(1000)
-    expect(reconnectDelay(3, () => 0.5)).toBe(8000)
-    expect(reconnectDelay(20, () => 0.5)).toBe(30000)
-    expect(reconnectDelay(0, () => 0)).toBe(500)
-    expect(reconnectDelay(0, () => 0.999)).toBe(1499)
+describe('reconnecting: a restarted room never gets all its viewers back at once', () => {
+  it('first retry: uniformly spread over a window that grows with the room (≈500 reconnects/s), 1–30 s', () => {
+    // Small room: within 1 s.
+    expect(reconnectDelay(0, 20, () => 0)).toBe(0)
+    expect(reconnectDelay(0, 20, () => 0.999)).toBe(999)
+    // 10,000 viewers: spread over 20 s, so ~500 a second come back.
+    expect(reconnectDelay(0, 10_000, () => 0.5)).toBe(10_000)
+    expect(reconnectDelay(0, 10_000, () => 0.999)).toBe(19_980)
+    // Capped at 30 s however big.
+    expect(reconnectDelay(0, 100_000, () => 0.999)).toBe(29_970)
+  })
+
+  it('later retries double from 2 s to a 30 s cap, ±50%, never shorter than the room\'s window', () => {
+    expect(reconnectDelay(1, 20, () => 0.5)).toBe(2000)
+    expect(reconnectDelay(3, 20, () => 0.5)).toBe(8000)
+    expect(reconnectDelay(20, 20, () => 0.5)).toBe(30000)
+    expect(reconnectDelay(1, 20, () => 0)).toBe(1000)
+    expect(reconnectDelay(1, 10_000, () => 0.5)).toBe(20_000)
+  })
+
+  it('500 viewers of a restarted room: no second gets more than ~500 of them', () => {
+    const delays = Array.from({ length: 500 }, () => reconnectDelay(0, 500))
+    expect(Math.max(...delays)).toBeLessThan(1000)
+    const tenThousand = Array.from({ length: 10_000 }, () => reconnectDelay(0, 10_000))
+    const perSecond = new Map<number, number>()
+    for (const d of tenThousand) perSecond.set(Math.floor(d / 1000), (perSecond.get(Math.floor(d / 1000)) ?? 0) + 1)
+    expect(Math.max(...perSecond.values())).toBeLessThan(650)
   })
 })
 
