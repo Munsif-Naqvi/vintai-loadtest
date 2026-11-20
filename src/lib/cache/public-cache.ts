@@ -37,6 +37,16 @@ export const PUBLIC_TAGS = {
 
 export type PublicTag = (typeof PUBLIC_TAGS)[keyof typeof PUBLIC_TAGS]
 
+// One live session's watch-page data (getCachedWatchPageData in
+// features/live-sessions/queries/cached.ts), so 10,000 viewers opening a
+// session read it once, not 10,000 times. Per session, so a switch in one
+// session never clears another's. Refreshed by every write that changes
+// what that session's watch page shows: starting, the first heartbeat,
+// the startup extension, presenting, the upcoming list, ending, expiring.
+export function liveSessionTag(sessionId: string): string {
+  return `public:live-session:${sessionId}`
+}
+
 let anonClient: SupabaseClient | null = null
 
 // One cookie-less client per server process; it never carries a session.
@@ -79,7 +89,7 @@ class NotCacheable<T> extends Error {
 export async function cachePublic<T>(
   key: string,
   args: readonly unknown[],
-  tags: readonly PublicTag[],
+  tags: readonly string[],
   load: () => Promise<T>,
   cacheable: (value: T) => boolean = isCacheableResult
 ): Promise<T> {
@@ -110,7 +120,7 @@ export async function cachePublic<T>(
 // reads fresh data. Called after a write succeeds. Never throws: a missed
 // refresh only means the page catches up within PUBLIC_REVALIDATE_SECONDS,
 // and must never fail the write that already happened.
-export function refreshPublicData(...tags: PublicTag[]): void {
+export function refreshPublicData(...tags: string[]): void {
   for (const tag of tags) {
     try {
       revalidateTag(tag, { expire: 0 })

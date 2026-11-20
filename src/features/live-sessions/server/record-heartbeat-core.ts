@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
+import { liveSessionTag, PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Shared broadcast-heartbeat logic for the web route
 // (app/api/live-sessions/[sessionId]/broadcast-heartbeat) and the planned
@@ -51,7 +51,7 @@ export async function recordBroadcastHeartbeat(
   // live on the cached browsing pages, so refresh them; later heartbeats
   // change nothing public and refresh nothing.
   if (row.broadcast_started_at === row.server_now) {
-    refreshPublicData(PUBLIC_TAGS.live)
+    refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(sessionId))
   }
 
   return {

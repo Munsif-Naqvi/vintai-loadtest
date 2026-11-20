@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const m = vi.hoisted(() => ({ rpc: vi.fn(), publish: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
-vi.mock('@/lib/cache/public-cache', () => ({ PUBLIC_TAGS: { live: 'public:live' }, refreshPublicData: vi.fn() }))
+vi.mock('@/lib/cache/public-cache', () => ({ PUBLIC_TAGS: { live: 'public:live' }, refreshPublicData: vi.fn(), liveSessionTag: (id: string) => `public:live-session:${id}` }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({
   getProfileById: async () => ({ id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }),
 }))

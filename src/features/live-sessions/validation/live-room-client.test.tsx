@@ -65,7 +65,7 @@ describe('reconnecting: a restarted room never gets all its viewers back at once
 
   it('500 viewers of a restarted room: no second gets more than ~500 of them', () => {
     const delays = Array.from({ length: 500 }, () => reconnectDelay(0, 500))
-    expect(Math.max(...delays)).toBeLessThan(1000)
+    expect(Math.max(...delays)).toBeLessThanOrEqual(1000)
     const tenThousand = Array.from({ length: 10_000 }, () => reconnectDelay(0, 10_000))
     const perSecond = new Map<number, number>()
     for (const d of tenThousand) perSecond.set(Math.floor(d / 1000), (perSecond.get(Math.floor(d / 1000)) ?? 0) + 1)

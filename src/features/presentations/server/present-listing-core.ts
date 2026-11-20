@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
-import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
+import { liveSessionTag, PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 import { publishAfterResponse, publishPresentationToRoom, savedAt } from '@/features/live-sessions/realtime/live-room'
 
 export type PresentListingCoreResult =
@@ -58,7 +58,7 @@ export async function presentListingCore(
   const at = savedAt()
 
   // "Presenting now" on the cached browsing pages changed.
-  refreshPublicData(PUBLIC_TAGS.live)
+  refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(liveSessionId))
 
   // Tell every viewer through the session's live room: the item, its
   // details and the upcoming list, in one message, sent just after the

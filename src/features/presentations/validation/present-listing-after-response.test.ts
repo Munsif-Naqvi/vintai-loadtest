@@ -12,7 +12,7 @@ vi.mock('next/server', async (importOriginal) => ({
   },
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
-vi.mock('@/lib/cache/public-cache', () => ({ PUBLIC_TAGS: { live: 'public:live' }, refreshPublicData: vi.fn(), publicSupabase: vi.fn() }))
+vi.mock('@/lib/cache/public-cache', () => ({ PUBLIC_TAGS: { live: 'public:live' }, refreshPublicData: vi.fn(), publicSupabase: vi.fn(), liveSessionTag: (id: string) => `public:live-session:${id}` }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({
   getProfileById: async () => ({ id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }),
 }))

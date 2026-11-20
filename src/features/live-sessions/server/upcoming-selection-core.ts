@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { publishAfterResponse, publishUpcomingToRoom, savedAt } from '../realtime/live-room'
+import { liveSessionTag, refreshPublicData } from '@/lib/cache/public-cache'
 
 export type SelectListingResult = { success: true } | { success: false; error: string }
 
@@ -31,6 +32,8 @@ export async function selectListingCore({ supabase }: Ctx, liveSessionId: string
   }
 
   const at = savedAt()
+  // The watch page's upcoming list (cached per session).
+  refreshPublicData(liveSessionTag(liveSessionId))
   await publishAfterResponse('upcoming list', liveSessionId, () => publishUpcomingToRoom(liveSessionId, at))
   return { success: true }
 }
@@ -49,6 +52,8 @@ export async function deselectListingCore({ supabase }: Ctx, liveSessionId: stri
   }
 
   const at = savedAt()
+  // The watch page's upcoming list (cached per session).
+  refreshPublicData(liveSessionTag(liveSessionId))
   await publishAfterResponse('upcoming list', liveSessionId, () => publishUpcomingToRoom(liveSessionId, at))
   return { success: true }
 }

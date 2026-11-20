@@ -1,16 +1,9 @@
-import { createClient } from '@/lib/supabase/server'
-import {
-  getPublicLiveSession,
-  getActivePresentation,
-} from '@/features/presentations/queries/get-presenting-context'
-import { getPublicLivePlaybackInfo } from '@/features/live-sessions/queries/get-public-live-playback-info'
-import { getPublishedListingById } from '@/features/listings/queries/get-published-listing-by-id'
 import { getCurrentUserProfile } from '@/features/auth/server/get-current-user-profile'
-import { getUpcomingListingsForLiveSession } from '@/features/live-sessions/queries/get-upcoming-listings-for-live-session'
+import { getCachedWatchPageData } from '@/features/live-sessions/queries/cached'
 import { LiveViewerExperience } from '@/features/live-sessions/components/live-viewer-experience'
 import { liveRoomSocketUrl } from '@/lib/live-rooms/client'
 import { LiveViewerUnavailableState } from '@/features/live-sessions/components/live-viewer-unavailable-state'
-import { deriveBuyerAvailability } from '@/features/live-sessions/broadcast-lifecycle'
+import { deriveWatchAvailability } from '@/features/live-sessions/broadcast-lifecycle'
 
 // 2026-10-12: what the viewer is told, from broadcast data rather than
 // session status alone.
@@ -36,58 +29,37 @@ interface WatchPageProps {
 // page.
 export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
   const { sessionId } = await params
-  const supabase = await createClient()
 
-  const session = await getPublicLiveSession(supabase, sessionId)
+  // Everything here except the viewer's own profile is the same for every
+  // viewer of the session, so it comes from the shared cache: read once per
+  // session, not once per viewer (getCachedWatchPageData). The profile is
+  // read only for signed-in viewers, so BuyNowForm knows whether to show
+  // the purchase form, a sign-in prompt or a reseller-only notice.
+  const [data, viewerProfile] = await Promise.all([getCachedWatchPageData(sessionId), getCurrentUserProfile()])
 
-  // Unchanged eligibility check (session exists AND status === 'Live')
-  // — only the two "not watchable" outcomes now render distinct,
-  // honest messaging instead of one generic message. See
-  // LiveViewerUnavailableState's own comment for why "not_found" can't
-  // honestly say "ended" (live_sessions_select_public hides Ended/
-  // Expired rows entirely, so a nonexistent id and an already-ended
-  // session are indistinguishable from here).
-  if (!session) {
+  // Unchanged eligibility check (session exists AND status === 'Live').
+  // See LiveViewerUnavailableState's own comment for why "not_found" can't
+  // honestly say "ended" (live_sessions_select_public hides Ended/Expired
+  // rows, so a nonexistent id and an ended session look the same here).
+  if (!data) {
     return <LiveViewerUnavailableState reason="not_found" />
   }
 
-  if (session.status !== 'Live') {
+  const { session, live } = data
+
+  if (session.status !== 'Live' || !live) {
     return (
       <LiveViewerUnavailableState reason="scheduled" scheduledStartAt={session.scheduled_start_at} />
     )
   }
 
-  const availability = deriveBuyerAvailability(session)
+  const availability = deriveWatchAvailability(session)
 
   // Live in the database but past a broadcast deadline the expiry sweep
   // hasn't applied yet: never presented as watchable.
   if (availability === 'unavailable') {
     return <LiveViewerUnavailableState reason="not_found" />
   }
-
-  const [activePresentation, playbackInfo, viewerProfile, upcomingListings] = await Promise.all([
-    getActivePresentation(supabase, sessionId),
-    getPublicLivePlaybackInfo(supabase, sessionId),
-    // Not an access gate for this page — the live session itself stays
-    // fully public regardless. This exists only so BuyNowForm (rendered
-    // inside LiveViewerExperience below) knows whether to show the
-    // purchase form, a sign-in prompt, or a reseller-only notice —
-    // same reasoning and same pattern just added to the listing detail
-    // page.
-    getCurrentUserProfile(),
-    // Initial server-side fetch only — LiveViewerExperience takes over
-    // reactively from here via postgres_changes (both a selection
-    // change and a presentation change can affect what this list shows,
-    // per that component's own subscriptions).
-    getUpcomingListingsForLiveSession(supabase, sessionId),
-  ])
-
-  // Fetched server-side purely to avoid an extra client round-trip on
-  // first paint — LiveViewerExperience takes over from here for any
-  // subsequent presentation change.
-  const initialListingDetails = activePresentation
-    ? await getPublishedListingById(supabase, activePresentation.listing_id)
-    : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -108,11 +80,11 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
 
       <LiveViewerExperience
         sessionId={sessionId}
-        initialActivePresentation={activePresentation}
-        initialListingDetails={initialListingDetails}
-        playbackInfo={playbackInfo}
+        initialActivePresentation={live.activePresentation}
+        initialListingDetails={live.listing}
+        playbackInfo={live.playback}
         viewerRole={viewerProfile?.role ?? null}
-        initialUpcomingListings={upcomingListings}
+        initialUpcomingListings={live.upcoming}
         roomUrl={liveRoomSocketUrl()}
       />
     </div>

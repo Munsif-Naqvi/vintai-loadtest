@@ -27,6 +27,7 @@ const REFRESH_POINTS: Record<string, string[]> = {
     'features/live-sessions/server/record-heartbeat-core.ts',
     'features/live-sessions/server/end-live-session-core.ts',
     'features/live-sessions/server/expire-live-session-core.ts',
+    'features/live-sessions/server/extend-startup-core.ts',
     'features/presentations/server/present-listing-core.ts',
   ],
   'PUBLIC_TAGS.reviews': ['features/reviews/actions/submit-order-reviews.ts'],
@@ -37,11 +38,34 @@ const REFRESH_POINTS: Record<string, string[]> = {
   ],
 }
 
+// Every write that changes what a session's watch page shows refreshes
+// that session's cached watch data (getCachedWatchPageData).
+const WATCH_PAGE_REFRESH_POINTS = [
+  'features/live-sessions/server/start-live-session-core.ts',
+  'features/live-sessions/server/record-heartbeat-core.ts',
+  'features/live-sessions/server/extend-startup-core.ts',
+  'features/presentations/server/present-listing-core.ts',
+  'features/live-sessions/server/upcoming-selection-core.ts',
+  'features/live-sessions/server/end-live-session-core.ts',
+  'features/live-sessions/server/expire-live-session-core.ts',
+]
+
+describe('writes that change a session\'s watch page refresh its cached copy', () => {
+  it.each(WATCH_PAGE_REFRESH_POINTS)('%s refreshes liveSessionTag(…)', (file) => {
+    expect(readFileSync(join(ROOT, file), 'utf8')).toMatch(/refreshPublicData\([^)]*liveSessionTag\(/)
+  })
+
+  it('the upcoming list refreshes on both add and remove', () => {
+    const source = readFileSync(join(ROOT, 'features/live-sessions/server/upcoming-selection-core.ts'), 'utf8')
+    expect(source.split('refreshPublicData(liveSessionTag(liveSessionId))').length - 1).toBe(2)
+  })
+})
+
 describe('writes that change public data refresh the shared cache', () => {
   for (const [tag, files] of Object.entries(REFRESH_POINTS)) {
     it.each(files)(`%s refreshes ${tag}`, (file) => {
       const source = readFileSync(join(ROOT, file), 'utf8')
-      expect(source).toContain(`refreshPublicData(${tag})`)
+      expect(source).toContain(`refreshPublicData(${tag}`)
     })
   }
 })
