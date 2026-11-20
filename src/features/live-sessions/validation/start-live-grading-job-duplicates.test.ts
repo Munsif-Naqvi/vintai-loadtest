@@ -3,7 +3,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('@/features/presentations/queries/get-presenting-context', () => ({ getActivePresentation: vi.fn() }))
-vi.mock('../realtime/publish-to-live-session-channel', () => ({ publishToLiveSessionChannel: vi.fn() }))
+// Viewers are told through the session's live room; safely() is the real
+// one, so a room failure is still logged rather than thrown.
+vi.mock('../realtime/live-room', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../realtime/live-room')>()),
+  publishGradingToRoom: vi.fn(),
+}))
 
 import { createClient } from '../../../lib/supabase/server'
 import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'

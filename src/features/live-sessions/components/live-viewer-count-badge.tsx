@@ -1,18 +1,13 @@
-'use client'
-
 import { cn } from '@/utils/utils'
-import { useLiveViewerCount } from '../hooks/use-live-viewer-count'
 
 interface LiveViewerCountBadgeProps {
-  liveSessionId: string
+  // From the session's live room (watch page, supplier workspace) or from
+  // the server for discovery cards. null: unknown, nothing shown.
+  count: number | null
   className?: string
 }
 
-// Compact viewer count for discovery thumbnails. Renders nothing while
-// loading or on failure.
-export function LiveViewerCountBadge({ liveSessionId, className }: LiveViewerCountBadgeProps) {
-  const count = useLiveViewerCount(liveSessionId)
-
+export function LiveViewerCountBadge({ count, className }: LiveViewerCountBadgeProps) {
   if (count === null) {
     return null
   }

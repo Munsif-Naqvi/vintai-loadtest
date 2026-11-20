@@ -9,6 +9,7 @@ import { getMyListings } from '@/features/listings/queries/get-my-listings'
 import { getSelectedListingsForLiveSession } from '@/features/live-sessions/queries/get-selected-listings-for-live-session'
 import { UpcomingListingsManager } from '@/features/live-sessions/components/upcoming-listings-manager'
 import { SupplierLiveWorkspace } from '@/features/live-sessions/components/supplier-live-workspace'
+import { liveRoomSocketUrl } from '@/lib/live-rooms/client'
 import { deriveExpiryReason, type SessionExpiryReason } from '@/features/live-sessions/broadcast-lifecycle'
 
 // Why an Expired session closed — read back from its timestamps, since
@@ -165,6 +166,7 @@ export default async function PresentListingPage({ params }: PresentPageProps) {
 
       <SupplierLiveWorkspace
         sessionId={sessionId}
+        roomUrl={liveRoomSocketUrl()}
         timing={{
           startedAt: timing.startedAt,
           broadcastStartedAt: timing.broadcastStartedAt,

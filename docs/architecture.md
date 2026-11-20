@@ -48,17 +48,19 @@ Two deliberate, coexisting patterns:
 State-transition RPCs use an **atomic conditional `UPDATE`** — the expected current status is part of the `UPDATE`'s own `WHERE` clause, never a separate read-then-write. This is what makes concurrent or repeated calls safe without extra locking.
  
 ## Realtime
- 
-Two distinct mechanisms are both in use, deliberately:
-- **`postgres_changes`** — used where RLS already permits the relevant `SELECT` (e.g. `presentations` inserts, live-session viewer-selection changes).
-- **Realtime Broadcast** on a private channel — used specifically where RLS would otherwise stop matching at the exact moment of the event (e.g. a live session transitioning out of `Scheduled`/`Live` means viewers would never receive a `postgres_changes` notification that it just ended, since the row no longer satisfies the public-read policy at that instant). `broadcastSessionEnded()` and the grading-result broadcast both exist for this reason.
+
+- **Viewers: live rooms, not Supabase Realtime.** Every live update a viewer sees (item switches, upcoming list, grading, viewer count, session end) comes from the session's live room on the `live-rooms/` Cloudflare Worker (see `live-sessions.md`, "Live Updates and the Viewer Count"). Design rules: audience features go only through the room; rooms wake only on events; an update carries everything the page needs, so viewers never call back. **New audience-facing realtime features (chat, reactions, bids) must go through the room too, batched per room**, never Supabase Realtime, whose per-viewer messages and connection caps don't fit large audiences.
+- **Publishing:** server code calls the helpers in `features/live-sessions/realtime/live-room.ts` after its database write succeeds. They never throw, and they do nothing when `LIVE_ROOMS_URL` / `LIVE_ROOMS_PUBLISH_SECRET` aren't set.
+- **Supabase Realtime** is no longer used by the app for viewers. The `supabase_realtime` publication on `presentations` and `live_session_selected_listings`, and the `live-session:%` realtime.messages policies, are left in place but unused.
+
 ## Infrastructure Notes Worth Knowing
 
 - **Public data cache** (`lib/cache/public-cache.ts`, 2026-11-18). The browsing pages (home, `/listings`, listing pages, `/live`, `/suppliers`, supplier pages) read public data through `features/*/queries/cached.ts`, which wrap the plain queries in Next's `unstable_cache`. Rules:
   - Cached loaders use `publicSupabase()`, a sign-in-free client, never the cookie client, so nothing personal is cached. Only add a query whose result is the same for every visitor (published data under the `*_select_public` policies, RPCs granted to `anon`). Per-person data (user menu, a supplier's own listings, orders, checkout) is never cached.
   - Only successful, non-empty results are stored (`isCacheableResult`); a failed read is shown but not shared. Results must be JSON: a query returning a `Map` or `Set` is cached as arrays and rebuilt in its wrapper.
   - Every write that changes public data calls `refreshPublicData(PUBLIC_TAGS.<tag>)` after it succeeds (immediate expiry, not stale-while-revalidate). Anything no app code sees (e.g. the pg_cron expiry sweep) catches up within the 60 s backstop. **A new write path that changes listings, stock, live sessions, reviews or public supplier profiles must add its refresh**, and `lib/cache/refresh-points.test.ts` lists them.
-  - The watch page itself is not cached.
+  - The watch page's shared data is cached per session (`getCachedWatchPageData`, tag `liveSessionTag(id)`, 2026-11-20); see `live-sessions.md`.
+  - **When the database struggles** (2026-11-20, after a free-plan test where 500 shoppers' uncached searches piled up and never recovered), each entry, per server process: makes **one** refill at a time (visitors missing together share it); on a real error (`{ ok: false }`, `{ kind: 'error' }`, a thrown error) serves the **last good copy**, never covering up a genuine "not found" or empty result; and after a failed or empty refill **pauses** `REFILL_PAUSE_MS` (5 s) before asking again, a pause any refresh of its tags ends at once. So a page costs at most one read every few seconds however many visitors arrive.
  
 - **pg_cron** is enabled and already has two scheduled jobs: one expiring stale `Scheduled` sessions that never started, and one sweeping for `Live` sessions that exceeded their 60-minute cap. Prefer reusing this mechanism over introducing new background-job infrastructure.
 - **Currency** is centralized in `lib/currency.ts` (`formatPrice()`, `toStripeAmount()`, `STRIPE_CURRENCY`). Never format a price or convert to Stripe's smallest unit inline.

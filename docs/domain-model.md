@@ -14,7 +14,7 @@ users (auth profile)
   └─ live_sessions (owned by a supplier)
         ├─ presentations (belongs to a live_session AND a listing)
         ├─ live_session_selected_listings (optional pre-selected "upcoming" set)
-        └─ live_session_viewers (ephemeral, auto-expiring presence)
+        └─ live_session_viewers (retired presence; see below)
   └─ orders (belongs to a listing, not a presentation — see below)
 ```
 
@@ -50,7 +50,7 @@ A supplier's optional, pre-selected set of listings they intend to present, show
 
 ## `live_session_viewers`
 
-Ephemeral anonymous-viewer presence for the live viewer count feature. No `user_id`, no history — a row is a currently-active viewing session, expired and cleaned up automatically (never a permanent record). See `live-sessions.md`.
+**Retired (2026-11-19).** It held anonymous viewer presence for the viewer count; viewers are now counted by the session's live room. Its functions are no longer callable (`20261119120000_retire_viewer_presence_rpcs.sql`), and the table remains only because `end_live_session()` still clears it. See `live-sessions.md`.
 
 ## `presentations`
 

@@ -1,0 +1,21 @@
+{
+  "name": "vintai-live-rooms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One Durable Object 'live room' per live session: the app publishes each event once, the room sends it to every viewer.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy:test": "wrangler deploy --env test",
+    "deploy:production": "wrangler deploy --env production",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.8.4",
+    "@cloudflare/workers-types": "^5.20261118.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10",
+    "wrangler": "^4.164.0"
+  },
+  "type": "module"
+}

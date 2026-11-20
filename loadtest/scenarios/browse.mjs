@@ -18,7 +18,8 @@ const QUERIES = ['nike', 'adidas', 'levis', 'carhartt', 'jackets', 'hoodies', 'n
 const PAGES = [
   [25, 'page: home', () => '/'],
   [20, 'page: listings', () => '/listings'],
-  [20, 'page: search', () => `/search?q=${encodeURIComponent(pick(QUERIES))}`],
+  // /search only redirects to /listings?q=…, so search on /listings itself.
+  [20, 'page: search', () => `/listings?q=${encodeURIComponent(pick(QUERIES))}`],
   [25, 'page: listing detail', () => `/listings/${pick(listingIds)}`],
   [5, 'page: live discovery', () => '/live'],
   [5, 'page: suppliers', () => '/suppliers'],

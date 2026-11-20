@@ -58,7 +58,8 @@ Shared modules should also not import React, so that they stay pure and don't pu
 | `src/data/countries.ts`, `src/data/phone.ts` | `phone.ts` imports `libphonenumber-js` |
 | `src/features/orders/validation/shipping.ts` | Zod + `src/data/*` |
 | `src/features/live-sessions/validation/create-live-session.ts` | Zod + `src/lib/datetime.ts` |
-| `src/features/live-sessions/validation/{grading-result-broadcast,session-ended-broadcast}.ts`, `src/features/grading-jobs/validation/{grading-response,grading-started-broadcast}.ts` | Zod only |
+| `src/features/live-sessions/validation/grading-result-broadcast.ts`, `src/features/grading-jobs/validation/{grading-response,grading-started-broadcast}.ts` | Zod only |
+| `live-rooms/src/protocol.ts` (live-room messages, close codes), `src/features/live-sessions/live-room-payloads.ts` (checks on what a room sends) | Plain TypeScript / Zod; the payload file imports only types and the Zod schemas above |
 | `src/features/grading-jobs/hooks/verification-tone.ts`, `src/features/orders/hooks/{status-description,supplier-status-description}.ts` | Pure mappers despite the `hooks/` folder name |
 | `src/features/*/types.ts` | Types; `listings/types.ts` imports the create-listing Zod schema |
 | `src/features/auth/routing/{authorize-route,get-post-auth-route}.ts` | Pure, but return **web paths** (`/supplier/pending` …); mobile maps the results to its own routes |
@@ -66,8 +67,7 @@ Shared modules should also not import React, so that they stay pure and don't pu
 
 **Not shareable [V]:**
 - every file with `'use server'`, including `src/features/live-sessions/queries/get-broadcast-connection-info.ts` and `get-live-session-ingest.ts`;
-- `src/features/live-sessions/hooks/use-live-viewer-count.ts` (calls a Server Action);
-- `src/features/live-sessions/actions/viewer-presence.ts`. Mobile calls the same RPCs directly instead.
+- `src/features/live-sessions/hooks/use-live-room.ts` (`'use client'`, browser `WebSocket`). Its pure parts, `applyRoomMessage` and `reconnectDelay`, are small enough to copy; the mobile watch screen follows the same behaviour (`api-contract.md` § Live Room).
 
 **Enforcement [P]:** mobile ESLint `no-restricted-imports` blocks:
 - `**/actions/**` and `**/components/**`;
@@ -81,9 +81,10 @@ Only `mobile/src/shared.ts` may reference `../src`.
 
 ```text
 Mobile app ──Bearer JWT──▶ /api/mobile/* route handlers ──▶ shared server core functions ──▶ Supabase / Cloudflare / Stripe / OpenAI / Google
-     │                                                              ▲
-     │                                                 existing Server Actions (web, cookies)
-     └──user JWT──▶ Supabase directly (RLS-scoped reads, RPCs whose own checks fully enforce the rule, Realtime)
+     │                                                              ▲                │
+     │                                                 existing Server Actions (web)   └──publish secret──▶ live room
+     ├──user JWT──▶ Supabase directly (RLS-scoped reads, RPCs whose own checks fully enforce the rule)          │
+     └──WebSocket (no token)──▶ live room (one Durable Object per session) ◀────────────────────────────────────┘
 ```
 
 - **Server Actions stay** for the web. [V] They currently authenticate with cookies through `createClient()` in `src/lib/supabase/server.ts`, which stays unchanged. [P]
@@ -93,20 +94,21 @@ Mobile app ──Bearer JWT──▶ /api/mobile/* route handlers ──▶ shar
   - **Web wrappers** keep the web-only concerns: FormData parsing, `revalidatePath`, `redirect` (used by `create-live-session.ts`, `update-listing.ts`, `sign-in.ts`, `log-out.ts` [V]).
   - **Tests:** the 33 existing test files that mock `@/lib/supabase/server` keep working because the wrappers still call it [V].
 - **Mobile routes** [P] authenticate with the Bearer helper (section F), call the core function and return an allowlisted JSON shape. Full list: `api-contract.md`.
-- **Direct Supabase access** [P] is allowed only where RLS or the RPC's own checks already enforce the whole rule *and* no server-side side effect is skipped. Examples: `present_listing`, `ship_order`, `complete_order`, upcoming-listing selection, scheduled-session insert, viewer presence, all reads and Realtime subscriptions.
+- **Direct Supabase access** [P] is allowed only where RLS or the RPC's own checks already enforce the whole rule *and* no server-side side effect is skipped. Examples: `ship_order`, `complete_order`, scheduled-session insert and all reads. Anything viewers must see live (switching the item, the upcoming list, grading, ending) goes through a route, because only the server can tell the live room.
+- **Live updates** [V] come only from the session's live room (`live-rooms/`, `api-contract.md` § Live Room). Mobile uses no Supabase Realtime: no `postgres_changes` and no broadcast channels. Viewer presence is retired; the room counts open connections.
 - **Privileged operations stay server-side.**
   - [V] The service-role client is used only in Server Actions and Route Handlers, after their own checks.
   - [P] Cloudflare, Stripe, OpenAI and Google secrets, and the service-role key, never reach the mobile app. Mobile holds only the Supabase URL and anon key and the Stripe publishable key.
 - **Some RPCs must not be called directly from mobile** even though they are granted to `authenticated` users:
-  - `end_live_session`, `expire_overdue_live_sessions`: skip the viewer notification and Cloudflare cleanup;
-  - `create_grading_job`, `cancel_grading_job`: skip the realtime broadcast;
+  - `end_live_session`, `expire_overdue_live_sessions`: skip telling the live room and the Cloudflare cleanup;
+  - `create_grading_job`, `cancel_grading_job`, `present_listing`, and writes to `live_session_selected_listings`: skip telling the live room;
   - `create_grading_job_media`: needs the service-role Storage upload first.
   - [V] The grants exist because the web actions call these with the user's client. A direct call only harms the caller's own session, so this is a client convention enforced by lint and review, **not** a security boundary.
 
 **Web-side changes for M1:**
 1. `src/lib/supabase/bearer.ts` [V, M1.1].
 2. Core-function extraction for the actions listed in `api-contract.md`, under `src/features/*/server/` [V, M1.2–M1.10].
-3. The 14 `/api/mobile/*` routes, with shared helpers in `src/lib/api/` [V, M1.11].
+3. The 14 `/api/mobile/*` routes, with shared helpers in `src/lib/api/` [V, M1.11]. Three more came with the live rooms (#15 present, #16 upcoming, #17 viewer counts) [V, 2026-11-19].
 4. Grading upload hardening: a unique storage path per attempt, optional `expectedImageNumber`, and resuming processing when a job already has three images (`native-integrations.md` § C) [V, M1.9].
 5. A checkout-resume core that the existing `src/app/checkout/[orderId]/page.tsx` also uses. This deliberately fixes a web exposure, see `api-contract.md` § 14 [V, M1.10].
 6. Root `tsconfig.json`, `eslint.config.mjs` and `vitest.config.ts` exclude `mobile/**` [P]. Not done yet: `mobile/` has no TypeScript, so nothing needs excluding until M0/M4.
@@ -139,7 +141,7 @@ Keeping it in the same repository (rather than a separate one) lets shared types
   - A missing profile is treated as an error, as on the web.
   - Supplier `Pending` / `Rejected` states get their own screens, mirroring `getPostAuthRoute`.
 - **Not on mobile in V1.** Sign-up and password reset stay on the web.
-- **Mobile Supabase client** [P]: a dedicated `@supabase/supabase-js` client with persistent session storage (AsyncStorage) and `autoRefreshToken`. Realtime subscriptions use the same client and session.
+- **Mobile Supabase client** [P]: a dedicated `@supabase/supabase-js` client with persistent session storage (AsyncStorage) and `autoRefreshToken`. It opens no Realtime subscriptions (live updates come from the live room).
 - **Calling `/api/mobile/*`** [P]: the app sends `Authorization: Bearer <Supabase access token (JWT)>`.
 - **Server validation** [V, M1.1] in `src/lib/supabase/bearer.ts#getBearerContext(request)`, unit-tested in `bearer.test.ts`. Behaviour against a live Supabase Auth server is still [A] (see `testing.md` § 2):
   1. Strictly parse `Bearer <token>`.
@@ -168,5 +170,5 @@ Recorded here so mobile work doesn't inherit them. The code was taken as correct
   - `docs/architecture.md` and `claude.md` place countries and phone data in `features/orders/data/`; [V] they are in `src/data/countries.ts` and `src/data/phone.ts`.
 - **Grades.** `docs/supplier.md` says only grades A/B exist; [V] Grade C exists (`20261008160450_adding_grade_c.sql`).
 - **Sign-up page.** `docs/authentication.md` says no `/sign-up` page exists; [V] `src/app/(auth)/sign-up/page.tsx` exists.
-- **Realtime publishing.** Older migration comments describe a supplier-owned publish policy on `realtime.messages`; [V] it was dropped in `20261016180000_security_hardening.sql`. Only the server (service role) publishes.
+- **Realtime publishing.** Older migration comments describe a supplier-owned publish policy on `realtime.messages`; [V] it was dropped in `20261016180000_security_hardening.sql`. Only the server published. Since the live rooms (2026-11-19) the app publishes nothing to Supabase Realtime at all.
 - **Stripe Connect** is not implemented anywhere [V]. Payments use platform-level PaymentIntents only.

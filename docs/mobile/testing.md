@@ -29,7 +29,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 
 For every `/api/mobile/*` route (`api-contract.md`). [V] Implemented in `src/features/*/validation/mobile-*-routes.test.ts`, except the items marked [A] below, which need a live Supabase project (staging) and can't be checked with mocks:
 
-- **Authentication:** missing, malformed, expired and signed-out tokens return 401. [A] The anon key and the service-role key used as Bearer tokens also return 401. Playback (#9) works without a token.
+- **Authentication:** missing, malformed, expired and signed-out tokens return 401. [A] The anon key and the service-role key used as Bearer tokens also return 401. Playback (#9) and viewer counts (#17) work without a token.
 - **Authorization:**
   - wrong role → 403;
   - unverified supplier → 403;
@@ -42,6 +42,8 @@ For every `/api/mobile/*` route (`api-contract.md`). [V] Implemented in `src/fea
   - `whipUrl` only for the verified owner of a `Live` session;
   - `Cache-Control: no-store` on every response;
   - JSON error format and status codes per `api-contract.md`.
+- **Live-room routes (#15–#17)** [V]: the switch and upcoming changes go through the shared cores, which tell the room after the database write and never fail the action if the room is unreachable (`present-listing-room.test.ts`, `select-listing-for-live-session.test.ts`, `mobile-live-room-routes.test.ts`); playback returns the room address but never the publish secret.
+- **Live room on device** [P]: the watch screen joins from the first message; reconnects after airplane mode and after the app returns from the background; stops on close 4000; shows a message on 4001; the supplier's observer connection isn't counted.
 - **Checkout resume (#14):**
   - non-owner, supplier of the listing, and missing order all → 404;
   - non-Pending order → no secret;
@@ -63,8 +65,8 @@ Run on at least one physical iPhone and one mid-range physical Android device, u
 
 | Publisher → viewer | Purpose |
 |---|---|
-| Mobile supplier → web reseller | Mobile WHIP output plays in browsers; realtime events reach the web watch page |
-| Web supplier → mobile reseller | Existing web output plays in the mobile WHEP player; mobile receives `postgres_changes` and broadcasts |
+| Mobile supplier → web reseller | Mobile WHIP output plays in browsers; switches, upcoming changes, grading and end made through routes #7, #10, #12, #15 and #16 reach the web watch page through the live room |
+| Web supplier → mobile reseller | Existing web output plays in the mobile WHEP player; the mobile watch screen receives every change from the live room |
 | Mobile supplier → mobile reseller | End to end on native |
 | Web supplier → web reseller | Control: confirms the web is unchanged after M1 |
 

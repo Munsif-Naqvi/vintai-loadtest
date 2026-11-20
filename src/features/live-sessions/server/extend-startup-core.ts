@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
+import { liveSessionTag, PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
 // Shared one-time startup-extension logic for the web Server Action
 // (actions/extend-broadcast-startup.ts) and the planned mobile route. The
@@ -56,6 +57,9 @@ export async function extendStartup(
   const granted = !error && Array.isArray(data) ? data[0] : undefined
 
   if (granted) {
+    // The startup deadline moved: the watch page and the "starting soon"
+    // cards work it out from cached data.
+    refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(sessionId))
     return {
       success: true,
       state: {

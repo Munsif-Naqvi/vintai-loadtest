@@ -26,6 +26,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Wrangler's local build output for the live-rooms Worker.
+    "live-rooms/.wrangler/**",
   ]),
 ]);
 

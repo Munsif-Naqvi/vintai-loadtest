@@ -40,3 +40,30 @@ jobs:
       # Needs no secrets: the app only reads env vars at request time.
       - name: Build
         run: npm run build
+
+  live-rooms:
+    name: Live rooms Worker (type-check, test in workerd)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: live-rooms
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: live-rooms/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      # Runs inside workerd: the real Durable Object, WebSockets, storage
+      # and alarms.
+      - name: Test
+        run: npm test

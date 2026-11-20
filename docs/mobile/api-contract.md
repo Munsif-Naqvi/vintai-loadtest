@@ -1,13 +1,13 @@
 # Mobile API Contract
 
-The server interface for the mobile app: 14 route handlers under `/api/mobile/*`, plus the operations mobile performs directly against Supabase. **All 14 routes are implemented (M1.11)** in `src/app/api/mobile/**/route.ts`, as thin wrappers over the shared cores extracted in M1.2–M1.10, with route tests in `src/features/*/validation/mobile-*-routes.test.ts`. Endpoint sections are tagged [V] for that reason. Mobile *client* behaviour described here (retries, polling) is still [P] until the app exists.
+The server interface for the mobile app: 17 route handlers under `/api/mobile/*`, the session's **live room** (one WebSocket per watched session, § Live Room), plus the operations mobile performs directly against Supabase. **All 17 routes are implemented**: #1–14 in M1.11, #15–17 with the live rooms (2026-11-19), in `src/app/api/mobile/**/route.ts`, as thin wrappers over the shared cores extracted in M1.2–M1.10, with route tests in `src/features/*/validation/mobile-*-routes.test.ts`. Endpoint sections are tagged [V] for that reason. Mobile *client* behaviour described here (retries, polling) is still [P] until the app exists.
 
 Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]** assumption still to validate.
 
 ## Conventions (all `/api/mobile/*` routes) [V]
 
 - **Runtime and format:** Node.js runtime Route Handlers in `src/app/api/mobile/**/route.ts`. JSON in and out, except media upload (multipart).
-- **Authentication:** `Authorization: Bearer <Supabase access token>`, validated by `getBearerContext(request)` in `src/lib/supabase/bearer.ts` (see `architecture.md` § F). The only public route is #9, playback.
+- **Authentication:** `Authorization: Bearer <Supabase access token>`, validated by `getBearerContext(request)` in `src/lib/supabase/bearer.ts` (see `architecture.md` § F). The public routes are #9, playback, and #17, viewer counts.
   - User identity comes only from the validated token. Body or query user IDs are ignored.
 - **Authorization:** role, verification and ownership checks live in the shared core functions or the RPCs, never in the route.
   - Ownership queries filter on `ctx.user.id` explicitly, not on RLS alone. [V] Some tables have more than one SELECT policy (e.g. `orders_select_buyer` *and* `orders_select_supplier`).
@@ -23,7 +23,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
   | 502 | `upstream` | Cloudflare / Stripe / OpenAI / Storage failure |
   | 500 | `internal` | Unexpected failure (details logged server-side only) |
 
-  - **Exceptions:** the heartbeat route (#4) keeps the web heartbeat's own bodies, `{ active, recorded, … }`, and also uses 503 for a transient failure. The playback route (#9) returns the web's `LivePlaybackInfo` body.
+  - **Exceptions:** the heartbeat route (#4) keeps the web heartbeat's own bodies, `{ active, recorded, … }`, and also uses 503 for a transient failure. The playback route (#9) returns the web's `LivePlaybackInfo` body, plus `roomUrl`.
   - **How codes are chosen:** the cores return the existing web error strings, not codes. Each route maps them with an explicit table, `ErrorTable` in `src/lib/api/mobile-route.ts`, and the route tests pin every mapping. Shared helpers in the same file add the envelope, `no-store`, UUID path-id checks (bad id → 400) and JSON-body checks.
 
 - **Caching:** every response sends `Cache-Control: no-store`.
@@ -115,12 +115,12 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 |---|---|
 | Reuses | `endLiveSession` (`actions/end-live-session.ts`) → `end-live-session-core.ts` |
 | Auth | Bearer; `Verified` supplier owner; `end_live_session` enforces owner + `Live` [V] |
-| Effects | Atomically ends the session and its active presentation and clears viewer presence; then broadcasts `session_ended` on `live-session:{id}` (service role); then deletes the Cloudflare live input (best-effort) [V] |
+| Effects | Atomically ends the session and its active presentation; then tells the session's live room (`session_ended`; the room closes every viewer with 4000); then deletes the Cloudflare live input (best-effort) [V] |
 | Response 200 | `{ "ended": true, "cloudflareCleanupWarning"?: string }` |
 | Errors | 404 not found, not owned or not `Live` (one message, as today [V]) · 403 · 500 RPC error |
-| Secrets | Service role (Realtime publish) + Cloudflare |
+| Secrets | Live-room publish secret + Cloudflare |
 
-- Mobile must **never** call the `end_live_session` RPC directly; that skips the broadcast and cleanup.
+- Mobile must **never** call the `end_live_session` RPC directly; that skips telling viewers and the cleanup.
 - Before calling this, the app closes its WHIP connection (best-effort `DELETE` on the WHIP resource URL).
 
 ### 8. `POST /api/mobile/live-sessions/:id/expire` [V]
@@ -132,7 +132,7 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 | Auth | Bearer; any signed-in user, same as the web [V]. `expire_overdue_live_sessions` only expires a session that is genuinely past a deadline, by server time [V] |
 | Effects | Same cascade as #7 when the RPC actually expired the session |
 | Response 200 | `{ "expired": boolean }` |
-| Secrets | Service role + Cloudflare |
+| Secrets | Live-room publish secret + Cloudflare |
 
 ### 9. `GET /api/mobile/live-sessions/:id/playback`: WHEP URL, public [V]
 
@@ -140,11 +140,84 @@ Tags: **[V]** verified against the repository · **[P]** approved plan · **[A]*
 |---|---|
 | Reuses | `getPublicLivePlaybackInfo(supabase, sessionId)` in `queries/get-public-live-playback-info.ts`. It is already a plain function taking a client [V], so **no extraction** |
 | Auth | **None**, matching the public web watch page `src/app/live/[sessionId]/watch/page.tsx` [V]. Always called with an anon client; any `Authorization` header is ignored. Access follows `live_sessions_select_public` (status `Scheduled`/`Live`) [V] |
-| Response | 200 `{ "status": "ready", "webRtcPlaybackUrl": string }`. Otherwise the same `LivePlaybackInfo` body `{ "status" }`: 404 `not_found` · 409 `ended` / `no_stream_id` · 502 `cloudflare_error` [V] |
-| Secrets | Cloudflare API token (server-side lookup) |
+| Response | 200 `{ "status": "ready", "webRtcPlaybackUrl": string, "roomUrl": string \| null }`. `roomUrl` is the session's live room, `wss://…/rooms/:id` (§ Live Room); `null` when live rooms are switched off on the server. Otherwise the same `LivePlaybackInfo` body `{ "status" }`: 404 `not_found` · 409 `ended` / `no_stream_id` · 502 `cloudflare_error` [V] |
+| Secrets | Cloudflare API token, only for sessions started before 2026-11-16 (see below) |
 
-- The WHEP URL is deliberately public [V: code comment], like the web.
-- [A] Each call hits the Cloudflare API, exactly as the web page does. That is acceptable at demo scale; revisit under real traffic.
+- The WHEP URL is deliberately public [V: code comment], like the web; so is the room address.
+- Call it **once per watch**, when the viewer opens the session, not while watching: the room delivers everything after that. The URL is read from `live_sessions.webrtc_playback_url`, saved at go-live, so a call no longer reaches the Cloudflare API [V]. Sessions started before the column existed fall back to one Cloudflare lookup.
+
+### 15. `POST /api/mobile/live-sessions/:id/present`: switch the item on screen [V]
+
+| | |
+|---|---|
+| Reuses | `presentListing` (`presentations/actions/present-listing.ts`) → `presentations/server/present-listing-core.ts` |
+| Auth | Bearer; `Verified` supplier; `present_listing` (`SECURITY DEFINER`) enforces owner, `Live`, the deadline and that the listing is presentable, and switches atomically [V] |
+| Body | `{ "listingId": string }` (UUID) |
+| Effects | Switches the presentation; then refreshes the cached browsing pages; then tells the session's live room (the item, its public details and the upcoming list, in one message) [V] |
+| Response 200 | `{ "presentationId": string \| null }` |
+| Errors | 400 bad `listingId` · 403 role / not `Verified` · 409 refused by the RPC: not owned, not `Live`, past the deadline or not presentable (one message, never which) [V] |
+| Secrets | Live-room publish secret |
+
+- Mobile must **never** call `present_listing` directly: viewers would not see the switch (since the live rooms, there is no `postgres_changes` path).
+
+### 16. `POST` / `DELETE /api/mobile/live-sessions/:id/upcoming/:listingId`: upcoming listings [V]
+
+| | |
+|---|---|
+| Reuses | `selectListingForLiveSession` / `deselectListingForLiveSession` (`actions/select-listing-for-live-session.ts`) → `server/upcoming-selection-core.ts` |
+| Auth | Bearer. RLS is the check: `live_session_selected_listings_insert_own` (session and listing ownership; listing `Published`/`OutOfStock`) and `..._delete_own` [V] |
+| Effects | Adds or removes the row; then tells the session's live room the new upcoming list [V] |
+| Response | `POST` 201 `{ "selected": true }` · `DELETE` 200 `{ "selected": false }`, also when nothing was selected (nothing to remove) |
+| Errors | 400 bad ids · `POST` 409 not yours, not eligible or already selected (one message) · `DELETE` 500 retryable [V] |
+| Secrets | Live-room publish secret |
+
+- Mobile must **never** write `live_session_selected_listings` directly: viewers' upcoming lists would not update.
+- Reading the selection for the supplier's own screen stays a direct query (§ Direct Supabase Operations).
+
+### 17. `GET /api/mobile/live-sessions/viewer-counts?ids=…`: counts for discovery cards, public [V]
+
+| | |
+|---|---|
+| Reuses | `getCachedRoomViewerCounts` (`queries/cached.ts`), the same cache the web discovery pages use |
+| Auth | **None**, like the web discovery pages |
+| Query | `ids`: 1–100 comma-separated session ids |
+| Response 200 | `{ "counts": { [sessionId]: number } }`. A session with no count (live rooms off or unreachable, unknown id) is missing: show no count |
+| Errors | 400 no ids, more than 100, or one that isn't a UUID |
+
+- Counts are shared by every caller for up to a minute, so refreshing a list never wakes the rooms. For a session the viewer is watching, use the room's own count instead.
+
+## Live Room (one WebSocket per watched session) [V]
+
+Everything a viewer sees change during a session comes from the session's live room: one Cloudflare Durable Object per session in the `live-rooms/` Worker. The server tells the room when something happens (#7, #8, #10, #12, #15, #16 and the grading pipeline); the room keeps the latest state and sends it to every connection. The protocol is defined in `live-rooms/src/protocol.ts`; `live-rooms/README.md` explains the design. The web watch page's client (`features/live-sessions/hooks/use-live-room.ts`, with `live-room-payloads.ts`) is the reference implementation.
+
+**Connecting.** Open a WebSocket to `roomUrl` from #9. It is public: no token; the app server alone can publish. A native client sends no `Origin` header, which the room accepts (browsers always send one, which the Worker checks against its allowed origins). The supplier's own broadcast screen appends `?observer=1`: it gets the same messages, can see the count, and is **not counted**.
+
+**Messages** (JSON text, room → client only; anything the client sends other than the keep-alive is refused with close code 4002):
+
+| `type` | When | Fields |
+|---|---|---|
+| `snapshot` | First message on every connection | `protocol` (currently `1`), `version`, `state`, `viewerCount` |
+| `update` | After every event | `version`, `state`, `viewerCount` |
+| `count` | At most once a minute, only when the count changed | `viewerCount` |
+
+`state` is always the **whole** current state, so the client replaces what it shows; it never applies differences or calls the server to catch up:
+
+- `presentation`: `{ presentationId, listingId, listing }` or `null`. `listing` holds the public fields shown on the watch page (`id`, `title`, `description`, `brand`, `category`, `pieces_per_bale`, `price`, `available_quantity`, `declared_grade`, `status`, `created_at`, `supplier_display_name`), or `null` if the listing is no longer public. Listing images are read separately (public Storage URLs), as on the web.
+- `upcoming`: a list of `{ id, title, brand, category, price, declared_grade }`.
+- `grading`: `null`, `{ status: "started", presentationId }`, or `{ status: "result", presentationId, gradingJobId, result }`. `result` has the `grading_result` fields (`status`, `observed_grade`, `assessment_status`, `confidence`, `assessment`, `defects_found`, `uncertainty_reason`, `verification_result`, `verification_reason`, `failure_reason`). Show it only when `presentationId` matches the item on screen, and show nothing for `status: "Cancelled"`.
+- `ended`: `true` once the session has ended.
+
+Treat malformed fields as absent, as the web does (zod checks in `live-room-payloads.ts`). A message with a `protocol` the app doesn't know means the app is out of date.
+
+**Keep-alive.** Send the text `ping` every 30 s while connected; the room answers `pong` without waking up. It keeps idle connections open through mobile networks and proxies.
+
+**Reconnecting.** A room restart (Cloudflare restarts rooms now and then, for example on every Worker deploy) drops all its viewers at once, so they must not all come back at once. On any close other than the ones below: the **first** retry waits a uniformly random time between 0 and `clamp(lastViewerCount / 500, 1, 30)` seconds, so a room gets back about 500 viewers a second whatever its size (10,000 viewers → spread over 20 s). Later retries wait `min(30 s, max(that window, 1 s × 2^attempt))` ±50 %. Reset `attempt` only after a connection has stayed open for 60 s, so a room that drops everyone again straight away isn't rushed again. `reconnectDelay` in `use-live-room.ts` is the reference. Also reconnect when the app returns to the foreground or the network changes, if the socket is gone. The first message brings the client fully up to date.
+
+**Close codes:** `4000` session ended: show the ended state, don't reconnect · `4001` room full: show a message and retry after about a minute (the web waits 60 s plus jitter) · `4002` the client sent something other than `ping`: a bug.
+
+**What the live room replaces.** The watch screen makes no other calls while watching: no `postgres_changes`, no Realtime broadcast channel, no viewer-presence or count RPCs (revoked in `20261119120000_retire_viewer_presence_rpcs.sql`), and no polling. The app reloads data only when the viewer acts (Buy Now, opening a listing).
+
+**Known limit.** When the pg_cron sweep expires a session and the supplier's app is gone, no server code runs, so the room isn't told (`docs/live-sessions.md`). A viewer still connected sees the video stop; reload the session (for example #9, which then returns `ended`) when the video has been gone for longer than the recovery window.
 
 ## AI Grading
 
@@ -157,7 +230,7 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
 | Reuses | `startLiveGradingJob` (`actions/start-live-grading-job.ts`) → `start-grading-core.ts` |
 | Auth | Bearer; `Verified` supplier; `create_grading_job` enforces ownership and `Live` [V] |
 | State | An active presentation exists; at most one Pending/Processing job per presentation (unique index `grading_jobs_one_active_per_presentation` [V]) |
-| Effects | Creates the job, then publishes `grading_started` on `live-session:{id}` (service role) [V] |
+| Effects | Creates the job, then tells the session's live room (`grading` started) [V] |
 | Response 201 | `{ "gradingJobId": string, "presentationId": string }` |
 | Errors | 403 · 409 no active presentation / already in progress / refused by the RPC · 500 no job id returned. A session the caller doesn't own is **409, not 404**: the core reports every `create_grading_job` refusal (not owned, not `Live`, past the cap, no presentation) as one message [V] |
 
@@ -188,7 +261,7 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
 | Reuses | `cancelGradingJob` (`grading-jobs/actions/cancel-grading-job.ts`) → `cancel-grading-core.ts` |
 | Auth | Bearer; `Verified` supplier; `cancel_grading_job` enforces ownership [V] |
 | State | Job `Pending` or `Processing` [V] |
-| Effects | Cancels the job, then re-broadcasts the result so viewers leave "Verifying…" [V] |
+| Effects | Cancels the job, then sends the result to the live room so viewers leave "Verifying…" [V] |
 | Response 200 | `{ "success": true }` |
 | Errors | 409 `{ "error", "alreadyFinished": true }` · 403 · 500 retryable. A job the caller doesn't own is **500, not 404**: the core reports every other `cancel_grading_job` refusal and transient failures as one retryable message [V] |
 
@@ -236,24 +309,22 @@ The grading backend is reused unchanged except for the upload hardening in #11 [
 
 ## Direct Supabase Operations (no endpoint) [P]
 
-Allowed because RLS or the RPC's own checks enforce the full rule, and the web action wrapping them adds only early-rejection checks and `revalidatePath` [V]:
+Allowed because RLS or the RPC's own checks enforce the full rule, and the web action wrapping them adds only early-rejection checks and `revalidatePath` (no room, cache or provider side effects) [V]:
 
 | Operation | Mechanism | Enforced by [V] |
 |---|---|---|
-| Profile, listings, orders, sessions, presentations, grading results | Shared queries (`architecture.md` § C) | `*_select_*` RLS policies |
+| Profile, listings, orders, sessions, presentations, the supplier's own upcoming selection and grading results | Shared queries (`architecture.md` § C) | `*_select_*` RLS policies |
 | Create a scheduled session | `insert` (`supplier_id`, `title`, `scheduled_start_at`, `scheduled_time_zone`) + `.select('id')`, validated client-side with `createLiveSessionSchema` | Column-level insert grant; `live_sessions_insert_own` requires a `Verified` owner |
-| Add/remove upcoming listings | `insert` / `delete` on `live_session_selected_listings` | Insert/delete RLS: session and listing ownership; listing `Published`/`OutOfStock` |
-| Present / switch listing | `rpc('present_listing')` | `SECURITY DEFINER`: Verified, owner, `Live`, deadline, listing presentable; atomic switch. Viewers learn via `postgres_changes`, not a server broadcast |
 | Mark shipped | `rpc('ship_order')` | Supplier ownership through the listing join; `Paid` → `Shipped` only |
 | Mark received | `rpc('complete_order')` | Buyer; `Shipped` → `Completed` only |
-| Viewer presence and count | `rpc('register_/heartbeat_/unregister_live_session_viewer')`, `rpc('get_live_session_viewer_count')` | `SECURITY DEFINER`; granted to `anon` and `authenticated` |
 | Order status polling | `select status from orders` | `orders_select_buyer` |
-| Realtime | `postgres_changes` on `presentations` and `live_session_selected_listings`; private broadcast channel `live-session:{id}` (`session_ended`, `grading_started`, `grading_result`) | Public subscribe policy on the `live-session:%` topic; only the service role publishes |
 
-**Never called directly from mobile:** `end_live_session`, `expire_overdue_live_sessions`, `create_grading_job`, `cancel_grading_job`, `create_grading_job_media`. They are granted to `authenticated` users [V] but skip required server-side side effects. This is a client convention, not a security boundary (`architecture.md` § D).
+**Never called directly from mobile:** `end_live_session`, `expire_overdue_live_sessions`, `create_grading_job`, `cancel_grading_job`, `create_grading_job_media`, `present_listing`, and writes to `live_session_selected_listings`. They are allowed for `authenticated` users [V] but skip required server-side side effects (telling the live room, Cloudflare cleanup, Storage).
+
+**No Supabase Realtime.** Mobile subscribes to no Realtime channel or `postgres_changes`: live updates come only from the live room (§ Live Room). Viewer presence is gone; its RPCs are revoked. This is a client convention, not a security boundary (`architecture.md` § D).
 
 ## Summary: Core Function vs Direct
 
 | Via shared core function + `/api/mobile/*` (M1) | Direct Supabase |
 |---|---|
-| go live, start, publish credentials, heartbeat, startup extension, timing, end, expire, start grading, grading media, cancel grading, Buy Now, checkout resume (playback reuses an existing plain function) | reads, scheduled-session insert, upcoming-listing selection, `present_listing`, `ship_order`, `complete_order`, viewer presence, order-status polling, Realtime |
+| go live, start, publish credentials, heartbeat, startup extension, timing, end, expire, start grading, grading media, cancel grading, present, upcoming add/remove, Buy Now, checkout resume (playback and viewer counts reuse existing plain functions) | reads, scheduled-session insert, `ship_order`, `complete_order`, order-status polling |

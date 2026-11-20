@@ -1,24 +1,20 @@
-import { publishToLiveSessionChannel } from '@/features/live-sessions/realtime/publish-to-live-session-channel'
 import type { GradingJobResult } from '../types'
+import { publishGradingToRoom, safely } from '@/features/live-sessions/realtime/live-room'
 
 // Callers must have verified ownership of the grading job first.
 //
-// Broadcast, not postgres_changes: postgres_changes respects table RLS,
-// and grading_jobs is only readable by its owner. Granting viewers SELECT
-// would expose every job's full detail. Broadcast needs no table access.
-//
-// Scoped per live session (what the viewer's page already knows). The
-// payload carries presentationId so receivers can drop results for
-// another presentation.
+// Sent through the session's live room, which only the app can publish to
+// (shared secret), so a supplier can't forge a result for their own item.
+// grading_jobs itself stays readable by its owner only: viewers get just
+// this result. The payload carries presentationId so the watch page drops
+// results for another presentation. Never throws.
 export async function broadcastGradingResult(
   liveSessionId: string,
   presentationId: string,
   gradingJobId: string,
   result: GradingJobResult
 ): Promise<void> {
-  await publishToLiveSessionChannel(liveSessionId, 'grading_result', {
-    presentationId,
-    gradingJobId,
-    result,
-  })
+  await safely('grading result', liveSessionId, () =>
+    publishGradingToRoom(liveSessionId, { status: 'result', presentationId, gradingJobId, result })
+  )
 }

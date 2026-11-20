@@ -43,7 +43,7 @@ These are **proposed pins, not proof of a working build**. They were checked aga
 - **Connection setup:** waits up to 2 s for ICE gathering before sending the offer; POSTs the offer to the WHIP URL; keeps `Location` for `DELETE` on stop. STUN only (Cloudflare and Google).
 - **Heartbeat:** every 15 s while the connection is `connected` (5 s until 2026-11-18). Reconnecting means a new connection and a new WHIP POST.
 - **Playback:** recvonly WHEP with retries at 2, 3, 5, 5, 8, 8 and 10 s (about 41 s in total), then a manual Reconnect.
-- **Viewer presence:** registered only once connected; heartbeat every 10 s.
+- **Live updates and the viewer count:** one WebSocket to the session's live room, opened when the watch page loads (`use-live-room.ts`). The viewer counts from that moment, not from when the video starts. Viewer presence (a heartbeat every 10 s) was retired on 2026-11-19.
 
 **Mobile plan [P]:**
 - Port the same WHIP/WHEP logic to `react-native-webrtc`: `RTCView` for preview and playback, a front/back toggle by `facingMode` with `replaceTrack`, and mute via `track.enabled`.
@@ -59,13 +59,13 @@ These are **proposed pins, not proof of a working build**. They were checked aga
 - Viewers see `reconnecting` once heartbeats are 25 s stale (`BROADCAST_STALE_AFTER_MS`, `deriveBuyerAvailability`).
 - Mobile uses `serverNow` from #4/#5/#6 (`api-contract.md`) to correct for device clock skew, as the web does.
 
-**Heartbeat rule [P].** Every 5 s, the app sends a heartbeat **only if all of these hold**:
+**Heartbeat rule [P].** Every 15 s, the app sends a heartbeat **only if all of these hold**:
 
 1. The app is foregrounded (`AppState === 'active'`). Leaving `active` pauses heartbeats immediately.
 2. The WebRTC connection is `connected`.
 3. The local video track is `live` and enabled.
 4. `framesSent` (outbound video stats) **increased since the last check**. This is what proves video is actually leaving the device, not just that JavaScript is running.
-5. The server has not reported the session ended (a 409 from #4 or a `session_ended` broadcast).
+5. The server has not reported the session ended (a 409 from #4, or the supplier's own observer connection to the live room closing with 4000).
 
 If any condition fails, heartbeats stop and the server's recovery window runs. Recovery never calls "end session".
 
@@ -92,17 +92,18 @@ If any condition fails, heartbeats stop and the server's recovery window runs. R
 **Viewer side.**
 - [V] The web player stops retrying after about 41 s; this is an accepted existing limitation.
 - [P] The mobile player keeps retrying while the session is still within its recovery window.
+- [P] The watch screen holds one live-room WebSocket for everything else (the item, upcoming list, grading, count, end) and follows `api-contract.md` § Live Room: the `ping` keep-alive, reconnect with jittered backoff, and catch up from the first message. Reconnect it on returning to the foreground and on network changes. It never polls.
 
 ## C. AI Grading Frame Capture
 
 **What the web does today [V]** (`src/features/live-sessions/components/live-grading-panel.tsx`, `src/features/grading-jobs/actions/capture-grading-job-media.ts`, `src/features/grading-jobs/ai/process-grading-job.ts`):
-1. `startLiveGradingJob` requires an active presentation and creates the job (`create_grading_job`; at most one active job per presentation). It then publishes `grading_started`.
+1. `startLiveGradingJob` requires an active presentation and creates the job (`create_grading_job`; at most one active job per presentation). It then tells the session's live room that grading started.
 2. Three shots (Full Front, Close-up, Full Back) are taken by **drawing the live preview `<video>` into a Canvas and encoding a JPEG**. The broadcast keeps running.
 3. Each shot is uploaded through `captureGradingJobMedia`: Zod (JPEG/PNG/WebP, ≤ 5 MB), service-role Storage upload to `grading-job-media`, then the `create_grading_job_media` RPC. The image number is computed server-side.
 4. The third upload runs `processGradingJob` **synchronously**:
    - signed URLs, then gpt-4o, then Zod validation;
    - the Match / Mismatch / Uncertain decision is made in application code; the model never sees the declared grade;
-   - the result is broadcast as `grading_result`.
+   - the result is sent to the session's live room, which keeps it, so a viewer who joins later still sees it.
 5. Results belong to the **presentation**, not the listing (`docs/grading.md`).
 
 **Why mobile needs a native module.**

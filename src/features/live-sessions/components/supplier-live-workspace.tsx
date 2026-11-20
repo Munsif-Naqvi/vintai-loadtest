@@ -13,6 +13,7 @@ import { BroadcastStatusBadge } from './broadcast-status-badge'
 import { LiveSessionStatusBadge } from './live-session-status-badge'
 import { LiveGradingPanel } from './live-grading-panel'
 import { LiveViewerCountBadge } from './live-viewer-count-badge'
+import { useLiveRoom } from '../hooks/use-live-room'
 import { EndLiveSessionButton } from './end-live-session-button'
 import { ViewBroadcastDetailsButton } from './view-broadcast-details-button'
 import { LiveSessionCountdownWithRefresh } from './live-session-countdown-with-refresh'
@@ -49,6 +50,10 @@ interface SupplierLiveWorkspaceProps {
   hasAnyListings: boolean
   upcomingListings: SelectedListing[]
   availableToSelect: SelectableListing[]
+  // The live-rooms WebSocket address, or null when rooms are off. The
+  // workspace joins its own room as an observer (not counted) to show the
+  // live viewer count.
+  roomUrl: string | null
 }
 
 function CloseIcon() {
@@ -76,7 +81,9 @@ export function SupplierLiveWorkspace({
   hasAnyListings,
   upcomingListings,
   availableToSelect,
+  roomUrl,
 }: SupplierLiveWorkspaceProps) {
+  const room = useLiveRoom(roomUrl, sessionId, { observer: true })
   const broadcasterRef = useRef<BrowserBroadcasterHandle>(null)
   // Display only. The session is always Live on this page, but it isn't
   // broadcasting until Start Broadcasting is selected.
@@ -182,7 +189,7 @@ export function SupplierLiveWorkspace({
                 {/* Broadcast status, not session status. */}
                 <BroadcastStatusBadge state={broadcastState} />
                 <div className="pointer-events-auto">
-                  <LiveViewerCountBadge liveSessionId={sessionId} />
+                  <LiveViewerCountBadge count={room.viewerCount} />
                 </div>
               </div>
             }

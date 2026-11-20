@@ -24,9 +24,22 @@ const next = vi.hoisted(() => {
 })
 vi.mock('next/cache', () => ({ unstable_cache: next.unstable_cache, revalidateTag: next.revalidateTag }))
 
-import { cachePublic, isCacheableResult, PUBLIC_REVALIDATE_SECONDS, PUBLIC_TAGS, refreshPublicData } from './public-cache'
+import {
+  cachePublic,
+  isCacheableResult,
+  PUBLIC_REVALIDATE_SECONDS,
+  PUBLIC_TAGS,
+  refreshPublicData,
+  REFILL_PAUSE_MS,
+  resetPublicCacheState,
+} from './public-cache'
+
+// Past the pause after a failed or empty refill (see public-cache-protection.test.ts).
+const afterPause = () => vi.setSystemTime(Date.now() + REFILL_PAUSE_MS + 1)
 
 beforeEach(() => {
+  resetPublicCacheState()
+  vi.useFakeTimers({ toFake: ['Date'] })
   next.store.clear()
   next.calls.length = 0
   next.unstable_cache.mockClear()
@@ -86,10 +99,11 @@ describe('cachePublic', () => {
     expect(load).toHaveBeenCalledTimes(2)
   })
 
-  it('a failed read is returned to the visitor but never cached: the next visit asks again', async () => {
+  it('a failed read is returned to the visitor but never cached: the next visit after the pause asks again', async () => {
     const load = vi.fn().mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true, rows: [1] })
 
     expect(await cachePublic('search', ['nike'], [PUBLIC_TAGS.listings], load)).toEqual({ ok: false })
+    afterPause()
     expect(await cachePublic('search', ['nike'], [PUBLIC_TAGS.listings], load)).toEqual({ ok: true, rows: [1] })
     expect(load).toHaveBeenCalledTimes(2)
   })
@@ -98,6 +112,7 @@ describe('cachePublic', () => {
     const load = vi.fn().mockResolvedValue({ newArrivals: null, failedCategories: [] })
 
     await cachePublic('home', [], [PUBLIC_TAGS.listings], load, (v) => v.newArrivals !== null)
+    afterPause()
     await cachePublic('home', [], [PUBLIC_TAGS.listings], load, (v) => v.newArrivals !== null)
 
     expect(load).toHaveBeenCalledTimes(2)

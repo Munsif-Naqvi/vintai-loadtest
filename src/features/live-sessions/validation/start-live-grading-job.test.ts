@@ -3,12 +3,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('@/features/presentations/queries/get-presenting-context', () => ({ getActivePresentation: vi.fn() }))
-vi.mock('../realtime/publish-to-live-session-channel', () => ({ publishToLiveSessionChannel: vi.fn() }))
+// Viewers are told through the session's live room; safely() is the real
+// one, so a room failure is still logged rather than thrown.
+vi.mock('../realtime/live-room', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../realtime/live-room')>()),
+  publishGradingToRoom: vi.fn(),
+}))
 
 import { createClient } from '../../../lib/supabase/server'
 import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
 import { getActivePresentation } from '../../../features/presentations/queries/get-presenting-context'
-import { publishToLiveSessionChannel } from '../realtime/publish-to-live-session-channel'
+import { publishGradingToRoom } from '../realtime/live-room'
 import { startLiveGradingJob } from '../actions/start-live-grading-job'
 
 const VERIFIED_SUPPLIER = { id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }
@@ -32,7 +37,7 @@ function makeSupabase(options: {
 beforeEach(() => {
   vi.mocked(getProfileById).mockReset()
   vi.mocked(getActivePresentation).mockReset()
-  vi.mocked(publishToLiveSessionChannel).mockReset()
+  vi.mocked(publishGradingToRoom).mockReset()
 })
  
 describe('startLiveGradingJob — grading_started broadcast (reseller live-viewer integration)', () => {
@@ -41,16 +46,12 @@ describe('startLiveGradingJob — grading_started broadcast (reseller live-viewe
     vi.mocked(getActivePresentation).mockResolvedValue({ id: 'presentation-A', listing_id: 'listing-1' } as any)
     const supabase = makeSupabase({ existingActiveJobs: [], rpcData: [{ grading_job_id: 'job-123' }] })
     vi.mocked(createClient).mockResolvedValue(supabase as any)
-    vi.mocked(publishToLiveSessionChannel).mockResolvedValue(undefined)
+    vi.mocked(publishGradingToRoom).mockResolvedValue(undefined)
  
     const result = await startLiveGradingJob('session-1', null, new FormData())
  
     expect(result).toEqual({ success: true, gradingJobId: 'job-123', presentationId: 'presentation-A' })
-    expect(publishToLiveSessionChannel).toHaveBeenCalledWith(
-      'session-1',
-      'grading_started',
-      { presentationId: 'presentation-A' }
-    )
+    expect(publishGradingToRoom).toHaveBeenCalledWith('session-1', { status: 'started', presentationId: 'presentation-A' })
   })
  
   it('a broadcast failure does not affect the action\'s own success response', async () => {
@@ -58,7 +59,7 @@ describe('startLiveGradingJob — grading_started broadcast (reseller live-viewe
     vi.mocked(getActivePresentation).mockResolvedValue({ id: 'presentation-A', listing_id: 'listing-1' } as any)
     const supabase = makeSupabase({ existingActiveJobs: [], rpcData: [{ grading_job_id: 'job-123' }] })
     vi.mocked(createClient).mockResolvedValue(supabase as any)
-    vi.mocked(publishToLiveSessionChannel).mockRejectedValue(new Error('realtime unreachable'))
+    vi.mocked(publishGradingToRoom).mockRejectedValue(new Error('realtime unreachable'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
  
     const result = await startLiveGradingJob('session-1', null, new FormData())
@@ -75,7 +76,7 @@ describe('startLiveGradingJob — grading_started broadcast (reseller live-viewe
     const result = await startLiveGradingJob('session-1', null, new FormData())
  
     expect(result.success).toBe(false)
-    expect(publishToLiveSessionChannel).not.toHaveBeenCalled()
+    expect(publishGradingToRoom).not.toHaveBeenCalled()
   })
  
   it('does NOT broadcast when a duplicate grading job is already in progress (existing duplicate-prevention, unaffected)', async () => {
@@ -87,6 +88,6 @@ describe('startLiveGradingJob — grading_started broadcast (reseller live-viewe
     const result = await startLiveGradingJob('session-1', null, new FormData())
  
     expect(result.success).toBe(false)
-    expect(publishToLiveSessionChannel).not.toHaveBeenCalled()
+    expect(publishGradingToRoom).not.toHaveBeenCalled()
   })
 })

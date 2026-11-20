@@ -9,7 +9,7 @@ import { getListingStats } from '@/features/listings/hooks/supplier-listings-sta
 import { getMyLiveSessions } from '@/features/live-sessions/queries/get-my-live-sessions'
 import { getCurrentLiveSession, getUpcomingLiveSessions } from '@/features/live-sessions/hooks/session-groups'
 import { getActivePresentation } from '@/features/presentations/queries/get-presenting-context'
-import { getLiveSessionViewerCount } from '@/features/live-sessions/actions/viewer-presence'
+import { getRoomViewerCount } from '@/lib/live-rooms/client'
 import { getListingCoversByIds } from '@/features/listings/queries/get-listing-covers-by-ids'
 import { formatPrice } from '@/lib/currency'
 import { Card } from '@/components/ui/card'
@@ -89,7 +89,7 @@ export default async function SupplierPage() {
     if (currentLiveSession) {
       const [activePresentation, viewerCount] = await Promise.all([
         getActivePresentation(supabase, currentLiveSession.id),
-        getLiveSessionViewerCount(currentLiveSession.id),
+        getRoomViewerCount(currentLiveSession.id),
       ])
 
       currentPresentationListingTitle = activePresentation

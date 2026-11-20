@@ -104,6 +104,20 @@ export function deriveBuyerAvailability(
   return nowMs - lastSeenAt <= BROADCAST_STALE_AFTER_MS ? 'live' : 'reconnecting'
 }
 
+// The watch page's availability from cached session data (see
+// getCachedWatchPageData): the heartbeat time is left out, because it
+// changes every 15 s and a cached copy of it would wrongly look stale.
+// So the page never says "reconnecting" (the player shows its own
+// reconnect state) and doesn't catch a supplier who vanished in the ≤30 s
+// before the pg_cron sweep expires the session. The startup window and the
+// 60-minute cap, which are fixed times, still apply.
+export function deriveWatchAvailability(timing: BroadcastTiming, nowMs: number = Date.now()): BuyerBroadcastAvailability {
+  return deriveBuyerAvailability(
+    timing.broadcast_started_at === null ? timing : { ...timing, broadcast_last_seen_at: new Date(nowMs).toISOString() },
+    nowMs
+  )
+}
+
 // Why an Expired session was closed, for the supplier's message. No
 // reason column exists — 'Expired' already means "closed automatically"
 // — so this reads it back from the timestamps.

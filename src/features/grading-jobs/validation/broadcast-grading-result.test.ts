@@ -1,57 +1,41 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { GradingJobResult } from '../types'
 
-vi.mock('@/lib/supabase/service-role', () => ({ createServiceRoleClient: vi.fn() }))
+const room = vi.hoisted(() => ({ publishGradingToRoom: vi.fn() }))
+vi.mock('@/features/live-sessions/realtime/live-room', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/live-sessions/realtime/live-room')>()),
+  publishGradingToRoom: room.publishGradingToRoom,
+}))
 
-import { createServiceRoleClient } from '../../../lib/supabase/service-role'
 import { broadcastGradingResult } from '../realtime/broadcast-grading-result'
 
-function makeSupabaseWithChannel(subscribeStatus: string = 'SUBSCRIBED') {
-  const send = vi.fn().mockResolvedValue('ok')
-  const channel = {
-    subscribe: vi.fn((callback: (status: string) => void) => {
-      callback(subscribeStatus)
-      return channel
-    }),
-    send,
-  }
-  const removeChannel = vi.fn().mockResolvedValue(undefined)
-  const supabase = { channel: vi.fn(() => channel), removeChannel }
-  return { supabase, channel, send, removeChannel }
-}
+const RESULT = { status: 'Completed', observed_grade: 'A', verification_result: 'Match' } as unknown as GradingJobResult
 
 beforeEach(() => {
-  vi.mocked(createServiceRoleClient).mockReset()
+  room.publishGradingToRoom.mockReset()
 })
 
-describe('broadcastGradingResult (regression check after refactor to shared publish helper)', () => {
-  it('sends the correct event/payload on the session-scoped channel, then cleans up', async () => {
-    const { supabase, channel, send, removeChannel } = makeSupabaseWithChannel()
-    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+describe('broadcastGradingResult', () => {
+  it('sends the result to the session\'s live room, naming its presentation and job', async () => {
+    await broadcastGradingResult('session-1', 'pres-1', 'job-1', RESULT)
 
-    const result = { status: 'Completed', observed_grade: 'A' } as any
-
-    await broadcastGradingResult('session-1', 'presentation-A', 'job-1', result)
-
-    expect(supabase.channel).toHaveBeenCalledWith('live-session:session-1', {
-      config: { private: true },
+    expect(room.publishGradingToRoom).toHaveBeenCalledWith('session-1', {
+      status: 'result',
+      presentationId: 'pres-1',
+      gradingJobId: 'job-1',
+      result: RESULT,
     })
-    expect(send).toHaveBeenCalledWith({
-      type: 'broadcast',
-      event: 'grading_result',
-      payload: { presentationId: 'presentation-A', gradingJobId: 'job-1', result },
-    })
-    expect(removeChannel).toHaveBeenCalledWith(channel)
   })
 
-  it('throws if the channel subscribe fails, but still cleans up', async () => {
-    const { supabase, send, removeChannel } = makeSupabaseWithChannel('CHANNEL_ERROR')
-    vi.mocked(createServiceRoleClient).mockReturnValue(supabase as any)
+  it('never throws: the result is already saved (failure logged)', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    room.publishGradingToRoom.mockImplementation(async () => {
+      throw new Error('room unreachable')
+    })
 
-    await expect(
-      broadcastGradingResult('session-1', 'presentation-A', 'job-1', {} as any)
-    ).rejects.toThrow()
-
-    expect(send).not.toHaveBeenCalled()
-    expect(removeChannel).toHaveBeenCalled()
+    // Resolves (an awaited throw would fail this test).
+    await broadcastGradingResult('session-1', 'pres-1', 'job-1', RESULT)
+    expect(error).toHaveBeenCalled()
+    error.mockRestore()
   })
 })

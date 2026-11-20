@@ -2,12 +2,12 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import { deselectListingCore, selectListingCore, type SelectListingResult } from '../server/upcoming-selection-core'
 
-export type SelectListingResult = { success: true } | { success: false; error: string }
+export type { SelectListingResult }
 
-// RLS (live_session_selected_listings_insert_own) is the real check:
-// session and listing ownership, and listing Published. The auth check
-// here is just a fast fail.
+// The rules and telling viewers are in upcoming-selection-core, shared
+// with the mobile routes. The auth check here is just a fast fail.
 export async function selectListingForLiveSession(
   liveSessionId: string,
   listingId: string
@@ -22,25 +22,11 @@ export async function selectListingForLiveSession(
     return { success: false, error: 'You must be signed in to do this.' }
   }
 
-  const { error } = await supabase
-    .from('live_session_selected_listings')
-    .insert({ live_session_id: liveSessionId, listing_id: listingId })
-
-  if (error) {
-    // Not yours, not Published, or already selected: one message, no
-    // leaking which.
-    return {
-      success: false,
-      error: 'This listing could not be added to your selection.',
-    }
-  }
-
-  revalidatePath(`/supplier/live-sessions/${liveSessionId}/present`)
-
-  return { success: true }
+  const result = await selectListingCore({ supabase, user }, liveSessionId, listingId)
+  if (result.success) revalidatePath(`/supplier/live-sessions/${liveSessionId}/present`)
+  return result
 }
 
-// RLS (live_session_selected_listings_delete_own) enforces ownership.
 export async function deselectListingForLiveSession(
   liveSessionId: string,
   listingId: string
@@ -55,20 +41,7 @@ export async function deselectListingForLiveSession(
     return { success: false, error: 'You must be signed in to do this.' }
   }
 
-  const { error } = await supabase
-    .from('live_session_selected_listings')
-    .delete()
-    .eq('live_session_id', liveSessionId)
-    .eq('listing_id', listingId)
-
-  if (error) {
-    return {
-      success: false,
-      error: 'This listing could not be removed from your selection.',
-    }
-  }
-
-  revalidatePath(`/supplier/live-sessions/${liveSessionId}/present`)
-
-  return { success: true }
+  const result = await deselectListingCore({ supabase, user }, liveSessionId, listingId)
+  if (result.success) revalidatePath(`/supplier/live-sessions/${liveSessionId}/present`)
+  return result
 }

@@ -5,11 +5,9 @@ import { LOADTEST_DIR, writeJson, fail } from '../lib/env.mjs'
 import { readActionsFromBuild } from '../lib/http.mjs'
 
 const NEEDED = [
-  'registerLiveSessionViewer',
-  'heartbeatLiveSessionViewer',
-  'getLiveSessionViewerCount',
-  'getPresentedListingDetails',
-  'getUpcomingListingsForLiveSessionAction',
+  // Suppliers switch items through the real action (it also publishes to
+  // the session's live room).
+  'presentListing',
   'initiatePurchase',
 ]
 

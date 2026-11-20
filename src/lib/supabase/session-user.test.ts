@@ -65,6 +65,7 @@ describe('updateSession (middleware) — local session check', () => {
     const response = await run('/listings')
 
     expect(client.auth.getClaims).toHaveBeenCalledTimes(1)
+    expect(client.auth.getClaims).toHaveBeenCalledWith(undefined, { keys: [] })
     expect(client.auth.getUser).not.toHaveBeenCalled()
     expect(response.headers.get('location')).toBeNull()
   })

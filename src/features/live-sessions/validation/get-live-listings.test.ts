@@ -31,7 +31,9 @@ function fakeClient(result: { data: unknown; error: unknown }) {
 
 const session = (id: string, availability: 'live' | 'starting_soon' | 'reconnecting') => ({ id, title: `Session ${id}`, availability })
 
-beforeEach(() => mocks.live.mockReset())
+beforeEach(() => {
+  mocks.live.mockReset()
+})
 
 describe('getLiveListingIdsForSessions', () => {
   it('reads active presentations of sessions whose video is up, only', async () => {

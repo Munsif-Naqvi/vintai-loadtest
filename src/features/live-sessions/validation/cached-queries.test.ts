@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { REFILL_PAUSE_MS, resetPublicCacheState } from '@/lib/cache/public-cache'
 
 // The shared cache stores JSON. These wrappers return a Set or Map, which
 // JSON can't hold, so they cache arrays and rebuild. This stand-in cache
@@ -44,6 +45,7 @@ import { getCachedLiveListingIds, getCachedLiveSessionsByListing, getCachedSuppl
 import { getCachedListingRatings } from '@/features/reviews/queries/cached'
 
 beforeEach(() => {
+  resetPublicCacheState()
   next.store.clear()
   for (const fn of [q.liveIds, q.liveByListing, q.statuses, q.ratings]) fn.mockReset()
 })
@@ -81,8 +83,12 @@ describe('cached Set and Map results survive the JSON cache', () => {
     q.statuses.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true, bySupplierId })
 
     expect(await getCachedSupplierSessionStatuses({ supplierId: 'sup-1' })).toEqual({ ok: false })
+    // After the refill pause (lib/cache/public-cache.ts, rule 3).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + REFILL_PAUSE_MS + 1)
     expect(await getCachedSupplierSessionStatuses({ supplierId: 'sup-1' })).toEqual({ ok: true, bySupplierId })
     expect(q.statuses).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
   })
 
   it('listing ratings come back as the same Map', async () => {

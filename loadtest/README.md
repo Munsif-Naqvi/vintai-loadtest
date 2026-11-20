@@ -4,12 +4,14 @@ This kit measures how much traffic the **current** app and Supabase setup can ta
 
 | Scenario | What a simulated person does |
 |---|---|
-| `live.mjs --role suppliers` | Goes live, sends the broadcast heartbeat every 15 s (as `BrowserBroadcaster` does), switches the item it's presenting every ~2 minutes |
-| `live.mjs --role viewers` | Opens the watch page, joins the same 3 realtime channels the page joins, registers as a viewer, sends a heartbeat every 10 s, polls the viewer count every 7 s, and fetches the new listing and the upcoming list on every item switch |
+| `live.mjs --role suppliers` | Goes live, sends the broadcast heartbeat every 15 s (as `BrowserBroadcaster` does), switches the item it's presenting every ~2 minutes through the real `presentListing` action (which publishes it to the session's live room), and ends through the real end route |
+| `live.mjs --role viewers` | Opens the watch page once, then holds one WebSocket to the session's live room, with the page's keep-alive ping and reconnect behaviour. Like the real page, it calls nothing else while watching |
 | `browse.mjs` | Moves around the homepage, listings, search, listing pages, live discovery and suppliers, pausing 2–6 s between pages |
 | `orders.mjs` | Buys through the real purchase action and the real Stripe webhook route, then checks every order ended in the right state, and that stock is never oversold |
 
-**No video is sent or played.** Video goes from Cloudflare straight to the browser and never touches your servers, so the load a viewer puts on *your* system is the same without it. **Stripe and Cloudflare are replaced by a local mock** (`mocks/mock-services.mjs`), so a test costs nothing and touches no real account. OpenAI grading and Google address lookup are switched off.
+**No video is sent or played.** Video goes from Cloudflare straight to the browser and never touches your servers, so the load a viewer puts on *your* system is the same without it. **Stripe and Cloudflare Stream are replaced by a local mock** (`mocks/mock-services.mjs`), so a test touches no real payment or video account. OpenAI grading and Google address lookup are switched off.
+
+**The live rooms are real:** the app under test publishes to the **test** live-rooms Worker on Cloudflare (`live-rooms/`), and simulated viewers connect to it, so the test measures it too. Its usage costs cents to a few dollars per test day on Workers Paid.
 
 Every script refuses to run unless `LOADTEST_CONFIRM_PROJECT_REF` matches the Supabase URL, and test accounts all use `@loadtest.vintai.invalid` addresses, so cleanup can never touch a real user.
 
@@ -17,15 +19,13 @@ Every script refuses to run unless `LOADTEST_CONFIRM_PROJECT_REF` matches the Su
 
 ## What the free plan will and won't tell you
 
-Supabase's free plan has hard limits that a load test hits quickly. At the time of writing these are roughly **200 realtime connections at once**, **100 realtime messages per second**, a small shared database server, and low Auth rate limits. Check Supabase's pricing page for the current numbers.
+**Viewers no longer touch Supabase while watching:** they hold a WebSocket to the live room on Cloudflare, so Supabase's realtime connection limits (200 on Free, 500 on Pro with the spending cap on) don't cap the viewer test any more. What a viewer costs Supabase now is one watch-page load. Suppliers still write to Supabase (a heartbeat every 15 s, and each item switch).
 
-Each viewer holds one realtime connection, so **on the free plan the viewer test will stop working at about 200 viewers, whatever the code does.** That's still worth running:
+The free plan is still a small shared database server that throttles under sustained load (16 Nov 2026 runs: 20 suppliers + 50 viewers passed as a burst, failed sustained). So:
 
-1. It proves the kit works against your project before you spend money.
-2. It gives you the **free plan's real ceiling** for viewers, browsing and orders.
-3. It shows how much database and request load each viewer and supplier causes. That tells you whether the code (heartbeats, polling) will be the next limit once the plan limit is gone.
-
-To find out what a paid plan gets you, **upgrade only the test project for the day**, run the same steps again, then downgrade. Pro also lets you pick a larger database server (compute add-on), which Supabase bills by the hour, so a few hours of testing on a bigger size costs little. Check current billing before you do this.
+1. A free-plan run proves the kit works against your project before you spend money.
+2. It shows what the **rooms** carry, which doesn't depend on the Supabase plan.
+3. Capacity numbers for Supabase itself (suppliers, browsing, orders) need the paid test: **upgrade only the test project for the day**, run the same steps, then downgrade. Pro lets you pick a larger database server (compute add-on), billed by the hour. Check current billing before you do this.
 
 ---
 
@@ -73,7 +73,7 @@ cd vintai-loadtest
 cp loadtest/app.env.example .env.local
 ```
 
-Fill in the test project's URL and keys in `.env.local`. Leave the rest as it is: those values point Stripe and Cloudflare at the local mock. Then:
+Fill in the test project's URL and keys in `.env.local`, and the **test** live-rooms Worker's address and secret (`LIVE_ROOMS_URL`, `LIVE_ROOMS_PUBLISH_SECRET`). Leave the rest as it is: those values point Stripe and Cloudflare Stream at the local mock. Then:
 
 ```bash
 npm ci
@@ -118,6 +118,7 @@ Fill it in:
 - `LOADTEST_CONFIRM_PROJECT_REF=<test-ref>`.
 - Your real project's ref as `LOADTEST_FORBIDDEN_PROJECT_REF`, as a second safety net.
 - `LOADTEST_APP_URL`: the app server(s) from step 2.
+- `LOADTEST_ROOMS_URL`: the same Worker address as `LIVE_ROOMS_URL` in the app's `.env.local`.
 
 Create the test accounts and listings. This is safe to re-run, and only adds what's missing:
 
@@ -219,13 +220,13 @@ node loadtest/scenarios/orders.mjs --orders-per-minute 300 --duration 120 --hot-
 ## Step 5 — What to watch while it runs
 
 - **The load script's terminal:** every 10 s it prints requests per second, response times (p50, p95) and error rates for each operation.
-- **Supabase dashboard → Reports (Database, Realtime, API):**
-  - database CPU and memory
+- **Supabase dashboard → Reports (Database, API):**
+  - database CPU and memory, and disk IO (the burst budget)
   - number of database connections
-  - realtime connections and messages per second
   - API requests and errors
+- **Cloudflare dashboard → Workers → the test Worker → Metrics:** requests, errors and CPU time for the live rooms. The viewer script also prints `room_connected`, `reconnects` and `messages_in` every 10 s.
 - **The app machine:** `top` or `htop`. If the `next-server` processes sit at 100% CPU while Supabase is quiet, the app machine is the limit, not your architecture. Add processes or a bigger VM; on Vercel this layer adds capacity automatically.
-- **The mock's terminal:** once a minute it prints how many Stripe and Cloudflare calls the app made. Watch the Cloudflare number: every watch-page load calls the Cloudflare API. At the time of writing Cloudflare's documented API limit is about 1,200 calls per 5 minutes per account token (check their current docs). If your viewer joins per minute come anywhere near that, a real launch would hit Cloudflare's limit long before Supabase's.
+- **The mock's terminal:** once a minute it prints how many Stripe and Cloudflare Stream API calls the app made. Watch-page loads should make **none** (the playback address is saved at go-live); a non-zero Cloudflare number during a viewer run means something regressed.
 - **The load machine itself:** each line shows that machine's load average and memory. If it's maxed out, the test is measuring the load machine. Add another load machine.
 
 ## Step 6 — Reading the results
@@ -237,16 +238,18 @@ Each run writes `loadtest/results/<time>-<scenario>-<label>/`:
 A run **passes** when, for every operation:
 - p95 response time is under 1 s (1.5 s for orders);
 - errors are under 1%;
-- live item-switch updates reach viewers within 2 s at p95;
+- item switches reach viewers within 2 s at p95, measured from when the switch reached the database to when each viewer's room message arrived;
 - 99% of those updates arrive at all;
-- 99% of viewers connect to realtime.
+- 99% of viewers connect to their room.
 
 How to tell what broke:
 
 | Symptom | Likely limit |
 |---|---|
-| Realtime joins fail or drop at a round number (~200 on Free) | **Plan limit** on realtime connections |
-| Database CPU near 100%; viewer heartbeat and count times climbing | **Database**: presence writes (fix #1) or compute size |
+| Room joins fail, or viewers are closed with code 4001 | **Room capacity** (`MAX_VIEWERS_PER_ROOM`, default 10,000 per session) |
+| Item-switch delivery slow while the Worker's CPU time climbs | **One very large room**: past ~5,000–10,000 viewers a session's room needs splitting |
+| Database CPU near 100% with supplier heartbeats and switches slowing | **Database**: compute size |
+| Disk IO budget used up during a run | **Database**: a compute size with a higher baseline |
 | Errors mentioning connections or `too many clients` | **Database connection limit**: compute size or connection pooling |
 | Supabase Auth errors (429) with signed-in viewers | **Auth rate limits**: every signed-in request checks the session with Supabase Auth |
 | App machine CPU at 100%, Supabase calm | **Your test's app servers**, not the architecture |
@@ -279,16 +282,20 @@ Or simply delete the test project when you're done.
 
 - **Video delivery:** Cloudflare's job. It also costs per minute watched, so check that separately with a handful of real streams.
 - **AI grading:** OpenAI calls and image uploads.
-- **Going live through the app:** creating a Cloudflare live input. The test inserts live sessions directly. Suppliers go live a few times a day each, so this is low traffic.
+- **Going live through the app:** creating a Cloudflare live input. The test inserts live sessions directly (with a playback address, as go-live saves one). Suppliers go live a few times a day each, so this is low traffic.
+- **Upcoming-list edits and grading during the session:** both publish to the room the same way as item switches, and are rarer.
 - **Vercel's own scaling:** the app runs on your machines here. Vercel adds capacity on its own, so a limit you hit on the app machine isn't a limit you'd hit there.
 - **Real browsers:** no page JavaScript runs. This measures the servers, not page speed on a phone.
 
-## Where the current code is likely to give out first
+## What changed since the first runs
 
-Found by reading the code, to help you read the results:
+The first runs (16 Nov 2026) measured the original design. Fixes 1–5 since then removed the per-viewer costs found by reading the code:
 
-1. **Viewer presence goes through the database.** Every viewer heartbeat (every 10 s) and count poll (every 7 s) is a server action plus a database function. Each of those functions also deletes stale viewers for that session. In a popular session, thousands of calls compete for the same rows.
-2. **Every item switch sets off a burst.** When a supplier switches items, every viewer of that session calls two server actions at the same instant: 1,000 viewers means 2,000 requests in about a second.
-3. **Every watch-page load calls the Cloudflare API** to look up the playback URL. See step 5.
-4. **Signed-in requests check the session with Supabase Auth.** The app's middleware calls Supabase Auth on every request from a signed-in user, heartbeats included.
-5. **Item switches reach viewers through `postgres_changes`.** Supabase checks each change against each subscribed viewer's permissions, which gets expensive with large audiences.
+1. **Viewer presence** no longer goes through the database: the room counts its own connections.
+2. **The burst after each item switch** is gone: the room message carries the item details and upcoming list.
+3. **Watch-page loads** no longer call the Cloudflare API: the playback address is saved at go-live.
+4. **Signed-in requests** check the session locally (`getClaims()`) once the project uses asymmetric signing keys.
+5. **Item switches** reach viewers through the live room, not `postgres_changes`.
+6. **Supplier heartbeats** are every 15 s instead of 5 s, and **browsing pages** are cached.
+
+So results from before and after aren't comparable: compare paid-plan runs with each other.

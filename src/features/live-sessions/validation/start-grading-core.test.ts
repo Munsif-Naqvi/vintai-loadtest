@@ -2,11 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/features/auth/queries/get-profile-by-id', () => ({ getProfileById: vi.fn() }))
 vi.mock('@/features/presentations/queries/get-presenting-context', () => ({ getActivePresentation: vi.fn() }))
-vi.mock('../realtime/publish-to-live-session-channel', () => ({ publishToLiveSessionChannel: vi.fn() }))
+// Viewers are told through the session's live room; safely() is the real
+// one, so a room failure is still logged rather than thrown.
+vi.mock('../realtime/live-room', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../realtime/live-room')>()),
+  publishGradingToRoom: vi.fn(),
+}))
 
 import { getProfileById } from '../../../features/auth/queries/get-profile-by-id'
 import { getActivePresentation } from '../../../features/presentations/queries/get-presenting-context'
-import { publishToLiveSessionChannel } from '../realtime/publish-to-live-session-channel'
+import { publishGradingToRoom } from '../realtime/live-room'
 import { startGradingJobCore } from '../server/start-grading-core'
 
 const VERIFIED = { id: 'supplier-1', role: 'supplier', supplier_verification_status: 'Verified' }
@@ -64,7 +69,7 @@ const run = (client: unknown, userId = 'supplier-1') =>
 beforeEach(() => {
   vi.mocked(getProfileById).mockReset().mockResolvedValue(VERIFIED as never)
   vi.mocked(getActivePresentation).mockReset().mockResolvedValue({ id: 'pres-A', listing_id: 'listing-1' })
-  vi.mocked(publishToLiveSessionChannel).mockReset().mockResolvedValue(undefined)
+  vi.mocked(publishGradingToRoom).mockReset().mockResolvedValue(undefined)
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -77,8 +82,8 @@ describe('startGradingJobCore (shared core)', () => {
 
     expect(result).toEqual({ success: true, gradingJobId: 'job-1', presentationId: 'pres-A' })
     expect(client.rpc).toHaveBeenCalledWith('create_grading_job', { p_live_session_id: 'session-1' })
-    expect(publishToLiveSessionChannel).toHaveBeenCalledWith('session-1', 'grading_started', { presentationId: 'pres-A' })
-    expect(client.rpc.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(publishToLiveSessionChannel).mock.invocationCallOrder[0])
+    expect(publishGradingToRoom).toHaveBeenCalledWith('session-1', { status: 'started', presentationId: 'pres-A' })
+    expect(client.rpc.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(publishGradingToRoom).mock.invocationCallOrder[0])
     expect(db.jobs).toEqual([{ id: 'job-1', presentation_id: 'pres-A', status: 'Pending' }])
   })
 
@@ -110,7 +115,7 @@ describe('startGradingJobCore (shared core)', () => {
 
     expect(await run(client)).toEqual({ success: false, error: GENERIC })
     expect(db.jobs).toEqual([])
-    expect(publishToLiveSessionChannel).not.toHaveBeenCalled()
+    expect(publishGradingToRoom).not.toHaveBeenCalled()
   })
 
   it('no active presentation: rejected before the RPC', async () => {
@@ -125,7 +130,7 @@ describe('startGradingJobCore (shared core)', () => {
     const db = { ...liveDb(), activePresentationId: null }
 
     expect(await run(clientFor(db, 'supplier-1'))).toEqual({ success: false, error: GENERIC })
-    expect(publishToLiveSessionChannel).not.toHaveBeenCalled()
+    expect(publishGradingToRoom).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -165,7 +170,7 @@ describe('startGradingJobCore (shared core)', () => {
     expect(results.filter((r) => r.success)).toHaveLength(1)
     expect(results.filter((r) => !r.success)).toEqual([{ success: false, error: IN_PROGRESS }])
     expect(db.jobs).toHaveLength(1)
-    expect(publishToLiveSessionChannel).toHaveBeenCalledTimes(1)
+    expect(publishGradingToRoom).toHaveBeenCalledTimes(1)
   })
 
   it('database RPC failure: generic error, no notification', async () => {
@@ -173,7 +178,7 @@ describe('startGradingJobCore (shared core)', () => {
     client.rpc.mockResolvedValue({ data: null, error: { message: 'connection reset' } })
 
     expect(await run(client)).toEqual({ success: false, error: GENERIC })
-    expect(publishToLiveSessionChannel).not.toHaveBeenCalled()
+    expect(publishGradingToRoom).not.toHaveBeenCalled()
   })
 
   it('RPC returns no job id: rejected, no notification', async () => {
@@ -181,13 +186,13 @@ describe('startGradingJobCore (shared core)', () => {
     client.rpc.mockResolvedValue({ data: [], error: null })
 
     expect(await run(client)).toEqual({ success: false, error: 'Grading could not be started.' })
-    expect(publishToLiveSessionChannel).not.toHaveBeenCalled()
+    expect(publishGradingToRoom).not.toHaveBeenCalled()
   })
 
   it('notification failure: the job still exists, so still success (logged)', async () => {
-    vi.mocked(publishToLiveSessionChannel).mockRejectedValue(new Error('realtime down'))
+    vi.mocked(publishGradingToRoom).mockRejectedValue(new Error('realtime down'))
 
     expect(await run(clientFor(liveDb(), 'supplier-1'))).toEqual({ success: true, gradingJobId: 'job-1', presentationId: 'pres-A' })
-    expect(console.error).toHaveBeenCalledWith('Failed to broadcast grading_started for session session-1:', expect.any(Error))
+    expect(console.error).toHaveBeenCalledWith('Live room: could not publish grading started for session session-1:', expect.any(Error))
   })
 })

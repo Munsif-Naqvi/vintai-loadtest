@@ -111,7 +111,9 @@ describe('recordBroadcastHeartbeat (shared core)', () => {
 })
 
 describe('first heartbeat refreshes the cached browsing pages ("starting soon" becomes live)', () => {
-  beforeEach(() => cache.refreshPublicData.mockReset())
+  beforeEach(() => {
+  cache.refreshPublicData.mockReset()
+})
 
   const row = (startedAt: string, now: string) =>
     vi.fn(async () => ({
@@ -124,7 +126,7 @@ describe('first heartbeat refreshes the cached browsing pages ("starting soon" b
 
     await recordBroadcastHeartbeat({ supabase: { rpc } as never }, 'own-live')
 
-    expect(cache.refreshPublicData).toHaveBeenCalledWith('public:live')
+    expect(cache.refreshPublicData).toHaveBeenCalledWith('public:live', expect.stringMatching(/^public:live-session:/))
   })
 
   it('every later heartbeat (every 15 s) changes nothing public: no refresh', async () => {

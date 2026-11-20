@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import {
   getCachedLiveListingIdsForSessions,
+  withViewerCounts,
   getCachedLiveSessionsWithPresenting,
   getCachedPublicLiveSessions,
   getCachedPublicUpcomingLiveSessions,
@@ -33,7 +34,7 @@ export default async function LiveSessionsDiscoveryPage() {
 
   const listings = listingsResult.ok ? listingsResult.listings : []
   const [liveSessionsWithPresenting, liveListingIds, covers] = await Promise.all([
-    getCachedLiveSessionsWithPresenting(liveSessions),
+    getCachedLiveSessionsWithPresenting(liveSessions).then(withViewerCounts),
     getCachedLiveListingIdsForSessions(liveSessions),
     // Covers only for the cards shown.
     getCachedListingCoversByIds(listings.map((listing) => listing.id)),
