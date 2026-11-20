@@ -109,9 +109,11 @@ export class Metrics {
   flushWindow() {
     const elapsed = Math.round((Date.now() - this.startedAt) / 1000)
     const seconds = this.intervalMs / 1000
-    const gaugeValues = Object.fromEntries([...this.gauges].map(([k, fn]) => [k, fn()]))
     const load = os.loadavg()[0].toFixed(1)
     const mem = Math.round(process.memoryUsage().rss / 1024 / 1024)
+    // The machine's load goes into timeline.csv too (machine_load), so a run
+    // can be checked afterwards for whether this machine was the limit.
+    const gaugeValues = { ...Object.fromEntries([...this.gauges].map(([k, fn]) => [k, fn()])), machine_load: +load, process_mb: mem }
     const gaugeText = Object.entries(gaugeValues).map(([k, v]) => `${k}=${v}`).join('  ')
     console.log(`\n[t+${elapsed}s] ${gaugeText}  (this machine: load ${load}, ${mem} MB)`)
     const rows = []
