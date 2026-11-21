@@ -66,8 +66,7 @@ export interface PublicLiveSession {
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
   // Lets the watch page tell viewers when a Scheduled session starts.
   scheduled_start_at: string
-  // 2026-10-12: broadcast timing, so the watch page can tell an actual
-  // broadcast apart from a session that's merely activated.
+  // So the watch page can tell a broadcast from a merely activated session.
   started_at: string | null
   broadcast_started_at: string | null
   broadcast_last_seen_at: string | null

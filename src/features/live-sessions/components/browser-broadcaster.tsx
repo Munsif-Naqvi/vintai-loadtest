@@ -10,10 +10,8 @@ interface BrowserBroadcasterProps {
   sessionId: string
   topOverlay?: React.ReactNode
   onBroadcastStateChange?: (state: BroadcastState) => void
-  // Broadcast heartbeat (2026-10-12) — see the heartbeat effect below.
-  // onHeartbeat receives the server's authoritative broadcast timing;
-  // onSessionTerminated fires when the server refuses a heartbeat because
-  // the session is no longer Live (ended elsewhere, or past a deadline).
+  // onHeartbeat gets the server's broadcast timing; onSessionTerminated
+  // fires when the server refuses a heartbeat (session no longer Live).
   onHeartbeat?: (heartbeat: BroadcastHeartbeat) => void
   onSessionTerminated?: () => void
 }
@@ -82,16 +80,11 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       onSessionTerminatedRef.current = onSessionTerminated
     })
 
-    // Broadcast heartbeat (2026-10-12): only while the WebRTC connection
-    // to Cloudflare is actually connected ('live'). The first accepted
-    // heartbeat is what the server records as the broadcast start; later
-    // ones keep the reconnection window open. Nothing is sent while
-    // reconnecting, after an explicit stop ('ending'/'ended'), or before
-    // Start Broadcasting — so an intentional stop never looks like a
-    // dropped connection, and a dropped one runs down the server's
-    // 90-second recovery window. If the server refuses (the session isn't
-    // Live any more), the broadcast is torn down locally without calling
-    // endLiveSession — the session already ended elsewhere.
+    // Heartbeat only while WebRTC is connected ('live'). The first accepted
+    // one marks the broadcast start; later ones keep the 90 s recovery
+    // window open. None while reconnecting, after an explicit stop or before
+    // Start Broadcasting, so a stop never looks like a drop. If the server
+    // refuses, tear down locally without endLiveSession (it already ended).
     useEffect(() => {
       if (state !== 'live') {
         return
@@ -124,8 +117,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
             })
           }
         } catch {
-          // Network blip: keep trying; the server's recovery window
-          // covers a short outage.
+          // Network blip: keep trying; the recovery window covers it.
         }
       }
 
@@ -316,7 +308,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
 
     console.log('[Broadcaster] switchCamera requested deviceId:', deviceId)
     // Stop the old camera before requesting the new one, not after.
-    // Confirmed via live testing (2026-08-16)
     const oldVideoTrack = streamRef.current.getVideoTracks()[0]
     if (oldVideoTrack) {
       streamRef.current.removeTrack(oldVideoTrack)
@@ -349,7 +340,6 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
         }
       }
 
-      // Update the local MediaStream/preview to match.
       streamRef.current.addTrack(newVideoTrack)
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = streamRef.current
@@ -390,8 +380,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     }
 
     try {
-      // Reconnect replaces the dropped connection: close it first, so it
-      // can't keep running alongside the new one.
+      // Close the dropped connection so it can't run alongside the new one.
       pcRef.current?.close()
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
       pcRef.current = pc
@@ -401,10 +390,9 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
       })
 
       pc.onconnectionstatechange = () => {
-        // A replaced connection's late events (e.g. the dropped one finally
-        // reaching 'failed' after a successful Reconnect) must not flip the
-        // live broadcast back to connection_lost — that would stop the
-        // heartbeat and let the server expire a session that is broadcasting.
+        // Ignore a replaced connection's late events, or a dropped one
+        // reaching 'failed' after Reconnect would stop the heartbeat and let
+        // the server expire a live broadcast.
         if (pcRef.current !== pc) {
           return
         }
@@ -475,9 +463,7 @@ export const BrowserBroadcaster = forwardRef<BrowserBroadcasterHandle, BrowserBr
     pcRef.current?.close()
     pcRef.current = null
     whipResourceUrlRef.current = null
-    // Only an explicit stop ends the session; connection_lost never
-    // reaches here.
-    // state and never calls stopBroadcast).
+    // Only an explicit stop ends the session; connection_lost never gets here.
     await endLiveSessionForExplicitBroadcastStop(sessionId)
 
     setState('ended')

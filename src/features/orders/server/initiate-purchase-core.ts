@@ -9,17 +9,11 @@ import { getCountryName } from '@/data/countries'
 import { STRIPE_CURRENCY, toStripeAmount } from '@/lib/currency'
 import type { InitiatePurchaseResult, ShippingInput } from '../types'
 
-// Shared Buy Now order creation for the web Server Action
-// (actions/initiate-purchase.ts) and the planned mobile route. The caller
-// authenticates first and passes a client acting as that user (cookie or
-// Bearer) plus the validated user.
-//
-// Takes price/title/stock from the database (never the client), creates
-// a manual-capture Stripe PaymentIntent for that amount in GBP and records
-// a Pending order. Nothing is reserved here: payment confirmation and the
-// atomic inventory claim happen later in the Stripe webhook
-// (claim_inventory_for_payment_intent), which is what keeps concurrent
-// buyers from overselling.
+// Buy Now order creation shared by the web action and the mobile route
+// (caller authenticates and passes a user-scoped client). Price, title and
+// stock come from the DB, never the client. Creates a manual-capture GBP
+// PaymentIntent and a Pending order; nothing is reserved here. The
+// webhook's atomic claim_inventory_for_payment_intent prevents overselling.
 export async function initiatePurchaseCore(
   ctx: { supabase: SupabaseClient; user: { id: string } },
   input: { listingId: string; quantity: number; shipping: ShippingInput }

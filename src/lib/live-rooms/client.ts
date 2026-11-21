@@ -6,20 +6,11 @@ import {
   type RoomEvent,
 } from '../../../live-rooms/src/protocol'
 
-// Server-side client for the live-rooms Worker (live-rooms/README.md): the
-// app publishes each live-session event once, and the session's room sends
-// it to every viewer.
-//
-// Configured by two server-only settings:
-//   LIVE_ROOMS_URL             e.g. https://vintai-live-rooms-test.<subdomain>.workers.dev
-//   LIVE_ROOMS_PUBLISH_SECRET  the Worker's ROOM_PUBLISH_SECRET
-// Without them, publishing is switched off (returns null) and nothing else
-// changes, so the app runs with or without rooms.
-//
-// Never throws: the database write that caused the event has already
-// happened, and a room problem must never fail the supplier's action. A
-// failed publish is retried once; if it still fails, viewers catch up on
-// the next event or when they reconnect.
+// Server-side client for the live-rooms Worker (live-rooms/README.md).
+// Needs LIVE_ROOMS_URL and LIVE_ROOMS_PUBLISH_SECRET (server-only); without
+// them publishing is off and the app runs as before. Never throws: the
+// write behind an event already happened. One retry; after that viewers
+// catch up on the next event or a reconnect.
 
 const ATTEMPTS = 2
 const TIMEOUT_MS = 2000
@@ -33,9 +24,7 @@ export function liveRoomsConfig(): { url: string; secret: string } | null {
   return url && secret ? { url, secret } : null
 }
 
-// The address browsers open WebSockets to (wss://…), passed to the watch
-// page and the supplier workspace; null when live rooms are off. The
-// Worker's address isn't secret: every viewer connects to it.
+// The wss:// address for browsers (not secret); null when rooms are off.
 export function liveRoomSocketUrl(): string | null {
   const config = liveRoomsConfig()
   return config ? config.url.replace(/^http/, 'ws') : null
@@ -64,8 +53,7 @@ export async function publishRoomEvent(sessionId: string, event: RoomEvent): Pro
       if (response.ok) {
         return (await response.json()) as PublishResult
       }
-      // 4xx means the request itself is wrong (secret, event shape):
-      // retrying the same request can't help.
+      // 4xx: the request itself is wrong; retrying can't help.
       if (response.status < 500) {
         console.error(`Live room publish refused (${response.status}) for ${event.type} in session ${sessionId}.`)
         return null
@@ -79,9 +67,7 @@ export async function publishRoomEvent(sessionId: string, event: RoomEvent): Pro
   return null
 }
 
-// Server-side reads (the supplier dashboard, discovery cards). Never
-// throw: a count is a display extra, so a failure is null and the badge
-// is simply not shown.
+// Server-side reads; a failure is null and the count badge just isn't shown.
 
 async function readFromRooms<T>(path: string, init: RequestInit = {}): Promise<T | null> {
   const config = liveRoomsConfig()
@@ -109,8 +95,7 @@ export async function getRoomViewerCount(sessionId: string): Promise<number | nu
   return result ? result.viewerCount : null
 }
 
-// Many sessions at once (in batches of 100); null if live rooms are off or
-// any batch failed.
+// Batches of 100; null if rooms are off or any batch failed.
 export async function getRoomViewerCounts(sessionIds: string[]): Promise<Record<string, number> | null> {
   const unique = [...new Set(sessionIds)]
   if (unique.length === 0) return {}

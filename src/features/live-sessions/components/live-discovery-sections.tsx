@@ -16,20 +16,11 @@ export interface UpcomingLiveSessionSummary {
 interface LiveDiscoverySectionsProps {
   liveSessions: LiveSessionWithPresenting[]
   upcomingSessions: UpcomingLiveSessionSummary[]
-  // Opt-in, off by default — every existing caller (the full /live
-  // discovery page) keeps its current fixed 1/2/3-column grid unless it
-  // explicitly asks otherwise. The landing page's preview strip is the
-  // only caller that passes this: it wants the approved wireframe's own
-  // sizing (`repeat(auto-fill, minmax(240px, 1fr))`), which packs more,
-  // smaller cards per row than the fixed-column grid does at wide
-  // viewports.
+  // Opt-in denser auto-fill grid (the landing page preview).
   compact?: boolean
-  // Opt-in, off by default (the full /live page keeps its single combined
-  // empty card). When passed, each section is evaluated on its own: an
-  // empty section whose flag is true keeps its heading and shows a compact
-  // empty state in place of cards; an empty section whose flag is false is
-  // left out entirely. The landing page passes false for a section whose
-  // fetch failed, so an empty state never stands in for an error.
+  // Opt-in per-section empty states: true keeps the heading with a compact
+  // empty state, false omits the section. The landing page passes false
+  // for a failed fetch, so an empty state never stands in for an error.
   sectionEmptyStates?: { live: boolean; upcoming: boolean }
 }
 
@@ -60,22 +51,15 @@ function BroadcastIcon() {
   )
 }
 
-// Pure composition, no data fetching — receives exactly what the page
-// already fetched via getPublicLiveSessions/getPublicUpcomingLiveSessions
-// (+ the per-session active-presentation lookup composed in the page).
-// The empty state below only covers "no live and no upcoming sessions";
-// browsing published listings remains a separate, always-rendered
-// section on the page itself (matching the wireframe's own layout,
-// where "Browse Listings" appears in every discovery state, not just
-// the empty one).
+// Presentational only; data is fetched by the page. The empty state covers
+// "no live and no upcoming sessions".
 export function LiveDiscoverySections({
   liveSessions,
   upcomingSessions,
   compact,
   sectionEmptyStates,
 }: LiveDiscoverySectionsProps) {
-  // Below sm each section is one swipeable row (cards ~80% wide, so the
-  // next one peeks in) instead of a tall stack; from sm up, a grid.
+  // Below sm: one swipeable row (cards ~80% wide so the next peeks in).
   const gridClassName = cn(
     "scrollbar-none relative -mx-4 flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 *:w-[80%] *:shrink-0 *:snap-start sm:mx-0 sm:grid sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:*:w-auto",
     compact ? "sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" : "sm:grid-cols-2 lg:grid-cols-3"

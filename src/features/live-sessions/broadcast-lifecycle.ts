@@ -1,33 +1,21 @@
-// Live-session broadcast timing (2026-10-12). Pure functions over the
-// persisted live_sessions timestamps, shared by buyer-facing discovery and
-// the supplier workspace so both read the same deadlines.
-//
-// These constants mirror the intervals enforced in the database by
-// expire_overdue_live_sessions(), record_broadcast_heartbeat() and
-// extend_broadcast_startup() (supabase/migrations/
-// 20261012120000_broadcast_lifecycle_deadlines.sql and
-// 20261012130000_broadcast_startup_extension.sql).
-// The database is the authority — nothing here ends a session; it only
-// decides what to display and when the supplier's browser should ask the
-// server to re-check (expireLiveSessionIfDue).
+// Broadcast timing, as pure functions over live_sessions timestamps, shared
+// by buyer discovery and the supplier workspace. Constants mirror the
+// database (expire_overdue_live_sessions(), record_broadcast_heartbeat(),
+// extend_broadcast_startup()), which is the authority: nothing here ends a
+// session, it only decides what to show and when to ask the server.
 
 export const BROADCAST_STARTUP_WINDOW_MS = 180 * 1000
-// One-time extension of the startup window (5 minutes maximum in total).
+// One-time startup extension (5 minutes total).
 export const BROADCAST_STARTUP_EXTENSION_MS = 120 * 1000
 export const BROADCAST_MAX_DURATION_MS = 60 * 60 * 1000
-// Every 15 s (was 5 s until 2026-11-18): each heartbeat is a database
-// write, so 1,000 live suppliers made 200 writes a second at 5 s. The
-// database's recovery check is last heartbeat + this + the recovery window
-// (105 s: 20261118120000_supplier_heartbeat_15s.sql).
+// Each heartbeat is a DB write (1,000 suppliers at 5 s = 200 writes/s). The
+// DB's recovery check is last heartbeat + this + 105 s; change both together.
 export const BROADCAST_HEARTBEAT_INTERVAL_MS = 15 * 1000
 export const BROADCAST_RECOVERY_WINDOW_MS = 90 * 1000
-// At this point the startup countdown offers the extension (if unused) or
-// turns into a prominent reminder.
+// When the countdown offers the extension (or becomes a reminder).
 export const BROADCAST_STARTUP_REMINDER_MS = 30 * 1000
-// No heartbeat for 25 s (one missed at 15 s, plus slack for a slow one):
-// the broadcast is treated as interrupted for display purposes (buyers see
-// "Reconnecting"). Fixed rather than 3 × the interval, which would now be
-// 45 s.
+// One missed 15 s heartbeat plus slack: shown as "Reconnecting". Fixed, not
+// 3 × the interval (that would be 45 s).
 export const BROADCAST_STALE_AFTER_MS = 25 * 1000
 
 export interface BroadcastTiming {
@@ -44,8 +32,7 @@ export interface BroadcastDeadlines {
   startupDeadline: number | null
   // Set once broadcasting has started; never moves.
   broadcastDeadline: number | null
-  // Set once broadcasting has started; moves forward with each heartbeat.
-  // The 90-second window counts from the first missed heartbeat.
+  // Moves forward with each heartbeat; 90 s from the first missed one.
   recoveryDeadline: number | null
 }
 
@@ -77,8 +64,7 @@ export function getBroadcastDeadlines(timing: BroadcastTiming): BroadcastDeadlin
   }
 }
 
-// What a buyer should see for a session. Derived from session status AND
-// broadcast data — a Live session status alone never means video is up.
+// A Live status alone never means video is up.
 export type BuyerBroadcastAvailability = 'starting_soon' | 'live' | 'reconnecting' | 'unavailable'
 
 export function deriveBuyerAvailability(
@@ -96,7 +82,7 @@ export function deriveBuyerAvailability(
   }
 
   if (nowMs >= (broadcastDeadline as number) || nowMs >= (recoveryDeadline as number)) {
-    // Past a deadline the sweep hasn't applied yet — never shown as Live.
+    // Past a deadline the sweep hasn't applied yet: never shown as Live.
     return 'unavailable'
   }
 
@@ -104,13 +90,10 @@ export function deriveBuyerAvailability(
   return nowMs - lastSeenAt <= BROADCAST_STALE_AFTER_MS ? 'live' : 'reconnecting'
 }
 
-// The watch page's availability from cached session data (see
-// getCachedWatchPageData): the heartbeat time is left out, because it
-// changes every 15 s and a cached copy of it would wrongly look stale.
-// So the page never says "reconnecting" (the player shows its own
-// reconnect state) and doesn't catch a supplier who vanished in the ≤30 s
-// before the pg_cron sweep expires the session. The startup window and the
-// 60-minute cap, which are fixed times, still apply.
+// For the cached watch page: ignores the heartbeat (it changes every 15 s,
+// so a cached copy would look stale). So it never says "reconnecting" (the
+// player shows its own) and misses a supplier who vanished in the ≤30 s
+// before the sweep; the startup window and 60-minute cap still apply.
 export function deriveWatchAvailability(timing: BroadcastTiming, nowMs: number = Date.now()): BuyerBroadcastAvailability {
   return deriveBuyerAvailability(
     timing.broadcast_started_at === null ? timing : { ...timing, broadcast_last_seen_at: new Date(nowMs).toISOString() },
@@ -118,9 +101,7 @@ export function deriveWatchAvailability(timing: BroadcastTiming, nowMs: number =
   )
 }
 
-// Why an Expired session was closed, for the supplier's message. No
-// reason column exists — 'Expired' already means "closed automatically"
-// — so this reads it back from the timestamps.
+// Why a session Expired, read back from timestamps (there's no reason column).
 export type SessionExpiryReason = 'not_started' | 'startup_timeout' | 'max_duration' | 'connection_lost'
 
 export function deriveExpiryReason(
@@ -131,13 +112,12 @@ export function deriveExpiryReason(
   const endedAt = toMs(session.ended_at)
 
   if (startedAt === null) {
-    // The Scheduled session's 12-hour start window lapsed.
+    // The 12-hour start window lapsed.
     return 'not_started'
   }
 
   if (broadcastStartedAt === null) {
-    // Sessions expired before broadcast tracking existed ran the old
-    // 60-minute limit from activation.
+    // Pre-tracking sessions: the old 60-minute limit from activation.
     return endedAt !== null && endedAt - startedAt >= BROADCAST_MAX_DURATION_MS ? 'max_duration' : 'startup_timeout'
   }
 

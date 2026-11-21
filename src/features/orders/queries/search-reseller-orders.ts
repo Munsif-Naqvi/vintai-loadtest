@@ -6,22 +6,12 @@ import type { Order } from '../types'
 // A failed query is never reported as "no orders".
 export type ResellerOrdersResult = { ok: true; orders: Order[] } | { ok: false }
 
-// The reseller's own orders for My Orders, newest first, in every status
-// (including Pending and Payment Failed, so a failed payment can be found),
-// with optional status and search filters.
-//
-// Isolation: .eq('buyer_id', buyerId) plus RLS orders_select_buyer. The
-// explicit buyer filter matters because orders_select_supplier also lets
-// a supplier read orders on their listings.
-//
-// Search matches the order number (e.g. "VNT-1042" or just "1042") or the
-// listing title snapshot stored on the order, case-insensitively. Both
-// live on the order row, so no join is needed. The supplier's name is not
-// searchable: orders don't store it, and reaching it through the listing
-// would drop orders whose listing is no longer public.
-//
-// getResellerOrders (dashboard) is separate and still hides Pending and
-// Payment Failed orders.
+// My Orders: newest first, every status (so a failed payment can be found).
+// Explicit buyer_id filter as well as RLS, since orders_select_supplier
+// also lets suppliers read orders. Search matches the order number ("1042"
+// works) or the stored title snapshot; supplier names aren't searchable
+// (not stored, and joining the listing would drop non-public ones). The
+// dashboard's getResellerOrders still hides Pending and Payment Failed.
 export async function searchResellerOrders(
   supabase: SupabaseClient,
   buyerId: string,

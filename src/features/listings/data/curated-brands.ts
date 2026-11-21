@@ -1,23 +1,13 @@
-// The curated brand registry: the brands VintAI features in the homepage
-// brand carousel, offers in the supplier listing form's brand selector,
-// and filters by on /listings?brand=<slug>.
+// Curated brands: the homepage carousel, the listing form's brand selector
+// and /listings?brand=<slug> all read this list. To add a brand, add an
+// entry (and optionally a logo under public/brands/).
 //
-// To add a brand: add one entry below, and (optionally) its logo file
-// under public/brands/. Nothing else needs to change: the carousel, the
-// form selector, the /listings filter and its URL all read this list.
-//
-// Matching (shared by the carousel and the filter, done in the database
-// by public.search_listings(p_brands) and
-// public.curated_brand_availability(), migration
-// 20261019120000_curated_brand_discovery.sql): a listing belongs to a
-// brand when its stored brand, normalized by public.search_normalize()
-// (lower-case, apostrophes dropped, punctuation and spaces removed),
-// equals the brand's name or one of its aliases normalized the same way.
-// So case, apostrophes (’ ' `), spacing and punctuation never need
-// aliases: "Levi's", "Levis", "LEVI’S" and "levi s" are all "Levi's".
-// Aliases are only for genuinely different spellings or names of the same
-// brand. Matching is exact, never a substring, so "Nike / Adidas mix",
-// "Mixed" or "Levi's style" match no single brand.
+// Matching happens in the database (search_listings(p_brands),
+// curated_brand_availability()): a listing's brand matches when, after
+// search_normalize() (lower-case, no apostrophes, punctuation or spaces),
+// it equals the name or an alias. So "Levi's", "LEVI’S" and "levi s" need
+// no aliases; aliases are for genuinely different names. Matching is
+// exact, so "Nike / Adidas mix" or "Levi's style" match no brand.
 
 export interface CuratedBrandLogo {
   // A file under public/, never a remote URL.
@@ -32,8 +22,7 @@ export interface CuratedBrand {
   slug: string
   // Canonical display name; also what the form stores when it's selected.
   name: string
-  // Other spellings or names that mean this brand (see matching above).
-  // Must not overlap another brand's name or aliases.
+  // Other names for this brand; must not overlap another brand's.
   aliases: readonly string[]
   // null: no logo file yet; the carousel shows the name as a wordmark.
   logo: CuratedBrandLogo | null

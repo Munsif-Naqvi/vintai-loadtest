@@ -6,16 +6,10 @@ import { hasPublishedListing } from '@/features/listings/queries/has-published-l
 import type { LiveIngestResult, LiveSessionStartResult } from '../types'
 import { liveSessionTag, PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
-// Shared scheduled-session start for the web Server Action
-// (actions/start-live-session.ts) and the planned mobile route. The
-// caller authenticates first and passes a client acting as that user
-// (cookie or Bearer) plus the validated user.
-//
-// Cloudflare and Postgres can't share a transaction, so: create the
-// Cloudflare live input first (if the session has none), then do one
-// atomic update setting status, started_at and cloudflare_stream_id. If
-// that update fails or matches no rows, delete the new live input
-// (best-effort) so retries don't leave orphans.
+// Scheduled-session start shared by the web action and the mobile route.
+// Cloudflare and Postgres can't share a transaction: create the live input
+// first, then one atomic update (status, started_at, cloudflare_stream_id);
+// if that fails, delete the input (best-effort) so retries leave no orphans.
 
 const GRACE_PERIOD_MS = 12 * 60 * 60 * 1000
 
@@ -49,8 +43,7 @@ export async function startLiveSessionCore(
     }
   }
 
-  // Same go-live gate as goLiveNow; checked before any lookup or
-  // Cloudflare call.
+  // Same go-live gate as goLiveNow, before any Cloudflare call.
   const hasListing = await hasPublishedListing(supabase, user.id)
 
   if (!hasListing) {
@@ -95,8 +88,7 @@ export async function startLiveSessionCore(
   let cloudflareStreamId = session.cloudflare_stream_id
   let ingest: Extract<LiveIngestResult, { success: true }>['ingest']
   let createdNewLiveInput = false
-  // Saved with the session so the watch page never has to ask Cloudflare
-  // for it (see get-public-live-playback-info.ts).
+  // Saved so the watch page never asks Cloudflare.
   let webRtcPlaybackUrl: string | null = null
 
   if (!cloudflareStreamId) {
@@ -126,11 +118,9 @@ export async function startLiveSessionCore(
   const nowIso = now.toISOString()
   const graceWindowStartIso = graceWindowStart.toISOString()
 
-  // Service role: clients can't write status/started_at/
-  // cloudflare_stream_id (a client-chosen stream id would expose another
-  // supplier's ingest credentials). Verification and the go-live gate
-  // were checked above; the WHERE conditions remain the ownership/state
-  // boundary.
+  // Service role: clients can't write these columns (a client-chosen stream
+  // id would expose another supplier's ingest credentials). The WHERE
+  // conditions stay the ownership/state boundary.
   const serviceClient = createServiceRoleClient()
 
   const { data: updated, error: updateError } = await serviceClient
@@ -149,8 +139,7 @@ export async function startLiveSessionCore(
 
   if (updateError || !updated || updated.length === 0) {
     if (createdNewLiveInput && cloudflareStreamId) {
-      // Best-effort orphan cleanup. The caller is told the start failed
-      // either way.
+      // Best-effort orphan cleanup; the start still reports failure.
       try {
         await deleteLiveInput(cloudflareStreamId)
       } catch {
@@ -167,7 +156,6 @@ export async function startLiveSessionCore(
     }
   }
 
-  // Live and upcoming lists on the cached browsing pages changed.
   refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(sessionId))
   return { success: true, sessionId, ingest }
 }

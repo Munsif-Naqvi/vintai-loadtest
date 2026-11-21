@@ -9,22 +9,14 @@ import {
   type RoomState,
 } from '../../../../live-rooms/src/protocol'
 
-// One WebSocket to the session's live room (live-rooms/). The room sends
-// the whole current state on connect and after every event, and the
-// viewer count, so the page never asks the app or the database for
-// updates while watching.
-//
-// - observer: true for the supplier's own screen (not counted).
-// - Reconnects so that a room never gets all its viewers back at once
-//   (Cloudflare restarts rooms now and then, e.g. on every deploy): the
-//   first retry is spread over a window that grows with the room's last
-//   known size, later ones back off further, and the backoff only resets
-//   once a connection has stayed up for a minute. A reconnect gets the
-//   current state in its first message.
-// - "ping" every 30 s keeps idle connections open through proxies; the
-//   room answers without waking up.
-// - Stops for good when the session ends (close code 4000). A full room
-//   (4001) is retried after a minute.
+// One WebSocket to the session's live room, which sends the full state on
+// connect and after every event, so the page never polls while watching.
+// - observer: the supplier's own screen (not counted).
+// - Reconnects are spread so a restarted room (e.g. on deploy) never gets
+//   all its viewers back at once; see reconnectDelay. The first message
+//   after reconnecting has the current state.
+// - "ping" every 30 s keeps idle connections open through proxies.
+// - Stops when the session ends (4000); a full room (4001) retries in a minute.
 
 export type LiveRoomStatus = 'connecting' | 'connected' | 'reconnecting' | 'ended' | 'full' | 'off'
 
@@ -41,17 +33,14 @@ const KEEPALIVE_MS = 30_000
 const RETRY_BASE_MS = 1_000
 const RETRY_MAX_MS = 30_000
 const ROOM_FULL_RETRY_MS = 60_000
-// A connection that stays up this long counts as stable: only then does
-// the backoff start again from the first attempt.
+// Only after this long up does the backoff reset.
 export const STABLE_CONNECTION_MS = 60_000
-// Reconnects one room should take per second, at most, after it restarts.
+// Max reconnects per second one room should take after a restart.
 export const RECONNECTS_PER_SECOND = 500
 
-// Exported for tests. The first retry waits a uniformly random time within
-// a window sized so the room's viewers return at about
-// RECONNECTS_PER_SECOND (at least 1 s, at most 30 s): 400 viewers → 0–1 s,
-// 10,000 → 0–20 s. Later retries double from 2 s (never below that window)
-// to 30 s, ±50%. The load test (loadtest/scenarios/live.mjs) copies this.
+// First retry: uniform within a window sized to RECONNECTS_PER_SECOND
+// (1–30 s; 400 viewers → 0–1 s, 10,000 → 0–20 s). Then doubling from 2 s
+// to 30 s, ±50%. loadtest/scenarios/live.mjs mirrors this.
 export function reconnectDelay(attempt: number, roomSize = 0, random: () => number = Math.random): number {
   const spread = Math.min(RETRY_MAX_MS, Math.max(RETRY_BASE_MS, (roomSize / RECONNECTS_PER_SECOND) * 1000))
   if (attempt === 0) return Math.round(random() * spread)
@@ -136,8 +125,7 @@ export function useLiveRoom(
       socket = new WebSocket(url)
 
       socket.addEventListener('open', () => {
-        // Not reset at once: if the room drops everyone again straight
-        // away, its viewers back off further instead of rushing back.
+        // Delayed reset: if the room drops everyone again, they back off further.
         stableTimer = setTimeout(() => (attempt = 0), STABLE_CONNECTION_MS)
         keepAlive = setInterval(() => {
           if (socket?.readyState === WebSocket.OPEN) socket.send(KEEPALIVE_PING)

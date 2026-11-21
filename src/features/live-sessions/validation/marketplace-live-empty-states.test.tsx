@@ -116,15 +116,14 @@ describe('fetchPublic*Sessions — failure is distinguishable from empty', () =>
     ).toEqual({ ok: false })
   })
 
-  it('upcoming: empty success vs error; the list wrapper still collapses errors to []', async () => {
-    const { fetchPublicUpcomingLiveSessions, getPublicUpcomingLiveSessions } = await actualQueries()
+  it('upcoming: empty success vs error', async () => {
+    const { fetchPublicUpcomingLiveSessions } = await actualQueries()
     expect(await fetchPublicUpcomingLiveSessions(supabaseResolving({ data: [], error: null }))).toEqual({
       ok: true,
       sessions: [],
     })
     const failing = supabaseResolving({ data: null, error: { message: 'boom' } })
     expect(await fetchPublicUpcomingLiveSessions(failing)).toEqual({ ok: false })
-    expect(await getPublicUpcomingLiveSessions(failing)).toEqual([])
   })
 })
 

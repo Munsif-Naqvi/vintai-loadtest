@@ -8,20 +8,16 @@ import type { ListingRating } from "@/features/reviews/types"
 interface ListingGridProps {
   listings: ListingCardData[]
   coverUrlByListingId: Map<string, string>
-  // Opt-in denser auto-fill grid (landing page preview), from `sm` up
-  // only: below that, minmax(190px) fits one card on a phone, so it keeps
-  // the normal 2-up grid.
+  // Opt-in denser auto-fill grid from `sm` up (below that it'd fit one card).
   compact?: boolean
-  // Homepage sections: below `sm` the cards become one horizontally
-  // scrollable row of at most this many (the rest are hidden there); from
-  // `sm` up, the catalogue's normal grid with every card.
+  // Homepage: below `sm`, one scrollable row of at most this many; from
+  // `sm` up, the normal grid.
   mobileCarouselLimit?: number
   // Names the carousel and its controls for assistive tech.
   carouselLabel?: string
   // Listings presented in a live session right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
-  // Card ratings (★ 4.8 (12)) by listing id; listings without reviews
-  // are absent and show no rating.
+  // Ratings by listing id; absent = no reviews.
   ratingByListingId?: ReadonlyMap<string, ListingRating>
   // Carousel only: grid columns from `lg` up (default 4).
   desktopColumns?: 3 | 4
@@ -60,8 +56,7 @@ export function ListingGrid({
   }
 
   if (mobileCarouselLimit !== undefined) {
-    // Cards are ~44% wide on phones so the next one peeks in, signalling
-    // the row scrolls. The row scrolls itself; the page never does.
+    // ~44% wide on phones so the next card peeks in; only the row scrolls.
     return (
       <ListingCarousel
         total={Math.min(listings.length, mobileCarouselLimit)}

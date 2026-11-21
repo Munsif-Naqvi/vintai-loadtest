@@ -41,13 +41,11 @@ function priceLabel(min: number | null, max: number | null): string | null {
 
 interface SearchFilterChipsProps {
   state: ListingSearchUrlState
-  // The filtered supplier's public name, when state.supplierId is set and
-  // the supplier is in the public directory; null shows a generic label.
+  // The filtered supplier's public name; null shows a generic label.
   supplierName?: string | null
   // Lets tests render a panel open; the app starts with all closed.
   defaultOpenPanel?: Panel | null
-  // Curated brands with public listings, for the Brand chip (hidden when
-  // empty and no brand is selected).
+  // Brands with public listings (chip hidden when empty and none selected).
   brands?: Pick<CuratedBrand, 'slug' | 'name'>[]
 }
 
@@ -59,15 +57,10 @@ const PANEL_TITLE: Record<Panel, string> = {
   brand: 'Brand',
 }
 
-// Filters and sort for /listings as one compact chip row: horizontally
-// scrollable on small screens, wrapping on wider ones. Every option is a
-// link to the resulting URL (built by buildSearchHref, which never keeps
-// `page`), so filter changes reset pagination, keep the query, and work
-// with refresh, sharing and back/forward. Below `sm` an open panel is a
-// bottom sheet; from `sm` up it sits under the chips.
-//
-// Brand is a curated-brand filter (?brand=<slug>), matched exactly with the
-// brand's aliases by search_listings(); other brands are found by search.
+// Filters and sort for /listings as one chip row (scrolls on small screens,
+// wraps on wider). Every option links to its URL via buildSearchHref
+// (which drops `page`), so changes reset pagination and work with refresh,
+// sharing and back/forward. Panels are bottom sheets below `sm`.
 export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel = null, brands = [] }: SearchFilterChipsProps) {
   const router = useRouter()
   const id = useId()
@@ -93,8 +86,7 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [openPanel])
 
-  // Labelled from the registry, so a selected brand shows even when it has
-  // no listings right now (and so isn't offered in the panel).
+  // From the registry, so a selected brand shows even with no listings now.
   const activeBrand = getCuratedBrand(state.brand)
 
   function applyPrice(event: FormEvent<HTMLFormElement>) {
@@ -169,8 +161,7 @@ export function SearchFilterChips({ state, supplierName = null, defaultOpenPanel
         className="scrollbar-none relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
         {state.supplierId && (
-          // Only set from a supplier profile's View All; removing it keeps
-          // every other filter, the query and the sort.
+          // Removing it keeps the other filters, the query and the sort.
           <Link
             href={buildSearchHref({ ...state, supplierId: null }, 1)}
             aria-label={`Remove supplier filter: ${supplierName ?? 'selected supplier'}`}

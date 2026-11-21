@@ -43,16 +43,12 @@ type FlowState = 'idle' | 'authorizing' | 'confirming' | 'client_error' | 'decli
 
 const POLL_INTERVAL_MS = 2000
 
-// Manual capture: confirmPayment() succeeding only means the payment is
-// authorized, not paid. The webhook claims inventory and captures. Paid /
-// Payment Failed are only ever shown from polling orders.status.
-//
-// A real decline is final for this order: Stripe sends
-// payment_intent.payment_failed and the webhook marks it Payment Failed,
-// so a retry on the same PaymentIntent could never be captured (the
-// webhook would cancel it). After a decline the form is replaced and the
-// final status is polled; only errors with no payment attempt (e.g. an
-// incomplete card number) leave the form open to try again.
+// Manual capture: confirmPayment() succeeding only means authorized; the
+// webhook claims stock and captures, and Paid / Payment Failed come only
+// from polling orders.status. A real decline is final for this order (the
+// webhook would cancel a retry), so the form is replaced and the status
+// polled; only errors with no payment attempt (e.g. an incomplete card
+// number) leave the form open.
 function PaymentForm({
   orderId,
   onResolved,
@@ -125,8 +121,7 @@ function PaymentForm({
       return
     }
 
-    // Authorized (status 'requires_capture' is expected), not paid yet:
-    // poll the backend for the real outcome.
+    // Authorized ('requires_capture'), not paid: poll for the real outcome.
     void paymentIntent
     setFlowState('confirming')
   }
@@ -191,9 +186,8 @@ function PaymentForm({
     </div>
   )
 }
-// True when Stripe actually attempted the payment and it failed (card
-// declined, 3DS failed), which means payment_intent.payment_failed is sent
-// for this PaymentIntent.
+// Stripe attempted the payment and it failed (decline, 3DS), so
+// payment_intent.payment_failed will be sent.
 export function isFailedPaymentAttempt(error: StripeError): boolean {
   return error.type === 'card_error' || Boolean(error.payment_intent?.last_payment_error)
 }

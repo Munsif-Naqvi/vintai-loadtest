@@ -13,7 +13,7 @@ import { liveRoomSocketUrl } from '@/lib/live-rooms/client'
 import { deriveExpiryReason, type SessionExpiryReason } from '@/features/live-sessions/broadcast-lifecycle'
 
 // Why an Expired session closed — read back from its timestamps, since
-// 'Expired' already means "closed automatically" (2026-10-12).
+// 'Expired' already means "closed automatically".
 const EXPIRY_MESSAGES: Record<SessionExpiryReason, { title: string; body: string }> = {
   startup_timeout: {
     title: 'Startup window expired',

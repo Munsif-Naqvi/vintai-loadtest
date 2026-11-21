@@ -2,10 +2,9 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
-// Shared plumbing for the /api/mobile/* route handlers (docs/mobile/
-// api-contract.md § Conventions). Routes stay thin: authenticate (Bearer),
-// validate the path/body shape, call a shared core, and serialize an
-// allowlisted response. Business rules live only in the cores and RPCs.
+// Plumbing for /api/mobile/* (docs/mobile/api-contract.md). Routes stay
+// thin: Bearer auth, shape validation, a shared core, an allowlisted
+// response. Business rules live only in the cores and RPCs.
 
 export type MobileErrorCode = 'invalid' | 'forbidden' | 'not_found' | 'conflict' | 'internal' | 'upstream'
 
@@ -34,9 +33,8 @@ export function mobileError(
   return mobileJson({ error: { code, message }, ...extra }, STATUS[code])
 }
 
-// A core failure message -> status table. Cores return the existing web
-// error strings rather than codes, so each route lists the ones it can
-// get; anything unlisted falls back to the route's stated default.
+// Cores return the web error strings, not codes; each route maps the ones
+// it can get, and anything else gets the route's default status.
 export type ErrorTable = ReadonlyArray<readonly [string | RegExp, MobileErrorCode]>
 
 export function errorFromMessage(message: string, table: ErrorTable, fallback: MobileErrorCode): NextResponse {
@@ -81,8 +79,7 @@ export async function readJsonObject(
   return { ok: true, body: body as Record<string, unknown> }
 }
 
-// Anon-key client for the one public route (playback): the same access a
-// signed-out web visitor has, scoped by public RLS.
+// Anon client for the one public route (playback), scoped by public RLS.
 export function createAnonClient(): SupabaseClient {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

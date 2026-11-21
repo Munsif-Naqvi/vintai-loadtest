@@ -17,9 +17,8 @@ interface BroadcastStartupCountdownProps {
   onTimingUpdate: (state: StartupTimingState) => void
 }
 
-// "Continue without extending" only hides the prompt — it never touches the
-// deadline. Remembered per session in sessionStorage (a per-tab
-// convenience, not lifecycle state) so a refresh doesn't reopen it.
+// "Continue without extending" only hides the prompt, never the deadline.
+// Remembered per tab in sessionStorage so a refresh doesn't reopen it.
 const dismissedKey = (sessionId: string) => `vintai:startup-extension-dismissed:${sessionId}`
 const dismissListeners = new Set<() => void>()
 
@@ -35,8 +34,7 @@ function writeDismissed(sessionId: string) {
   try {
     window.sessionStorage.setItem(dismissedKey(sessionId), '1')
   } catch {
-    // Storage unavailable (private mode etc.): the in-memory flag below
-    // still hides the prompt for this page view.
+    // Storage unavailable (e.g. private mode): the in-memory flag still hides it.
   }
   dismissListeners.forEach((listener) => listener())
 }
@@ -50,14 +48,10 @@ function subscribeDismissed(listener: () => void) {
   }
 }
 
-// Startup deadline (2026-10-12): 3 minutes from activation to start
-// broadcasting, extendable once by 2 minutes. The deadline itself is
-// enforced by the database (expire_overdue_live_sessions(),
-// extend_broadcast_startup()); this component shows it, offers the
-// extension at 30 seconds remaining, and asks the server to re-check when
-// it reaches zero. The prompt appears whenever the authoritative remaining
-// time is at or under 30 seconds — including straight after a refresh —
-// unless the extension has been used or the supplier dismissed it.
+// 3 minutes from activation to start broadcasting, extendable once by 2.
+// The database enforces the deadline; this shows it, offers the extension
+// at 30 s remaining (also straight after a refresh) unless used or
+// dismissed, and asks the server to re-check at zero.
 export function BroadcastStartupCountdown({
   sessionId,
   deadlineMs,
@@ -77,9 +71,8 @@ export function BroadcastStartupCountdown({
   )
   const [dismissedThisView, setDismissedThisView] = useState(false)
   const isDismissed = storedDismissal || dismissedThisView
-  // The prompt is only rendered once hydrated: the server can't see the
-  // stored dismissal (it would flash back open on refresh), and a button
-  // rendered before hydration would ignore clicks.
+  // Render the prompt only once hydrated: the server can't see the stored
+  // dismissal, and a pre-hydration button would ignore clicks.
   const isHydrated = useSyncExternalStore(noopSubscribe, () => true, () => false)
 
   const [isExtending, startExtending] = useTransition()

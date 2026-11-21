@@ -50,8 +50,7 @@ type FlowStep = 'shipping' | 'payment'
 const NATIVE_FIELD_CLASS =
   'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-sm'
 
-// How long the buyer can pause on an invalid phone number before it's
-// shown as an error.
+// Pause before an invalid phone number is shown as an error.
 const PHONE_PAUSE_MS = 1000
 
 // Shipping then payment on one page: initiatePurchase returns
@@ -82,8 +81,7 @@ export function CheckoutFlow({
   const [paymentOutcome, setPaymentOutcome] = useState<'Paid' | 'Payment Failed' | null>(null)
   // Instant feedback only; shippingSchema on the server is authoritative.
   const [phoneError, setPhoneError] = useState<string | null>(null)
-  // Set once an error has been shown; from then on the phone is checked on
-  // every keystroke, so a fix turns it valid and a new mistake turns it red.
+  // After the first error, check on every keystroke.
   const [phoneCheckedLive, setPhoneCheckedLive] = useState(false)
   const [orderInfo, setOrderInfo] = useState<{ orderId: string; clientSecret: string } | null>(
     null
@@ -103,8 +101,6 @@ export function CheckoutFlow({
     setPhoneCheckedLive(false)
   }
 
-  // An invalid number left untouched for a moment is shown as an error
-  // without the buyer having to leave the field.
   useEffect(() => {
     if (phoneCheckedLive || !shipping.phone || !shipping.country) {
       return
@@ -119,10 +115,8 @@ export function CheckoutFlow({
     return () => clearTimeout(timer)
   }, [shipping.phone, shipping.country, phoneCheckedLive])
 
-  // Valid shows straight away; invalid waits until the number is clearly
-  // wrong, the buyer pauses (see the effect below) or leaves the field, so
-  // nobody is shown red while still typing. Local hint only; the server
-  // validates again.
+  // Valid shows at once; invalid waits for a clear mistake, a pause or
+  // blur, so nobody sees red mid-typing. The server validates again.
   function showPhoneError() {
     setPhoneError(getPhoneValidationErrorMessage(shipping.country))
     setPhoneCheckedLive(true)
@@ -287,9 +281,8 @@ export function CheckoutFlow({
             <span className="border-input bg-muted text-muted-foreground flex h-8 items-center rounded-lg border px-2.5 text-sm">
               {shipping.country ? displayCallingCode(shipping.country) || '+--' : '+--'}
             </span>
-            {/* Valid is a check mark plus a success border, so it reads
-                differently from the focus outline and doesn't rely on
-                colour alone. Invalid uses Input's aria-invalid styling. */}
+            {/* Valid: check mark + success border (not colour alone, and
+                distinct from focus). Invalid uses aria-invalid styling. */}
             <div className="relative flex-1">
               <Input
                 id="phone"

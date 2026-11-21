@@ -9,17 +9,10 @@ export const DESELECT_FAILED_MESSAGE = 'This listing could not be removed from y
 
 type Ctx = { supabase: SupabaseClient; user: { id: string } }
 
-// Shared "upcoming listings" changes for the web Server Actions
-// (actions/select-listing-for-live-session.ts) and the mobile routes
-// (/api/mobile/live-sessions/:id/upcoming/:listingId). The caller
-// authenticates first and passes a client acting as that user.
-//
-// RLS is the real check (live_session_selected_listings_insert_own:
-// session and listing ownership, listing Published or OutOfStock;
-// ..._delete_own: ownership). After a change, the session's live room is
-// told so viewers' upcoming lists update. Mobile must change the
-// selection through this, never the table directly: viewers would not be
-// told.
+// Upcoming-list changes shared by the web actions and the mobile routes.
+// RLS is the real check (session and listing ownership; listing Published
+// or OutOfStock). The live room is told after each change; mobile must use
+// this, not the table, or viewers aren't told.
 export async function selectListingCore({ supabase }: Ctx, liveSessionId: string, listingId: string): Promise<SelectListingResult> {
   const { error } = await supabase
     .from('live_session_selected_listings')
@@ -38,8 +31,7 @@ export async function selectListingCore({ supabase }: Ctx, liveSessionId: string
   return { success: true }
 }
 
-// Removing a listing that isn't selected (or isn't yours) is not an
-// error: RLS simply matches no row.
+// Removing something not selected (or not yours) isn't an error: no row matches.
 export async function deselectListingCore({ supabase }: Ctx, liveSessionId: string, listingId: string): Promise<SelectListingResult> {
   const { error } = await supabase
     .from('live_session_selected_listings')

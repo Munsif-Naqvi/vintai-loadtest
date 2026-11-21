@@ -1,21 +1,11 @@
-// Live-session load test: suppliers broadcasting and viewers watching.
-// No video is sent or played: video goes from Cloudflare to the browser
-// and never touches our servers. Everything else a live session does to
-// the app, Supabase and the live rooms is reproduced as the real code does:
+// Live-session load test. No video (it never touches our servers); every
+// other request a session makes is reproduced:
+//   supplier  heartbeat every 15s, switches item every --present-every s via
+//             the real presentListing action, ends via the real end route
+//   viewer    loads the watch page, then holds one live-room WebSocket with
+//             the page's keep-alive and reconnect behaviour
 //
-//   supplier  heartbeat to /api/live-sessions/:id/broadcast-heartbeat every 15s;
-//             switches the presented item every --present-every seconds
-//             through the real presentListing action, which saves it and
-//             publishes it to the session's live room; ends the session
-//             through the real end route (which tells the room)
-//   viewer    loads the watch page once, then holds one WebSocket to the
-//             session's live room (LOADTEST_ROOMS_URL), with the page's
-//             keep-alive ping and reconnect behaviour. Like the real page,
-//             it calls nothing else while watching.
-//
-// Run the two roles in separate processes (and viewers across several
-// processes or machines once you go past ~2,000 viewers per process):
-//
+// Run roles in separate processes (split viewers past ~2,000 per process):
 //   node loadtest/scenarios/live.mjs --role suppliers --suppliers 100 --duration 1800
 //   node loadtest/scenarios/live.mjs --role viewers --viewers 2000 --ramp 600 --duration 1800
 import crypto from 'node:crypto'
@@ -58,11 +48,8 @@ const SUPPLIER_HEARTBEAT_MS = 15_000 // BROADCAST_HEARTBEAT_INTERVAL_MS
 const KEEPALIVE_MS = 30_000
 const CLOSE_SESSION_ENDED = 4000
 const CLOSE_ROOM_FULL = 4001
-// Same reconnect rules as the watch page (hooks/use-live-room.ts,
-// reconnectDelay): the first retry spread over a window that grows with the
-// room's size (~500 reconnects/s per room, 1–30 s), later ones doubling
-// from 2 s to 30 s ±50%, and the backoff reset only after a connection has
-// stayed up for a minute.
+// Mirrors use-live-room.ts reconnectDelay: first retry spread by room size
+// (1–30 s), then doubling 2–30 s ±50%; backoff resets after a minute up.
 const STABLE_CONNECTION_MS = 60_000
 const reconnectDelay = (attempt, roomSize = 0) => {
   const spread = Math.min(30_000, Math.max(1_000, (roomSize / 500) * 1000))
@@ -118,10 +105,8 @@ async function runSuppliers() {
       const own = listings[supplier.id] || []
       if (!own.length) fail(`Supplier ${supplier.email} has no listings. Re-run seed.mjs.`)
 
-      // Go live. Done with the service role so no Cloudflare live input is
-      // created. Like the app's go-live, it saves the playback URL with the
-      // session, so watch pages don't call Cloudflare (the mock counts any
-      // that still do).
+      // Go live via the service role (no Cloudflare input). Saves the
+      // playback URL like the app, so watch pages don't call Cloudflare.
       const now = new Date().toISOString()
       const streamId = crypto.randomBytes(16).toString('hex')
       const { data: session, error } = await metrics.time('supplier: go live (db insert)', async () => {
@@ -194,8 +179,7 @@ async function runSuppliers() {
       }
 
       if (active) {
-        // The real end path (shared with the web action): ends it in the
-        // database and tells the room, which disconnects its viewers.
+        // Real end path: ends in the DB and tells the room.
         await metrics
           .time('supplier: end session', async () => {
             const r = await fetch(`${appUrl}/api/mobile/live-sessions/${session.id}/end`, {
@@ -338,9 +322,8 @@ async function runViewers() {
         }
         reconnects++
         metrics.count(`room: disconnected (${event.code})`)
-        // Which room, and how big it was: tells a room restart (all of one
-        // session's viewers at once) from a network blip (spread across
-        // sessions).
+        // Room + size: a room restart drops one session's viewers together;
+        // a network blip spreads across sessions.
         drops.push({ t: Math.round((Date.now() - testStartedMs) / 1000), sessionId, code: event.code, roomSize, wasConnected: !first })
         viewer.retry = setTimeout(open, event.code === CLOSE_ROOM_FULL ? 60_000 + reconnectDelay(0, roomSize) : reconnectDelay(attempt++, roomSize))
       })
@@ -357,9 +340,8 @@ async function runViewers() {
     v.socket?.close(1000, 'test over')
   }
 
-  // Did every viewer get every item switch made while it was watching, and
-  // how long after the switch was saved? (presentations.created_at is when
-  // the supplier's switch reached the database.)
+  // Did each viewer get every switch made while watching, and how fast?
+  // (presentations.created_at = when the switch reached the database.)
   const endedAt = Date.now()
   const presentations = []
   for (const ids of chunk(sessionIds, 100)) {
@@ -379,9 +361,8 @@ async function runViewers() {
     if (!v.subscribedAt) continue
     for (const p of bySession.get(v.sessionId) || []) {
       const seenAt = v.received.get(p.id)
-      // Only switches made while this viewer was already watching: one made
-      // before it joined arrives in its first message, and the gap would
-      // measure when the viewer joined, not how fast the room delivered.
+      // Only switches after the viewer joined; earlier ones arrive in its
+      // first message and would measure join time, not delivery.
       if (seenAt && p.at > v.subscribedAt) metrics.sample('room: item switch delivery', Math.max(0, seenAt - p.at))
       if (p.at > v.subscribedAt + 2000 && p.at < endedAt - 5000) {
         expected++
@@ -415,10 +396,8 @@ async function runViewers() {
   })
 }
 
-// Groups drops into 10-second windows: how many, from how many sessions,
-// and the biggest share from one session. "One session, most of its
-// viewers" = that room restarted; "many sessions" = something between this
-// machine and Cloudflare.
+// Drops per 10 s window. Mostly one session = that room restarted; many
+// sessions = the network between here and Cloudflare.
 function summarizeDrops(drops) {
   const windows = new Map()
   for (const d of drops) {

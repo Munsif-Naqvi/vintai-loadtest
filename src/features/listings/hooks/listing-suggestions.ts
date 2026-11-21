@@ -9,11 +9,9 @@ export const SUGGEST_DEBOUNCE_MS = 250
 export type SuggestState =
   // Query shorter than 2 characters: nothing requested, nothing shown.
   | { status: 'idle' }
-  // A request is scheduled or in flight. The previous suggestions are kept
-  // (when there were any) so the list doesn't flicker while typing.
+  // Previous suggestions are kept while loading so the list doesn't flicker.
   | { status: 'loading'; query: string; suggestions: ListingSuggestion[] }
-  // The latest request finished; `suggestions` may be empty. With scope
-  // 'alternatives' they are near-misses, to be labelled as such.
+  // May be empty. 'alternatives' are near-misses, labelled as such.
   | {
       status: 'ready'
       query: string
@@ -40,14 +38,10 @@ interface ControllerOptions {
   clearTimer?: (handle: unknown) => void
 }
 
-// Debounced, abortable suggestion fetching, independent of React so it can
-// be unit-tested with fake timers.
-//   * Requests start SUGGEST_DEBOUNCE_MS after the last keystroke, and only
-//     for queries of 2+ characters (after trimming).
-//   * Each new request aborts the previous one, and every response is
-//     checked against a sequence number, so a slow, older response can never
-//     replace a newer one (even if the fetch ignores the abort).
-//   * Re-requesting the query that is already shown is a no-op.
+// Debounced, abortable fetching, framework-free so it can be tested with
+// fake timers. Starts SUGGEST_DEBOUNCE_MS after typing, for 2+ characters;
+// each request aborts the last, and a sequence number stops a slow older
+// response from replacing a newer one. Re-requesting the shown query is a no-op.
 export function createSuggestController({
   fetchSuggestions,
   onChange,
@@ -124,8 +118,7 @@ export function createSuggestController({
   }
 }
 
-// GET /api/listings/suggest. Any non-2xx response or malformed body is an
-// error (shown as such), never an empty list.
+// Any non-2xx or malformed body is an error, never an empty list.
 export const fetchListingSuggestions: FetchSuggestions = async (query, signal) => {
   const response = await fetch(`/api/listings/suggest?q=${encodeURIComponent(query)}`, {
     signal,
@@ -160,10 +153,8 @@ export function useListingSuggestions(fetchSuggestions: FetchSuggestions = fetch
   }
 }
 
-// ---- Keyboard model for the combobox ----
-//
-// Options are the suggestions followed by one "Search all listings" option.
-// activeIndex -1 means focus is in the input with no option highlighted.
+// Combobox keys. Options = suggestions + "Search all listings"; -1 means the
+// input has focus with nothing highlighted.
 
 export function nextActiveIndex(key: 'ArrowDown' | 'ArrowUp' | 'Home' | 'End', activeIndex: number, optionCount: number): number {
   if (optionCount === 0) return -1
@@ -181,8 +172,7 @@ export function nextActiveIndex(key: 'ArrowDown' | 'ArrowUp' | 'Home' | 'End', a
 
 export type EnterAction = { type: 'open_listing'; listingId: string } | { type: 'search_all' }
 
-// Enter on a highlighted suggestion opens it; Enter anywhere else (no
-// highlight, or the "Search all listings" option) runs the full search.
+// Enter opens a highlighted suggestion; otherwise it runs the full search.
 export function resolveEnter(activeIndex: number, suggestions: ListingSuggestion[]): EnterAction {
   const suggestion = activeIndex >= 0 ? suggestions[activeIndex] : undefined
   return suggestion ? { type: 'open_listing', listingId: suggestion.id } : { type: 'search_all' }

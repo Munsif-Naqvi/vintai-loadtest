@@ -3,21 +3,12 @@ import { deleteLiveInput } from '@/lib/cloudflare/stream'
 import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 import { liveSessionTag, PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
-// Shared overdue-expiry logic for the web Server Action
-// (actions/expire-live-session.ts) and the planned mobile route. The
-// caller authenticates first and passes a client acting as that user
-// (cookie or Bearer).
-//
-// No role or ownership check, on purpose: expire_overdue_live_sessions()
-// (SECURITY DEFINER) only expires a Live session that is already past a
-// deadline by the database clock (startup window, 60 minutes, or the
-// 105-second heartbeat gap), so a wrong client clock or another caller
-// changes nothing. The cron sweep may get there first; only the call
-// whose UPDATE matches runs the cascade below.
-//
-// Same cascade as ending a session: RPC, then viewer broadcast, then
-// best-effort Cloudflare cleanup. Neither of the last two can undo the
-// Expired state; their failures are logged.
+// Overdue expiry shared by the web action and the mobile route. No role or
+// ownership check on purpose: expire_overdue_live_sessions() only expires a
+// session already past a deadline by the DB clock, so a wrong clock or
+// caller changes nothing. Whichever call (or the cron sweep) matches runs
+// the cascade: RPC, viewer broadcast, best-effort Cloudflare cleanup;
+// failures in the last two are logged.
 
 export type ExpireLiveSessionResult = { expired: boolean }
 
@@ -66,7 +57,6 @@ export async function expireLiveSessionCore(
     }
   }
 
-  // Live and upcoming lists on the cached browsing pages changed.
   refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(sessionId))
   return { expired: true }
 }

@@ -1,28 +1,17 @@
-// The live-room contract, shared by the Worker and the Next.js app.
-// Plain TypeScript, no Workers or Next types, so both sides can import it.
-//
-// One room per live session (a Durable Object named by the session id).
-// The app tells the room once when something happens; the room keeps the
-// latest state and sends it to every connected viewer.
-//
-// The room does not interpret item, upcoming-list or grading contents: it
-// stores and relays whatever JSON the app sends, so the watch page and the
-// app agree on those shapes without the Worker changing.
+// The live-room contract, shared by the Worker and the Next.js app (plain
+// TypeScript so both can import it). One Durable Object per live session:
+// the app reports each change once, the room keeps the latest state and
+// pushes it to viewers. The room relays item/upcoming/grading JSON without
+// interpreting it, so those shapes can change without touching the Worker.
 
 export const ROOM_PROTOCOL_VERSION = 1
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
 // ---------------------------------------------------------------- app → room
-//
-// POST /rooms/:sessionId/events
-//   Authorization: Bearer <ROOM_PUBLISH_SECRET>
-//   Content-Type: application/json
-//   body: RoomEvent
-//
-// `at` is when the change happened in the database (an ISO timestamp, e.g.
-// the presentation's started_at). Events can arrive out of order when two
-// happen close together; the room keeps whichever is newest per field.
+// POST /rooms/:sessionId/events, Authorization: Bearer <ROOM_PUBLISH_SECRET>,
+// JSON body: RoomEvent. `at` is the DB time of the change; events can
+// arrive out of order, so the room keeps the newest per field.
 export type RoomEvent =
   | {
       type: 'presentation'
@@ -49,14 +38,9 @@ export interface PublishResult {
 }
 
 // ---------------------------------------------------------------- room → viewer
-//
-// GET /rooms/:sessionId (WebSocket). Add ?observer=1 for a connection that
-// receives everything but is not counted as a viewer (the supplier's own
-// screen).
-//
-// Viewers only listen. A viewer may send the text "ping" to keep the
-// connection alive; the room answers "pong" without waking up. Anything
-// else closes the connection.
+// GET /rooms/:sessionId (WebSocket); ?observer=1 receives everything without
+// counting as a viewer (the supplier's screen). Viewers only listen: "ping"
+// gets "pong" without waking the room, anything else closes the connection.
 
 export interface RoomState {
   presentation: Json
@@ -68,8 +52,7 @@ export interface RoomState {
 export type RoomMessage =
   // First message on every connection: everything needed to render.
   | { type: 'snapshot'; protocol: number; version: number; state: RoomState; viewerCount: number }
-  // After every event: the whole state again (it is small), so a client
-  // never has to patch or worry about a missed message.
+  // After every event: the whole (small) state, so a missed message never matters.
   | { type: 'update'; version: number; state: RoomState; viewerCount: number }
   // Viewer count alone, at most once a minute and only when it changed.
   | { type: 'count'; viewerCount: number }
@@ -80,8 +63,7 @@ export interface RoomCount {
   ended: boolean
 }
 
-// POST /counts { sessionIds } → RoomCounts: many rooms at once, for the
-// discovery cards (server-side, cached by the app).
+// POST /counts { sessionIds } → RoomCounts, for the discovery cards.
 export const MAX_COUNTS_PER_REQUEST = 100
 export interface RoomCounts {
   counts: Record<string, number>
@@ -95,12 +77,10 @@ export const CLOSE_VIEWERS_ONLY_LISTEN = 4002
 export const KEEPALIVE_PING = 'ping'
 export const KEEPALIVE_PONG = 'pong'
 
-// Live session ids are Postgres UUIDs; anything else is rejected before a
-// room is ever created for it.
+// Session ids are UUIDs; anything else is rejected before a room exists.
 export const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-// Largest event body the room accepts. Item details plus an upcoming list
-// are a few KB; this leaves ample room and stops abuse.
+// Item details plus an upcoming list are a few KB; this caps abuse.
 export const MAX_EVENT_BYTES = 64 * 1024
 
 function isJson(value: unknown, depth = 0): value is Json {

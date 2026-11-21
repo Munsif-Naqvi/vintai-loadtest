@@ -43,7 +43,6 @@ vi.mock('@/features/suppliers/queries/search-suppliers', () => ({ getPublicSuppl
 vi.mock('@/features/auth/server/get-current-user-profile', () => ({ getCurrentUserProfile: mocks.profile }))
 vi.mock('@/features/live-sessions/queries/get-public-live-sessions', () => ({
   getPublicLiveSessions: mocks.liveSessions,
-  getPublicUpcomingLiveSessions: mocks.upcomingSessions,
   // /live reads the result-shaped versions (through the shared cache):
   // unless a test sets fetchLiveSessions, they return the list mocks.
   fetchPublicLiveSessions: async (...args: unknown[]) =>

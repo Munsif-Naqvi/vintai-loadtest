@@ -62,8 +62,8 @@ export interface PublicListing {
   supplier_display_name: string | null
 }
 
-// The fields a listing card displays. Both PublicListing and
-// ListingSearchItem satisfy it, so search results reuse the same card.
+// Satisfied by both PublicListing and ListingSearchItem, so search results
+// reuse the listing card.
 export type ListingCardData = Pick<
   PublicListing,
   | 'id'
@@ -83,9 +83,7 @@ export interface PublicListingCover {
   storage_path: string
 }
 
-// One listing search hit, as returned by public.search_listings().
-// Only public fields; matchTier is 3 strong / 2 full-text / 1 typo, or 0
-// when there was no query (filter-only browse).
+// matchTier: 3 strong, 2 full-text, 1 typo, 0 no query (filter-only browse).
 export interface ListingSearchItem {
   id: string
   title: string
@@ -102,13 +100,9 @@ export interface ListingSearchItem {
   relevance: number
 }
 
-// How search read the query (null when there was no query).
-//   brand            the recognized brand, as written on a listing (e.g.
-//                    "Levi's"); null if none was recognized
-//   brandAmbiguous   two different brands were named, so none was assumed
-//   terms            the non-brand words, normalized
-//   relaxedTerms     alternatives only: the words alternatives match
-//   unmatchedTerms   alternatives only: words that matched no listing
+// How search read the query (null with no query). brandAmbiguous: two
+// brands were named, so none was assumed. relaxedTerms/unmatchedTerms are
+// set for alternatives only.
 export interface SearchInterpretation {
   brand: string | null
   brandAmbiguous: boolean
@@ -119,48 +113,38 @@ export interface SearchInterpretation {
 
 export interface ListingSearchPage {
   items: ListingSearchItem[]
-  // Matches for the query + filters across all pages (known even when the
-  // requested page is past the end).
+  // Across all pages (known even past the last page).
   total: number
   limit: number
   offset: number
-  // 'direct' matches satisfy the whole query; 'alternatives' are
-  // near-misses and must never be presented as direct matches.
+  // 'alternatives' are near-misses: never present them as direct matches.
   scope: 'direct' | 'alternatives'
   interpretation: SearchInterpretation | null
 }
 
-// A failed search is never reported as zero matches: callers must handle
-// `ok: false` (e.g. show an error state) separately from an empty page.
-//   invalid_input  the input failed validation; the database was not called
-//   unavailable    the database call failed or returned an unexpected shape
+// A failure is never reported as zero matches. invalid_input: the DB wasn't
+// called; unavailable: the call failed or returned an unexpected shape.
 export type ListingSearchResult =
   | { ok: true; data: ListingSearchPage }
   | { ok: false; error: 'invalid_input' | 'unavailable' }
 
-// One autocomplete suggestion, as GET /api/listings/suggest returns it:
-// the minimum needed to show the option and open the listing.
 export type ListingSuggestion = Pick<ListingSearchItem, 'id' | 'title' | 'brand' | 'category' | 'price' | 'status'>
 
-// GET /api/listings/suggest response. `scope` says whether the suggestions
-// match the whole query or are alternatives (only when nothing matches the
-// whole query); alternatives carry the interpretation used to label them.
+// `scope` 'alternatives' only when nothing matches the whole query; they
+// carry the interpretation used to label them.
 export interface ListingSuggestionsResponse {
   suggestions: ListingSuggestion[]
   scope: 'direct' | 'alternatives'
   interpretation: SearchInterpretation | null
 }
 
-// One "similar item", as returned by public.similar_listings(): the same
-// public fields as a search hit, with the similarity score in place of
-// the search match fields.
+// A similar_listings() hit: search-hit fields with a similarity score.
 export type SimilarListingItem = Omit<ListingSearchItem, 'match_tier' | 'relevance'> & {
   similarity: number
 }
 
 export interface SimilarListingsPage {
-  // The listing the results are similar to; null when the requested id is
-  // missing, malformed or not a public listing (then items is empty).
+  // null when the id is missing, malformed or not public (items is empty).
   reference: { id: string; title: string } | null
   items: SimilarListingItem[]
   // Qualifying matches across all pages.

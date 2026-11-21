@@ -95,6 +95,7 @@ Exactly two, chosen once at signup, **permanently fixed** — an account is neve
 3. **Don't fabricate missing data.** If a design or request implies data the current queries don't provide (e.g. a supplier's business name on a public listing, live-session status on the marketplace grid), report the gap — don't invent a join or a placeholder value silently.
 4. **Preserve domain/business logic during UI work.** A visual migration should not change an action, query, RPC, or state machine unless the change is genuinely required and explicitly called out.
 5. **Flag conflicts, don't silently resolve them toward the design.** Where a wireframe or request contradicts actual domain behavior, the domain wins — adapt the design, explain why, and let the human confirm.
+6. **Comments explain why, briefly.** Write a comment only for what the code can't say: a non-obvious reason, a security/RLS boundary, a race or ordering constraint, a third-party quirk, or a workaround. Keep it to 1–2 lines; go longer only for a real gotcha. Never record history in comments (milestones, refinement or stage numbers, dates, "previously…", "unchanged from before") — that belongs in commits and `/docs`. Don't restate what the code or a type already says.
 
 ## Further Documentation
 

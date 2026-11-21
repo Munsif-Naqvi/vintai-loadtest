@@ -8,11 +8,8 @@ export type PublicSessionsResult<T> = { ok: true; sessions: T[] } | { ok: false 
 export interface PublicLiveSessionSummary {
   id: string
   title: string
-  // 2026-10-12: a Live session status alone doesn't mean video is up.
-  // Only sessions inside their startup window ('starting_soon'), actively
-  // broadcasting ('live'), or inside their reconnection window
-  // ('reconnecting') are returned; anything else is left out even before
-  // the expiry sweep has caught up with it.
+  // A Live status alone doesn't mean video is up: only starting_soon, live
+  // and reconnecting sessions are returned, even before the sweep catches up.
   availability: Exclude<BuyerBroadcastAvailability, 'unavailable'>
 }
 
@@ -70,12 +67,4 @@ export async function fetchPublicUpcomingLiveSessions(
   }
 
   return { ok: true, sessions: data as PublicUpcomingLiveSessionSummary[] }
-}
-
-// Same read, with a failed query collapsed to an empty list.
-export async function getPublicUpcomingLiveSessions(
-  supabase: SupabaseClient
-): Promise<PublicUpcomingLiveSessionSummary[]> {
-  const result = await fetchPublicUpcomingLiveSessions(supabase)
-  return result.ok ? result.sessions : []
 }

@@ -11,14 +11,10 @@ interface CheckoutPageProps {
   params: Promise<{ orderId: string }>
 }
 
-// Resume/reload page for an existing order. The client secret is
-// re-fetched from Stripe on each load (it's stable per PaymentIntent),
-// so refreshing never creates a new PaymentIntent or order.
-//
-// getResumablePayment() is buyer-only (an explicit buyer_id filter, not
-// RLS, which also lets the listing's supplier read the order) and only
-// returns a client secret for a payable PaymentIntent that matches the
-// order. This page is dynamic (cookie auth), so it is never cached.
+// Resume/reload for an existing order. The client secret is re-fetched each
+// load (stable per PaymentIntent), so refreshing never creates a new one.
+// getResumablePayment() is buyer-only and returns a secret only for a
+// matching, payable PaymentIntent. Dynamic (cookie auth): never cached.
 export default async function CheckoutPage({ params }: CheckoutPageProps) {
   const { orderId } = await params
   const supabase = await createClient()
@@ -49,10 +45,8 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
 
   const { payment, summary } = result
 
-  // Already resolved: show the outcome without mounting Stripe Elements. A
-  // failed payment attempt shows as Payment Failed straight away; the
-  // webhook marks the order so shortly after, and the buyer starts a new
-  // checkout either way.
+  // Resolved: show the outcome without Stripe Elements. A failed attempt
+  // shows as Payment Failed at once (the webhook follows shortly).
   if (
     payment.orderStatus === 'Paid' ||
     payment.orderStatus === 'Payment Failed' ||
@@ -86,8 +80,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
     )
   }
 
-  // Pending, but the payment is already authorized or settling: nothing to
-  // pay; the webhook decides the outcome.
+  // Authorized or settling: nothing to pay; the webhook decides.
   if (!payment.resumable || !payment.clientSecret) {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4">

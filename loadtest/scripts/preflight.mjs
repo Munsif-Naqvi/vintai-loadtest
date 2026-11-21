@@ -1,11 +1,7 @@
-// Run before every test session. Catches the setup problems that make a
-// load test measure the wrong thing:
-//   - the app is the dev server (npm run dev) or a different build than
-//     out/actions.json came from → every server action answers 404
-//   - this machine is far from the Supabase region → every query pays the
-//     distance, and the results measure the internet, not the app (checked
-//     by TCP connect time, which is pure network distance)
-//   - this machine's clock is off → realtime delivery times are wrong
+// Run before every test session. Catches setups that measure the wrong thing:
+//   - a dev server or a different build than out/actions.json → actions 404
+//   - far from the Supabase region (TCP connect time) → measures the internet
+//   - a skewed clock → realtime delivery times are wrong
 //
 //   node loadtest/scripts/preflight.mjs
 import crypto from 'node:crypto'
@@ -30,8 +26,7 @@ const timings = []
 let skewMs = null
 for (let i = 0; i < 7; i++) {
   const t0 = performance.now()
-  // A public read any signed-out visitor can make (live_sessions_select_public):
-  // proves the URL and anon key, and that the schema is there.
+  // A public anon read: proves the URL, key and schema.
   const res = await fetch(`${env.supabaseUrl}/rest/v1/live_sessions?select=id&limit=1`, {
     headers: { apikey: env.anonKey, authorization: `Bearer ${env.anonKey}` },
   })
@@ -45,8 +40,8 @@ for (let i = 0; i < 7; i++) {
   const serverDate = Date.parse(res.headers.get('date'))
   if (serverDate) skewMs = Date.now() - elapsed / 2 - serverDate - 500 // Date header has 1 s resolution
 }
-// Distance: time to open a TCP connection, which is one network round trip
-// and nothing else. Same region is a few ms; another continent is 100+.
+// TCP connect time = one round trip: same region is a few ms, another
+// continent 100+.
 const host = new URL(env.supabaseUrl).hostname
 const port = Number(new URL(env.supabaseUrl).port) || (env.supabaseUrl.startsWith('https') ? 443 : 80)
 const connectTimes = []
@@ -71,8 +66,7 @@ else
     'this machine is far from the Supabase region, so every database call pays the distance and the test ' +
       'measures the internet, not the app. Run the app and the load scripts on a machine in the same region as the project.'
   )
-// Informational: a full API call includes Supabase's own processing, which
-// is part of what the test measures (slower on small plans).
+// Informational: includes Supabase's own processing (slower on small plans).
 if (timings.length) console.log(`  · one full database API call takes ${Math.round(median(timings))} ms (includes Supabase's processing)`)
 if (skewMs != null) {
   if (Math.abs(skewMs) <= 1500) ok('this machine\'s clock agrees with Supabase\'s')
@@ -107,8 +101,8 @@ for (const appUrl of env.appUrls) {
   else bad(`homepage takes ${(page / 1000).toFixed(1)} s with no load at all`, 'fix this before load testing: see the database-distance and dev-mode checks above')
 
   try {
-    // Signed out, this refuses at once ("must be signed in"): proves the
-    // action id matches this build, with no side effects.
+    // Signed out this is refused at once: proves the action id matches the
+    // build, with no side effects.
     await callAction(appUrl, '/listings', 'initiatePurchase', [crypto.randomUUID(), 1, {}])
     ok('server actions match loadtest/out/actions.json')
   } catch (error) {

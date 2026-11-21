@@ -14,13 +14,10 @@ import {
   type RoomState,
 } from './protocol'
 
-// One LiveRoom per live session (named by the session id).
-//
-// Cost rule (design rule 2): the room only wakes when something happens.
-// It uses the WebSocket Hibernation API, so open viewer connections cost
-// nothing while the room sleeps; keep-alive pings are answered by the
-// runtime without waking it; the viewer count is sent with events, and
-// otherwise at most once a minute and only when it changed (one alarm).
+// One LiveRoom per live session. Cost rule: the room only wakes when
+// something happens. Hibernated WebSockets cost nothing while it sleeps,
+// pings are answered by the runtime, and the count is sent with events or
+// at most once a minute when it changed (one alarm).
 
 // Viewer count sent on its own at most this often.
 export const COUNT_INTERVAL_MS = 60_000
@@ -35,9 +32,8 @@ const OBSERVER = 'observer'
 interface Stored {
   version: number
   state: RoomState
-  // When each part last changed in the database (ms). An event older than
-  // what the room has for that part is ignored, so late or reordered
-  // deliveries can never roll the screen back.
+  // DB time each part last changed; older events are ignored, so late or
+  // reordered deliveries never roll the screen back.
   presentationAt: number | null
   upcomingAt: number | null
   gradingAt: number | null
@@ -87,8 +83,7 @@ export class LiveRoom extends DurableObject<Env> {
     }
 
     if (!observer && this.viewerCount() >= this.maxViewers()) {
-      // Video still plays from Cloudflare Stream; only live updates are
-      // unavailable to this viewer. The page can say so and retry later.
+      // Video still plays from Cloudflare; only live updates are missing.
       server.accept()
       server.close(CLOSE_ROOM_FULL, 'room full')
       return new Response(null, { status: 101, webSocket: client })
@@ -124,8 +119,7 @@ export class LiveRoom extends DurableObject<Env> {
 
   // ------------------------------------------------------------ events (RPC)
 
-  // Called by the Worker for POST /rooms/:id/events (already authenticated
-  // and validated).
+  // For POST /rooms/:id/events (the Worker has authenticated and validated it).
   async publish(event: RoomEvent): Promise<PublishResult> {
     const stored = await this.load()
     const applied = this.apply(stored, event)

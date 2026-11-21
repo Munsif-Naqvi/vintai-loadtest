@@ -2,21 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { deriveBuyerAvailability, type BroadcastTiming } from '../broadcast-lifecycle'
 import type { PublicLiveSessionSummary, PublicUpcomingLiveSessionSummary } from './get-public-live-sessions'
 
-// Per-supplier live/upcoming status for the supplier directory and
-// profiles. The same public reads as get-public-live-sessions.ts (RLS:
-// live_sessions_select_public), plus supplier_id; /live and the homepage
-// keep using their own functions unchanged.
-//
-//   live      the supplier's most recently started Live session that
-//             deriveBuyerAvailability() reports as starting_soon, live or
-//             reconnecting (the /live ordering: started_at desc, then id).
-//             A Live row past a broadcast deadline is never live here.
-//   upcoming  the supplier's soonest Scheduled session whose
-//             scheduled_start_at is still in the future (then id). A
-//             session past its scheduled time is not "upcoming", even while
-//             the 12-hour start window keeps it Scheduled.
-//
-// Both are kept even when a supplier has both; callers show live first.
+// Per-supplier live/upcoming status for the directory and profiles (public
+// RLS reads, plus supplier_id).
+//   live      the latest-started Live session deriveBuyerAvailability()
+//             calls starting_soon/live/reconnecting (never one past a deadline)
+//   upcoming  the soonest Scheduled session still in the future (one past
+//             its time isn't "upcoming", even inside the 12-hour window)
+// Both are kept; callers show live first.
 export interface SupplierSessionStatus {
   live: PublicLiveSessionSummary | null
   upcoming: PublicUpcomingLiveSessionSummary | null

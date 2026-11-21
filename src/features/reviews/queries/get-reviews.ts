@@ -69,9 +69,8 @@ export function getSupplierReviews(supabase: SupabaseClient, supplierId: string)
 
 const ownReviewSchema = z.object({ rating: starRating, body: z.string().nullable() }).nullable()
 
-// The signed-in buyer's own reviews of one order (RLS: buyer_id =
-// auth.uid(), so another buyer's order reads as "not reviewed", and the
-// submit RPC refuses it anyway).
+// RLS (buyer_id = auth.uid()): another buyer's order reads as "not
+// reviewed", and the submit RPC refuses it anyway.
 export async function getOwnOrderReviews(supabase: SupabaseClient, orderId: string): Promise<OwnOrderReviewsResult> {
   const [listing, supplier] = await Promise.all([
     supabase.from('listing_reviews').select('rating, body').eq('order_id', orderId).maybeSingle(),
@@ -97,9 +96,8 @@ const ratingRowsSchema = z.array(
   })
 )
 
-// Batched rating summaries (one call per 200 ids). Ids without reviews are
-// absent. Ratings are a display extra: a failed read logs and returns no
-// ratings, so the cards and sections render exactly as before.
+// One call per 200 ids; ids without reviews are absent. A display extra: a
+// failed read logs and returns no ratings.
 async function readRatingSummaries(
   supabase: SupabaseClient,
   fn: 'get_listing_rating_summaries' | 'get_supplier_rating_summaries',

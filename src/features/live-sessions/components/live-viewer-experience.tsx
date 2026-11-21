@@ -28,22 +28,17 @@ interface LiveViewerExperienceProps {
   playbackInfo: LivePlaybackInfo
   // Resolved server-side; doesn't need to be reactive while watching.
   viewerRole: 'supplier' | 'reseller' | null
-  // Already excludes any listing presented in this session, including the
-  // active one.
+  // Excludes anything already presented, including the active item.
   initialUpcomingListings: UpcomingListing[]
-  // The live-rooms Worker's WebSocket address (wss://…), or null when live
-  // rooms are not configured: the page then shows what it rendered with,
-  // and the video still plays.
+  // Live-rooms WebSocket URL, or null when not configured (the page then
+  // keeps its server-rendered data; video still plays).
   roomUrl: string | null
 }
 
-// Reseller live viewer. Everything live (the item being presented, its
-// details, the upcoming list, grading, the viewer count, the session
-// ending) arrives on one WebSocket from the session's live room; nothing
-// here calls the app or the database while watching (design rule 4).
-// The page renders first with server data; the room's state takes over
-// once it has had an event. WebRtcPlayer never restarts when the item
-// changes.
+// Reseller live viewer. Everything live arrives on one live-room WebSocket;
+// nothing here calls the app or DB while watching. Server-rendered data
+// shows until the room has had an event. WebRtcPlayer never restarts when
+// the item changes.
 export function LiveViewerExperience({
   sessionId,
   initialActivePresentation,
@@ -56,20 +51,17 @@ export function LiveViewerExperience({
   const room = useLiveRoom(roomUrl, sessionId)
   const router = useRouter()
   const [refreshing, startRefresh] = useTransition()
-  // Set when a viewer shut out of a full room asks for the latest item: the
-  // server's fresh data then wins over whatever the room sent before (if
-  // the viewer was connected once and got "full" on reconnecting).
+  // A viewer shut out of a full room asked for the latest item: fresh
+  // server data wins over what the room sent earlier.
   const [refreshedWhileFull, setRefreshedWhileFull] = useState(false)
   const roomFull = room.status === 'full'
-  // Back in the room: its state is newest again (React's "adjust state
-  // while rendering" pattern, no effect needed).
+  // Back in the room: its state is newest again (adjusted during render).
   if (!roomFull && refreshedWhileFull) setRefreshedWhileFull(false)
   const preferServerData = roomFull && refreshedWhileFull
 
   function showLatest() {
     setRefreshedWhileFull(true)
-    // Re-renders this page's server part only (the current item, its
-    // details, the upcoming list); the video and the room retry carry on.
+    // Refreshes only the server part; video and room retries carry on.
     startRefresh(() => router.refresh())
   }
 
@@ -94,9 +86,8 @@ export function LiveViewerExperience({
     )
   }
 
-  // Phones get the presented item's Buy Now pinned to the bottom of the
-  // screen (sticky inside this component, so it never covers the footer).
-  // Suppliers only get an explanation, which doesn't need pinning.
+  // Phones pin the item's Buy Now to the bottom (sticky within this
+  // component, so it never covers the footer); suppliers get no pin.
   const pinBuyOnPhone = activePresentation !== null && listingDetails !== null && viewerRole !== 'supplier'
 
   return (
@@ -104,10 +95,9 @@ export function LiveViewerExperience({
       <div className="grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start lg:gap-6">
         <div className="-mx-4 flex flex-col gap-2 sm:mx-0">
           {playbackInfo.status === 'ready' && (
-            // Not a fixed-aspect clipped box: WebRtcPlayer renders its own
-            // controls (including Reconnect) below the video, and clipping
-            // would hide them. `relative` only anchors the overlays.
-            // Edge to edge on phones, rounded from sm up.
+            // Not a clipped fixed-aspect box: WebRtcPlayer's own controls
+            // (incl. Reconnect) sit below the video. `relative` only anchors
+            // the overlays; edge to edge on phones.
             <div className="relative w-full overflow-hidden sm:rounded-2xl">
               <WebRtcPlayer playbackUrl={playbackInfo.webRtcPlaybackUrl} />
               <div className="pointer-events-none absolute top-3 right-3 z-20">
