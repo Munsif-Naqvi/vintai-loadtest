@@ -20,8 +20,7 @@ import {
 } from '../hooks/listing-suggestions'
 
 interface ListingSearchBoxProps {
-  // The current /listings state (filters and sort) to keep when the query
-  // changes. Omitted on the homepage, where a search starts fresh.
+  // Filters/sort to keep when the query changes; omitted on the homepage.
   baseState?: Omit<ListingSearchUrlState, 'query'>
   initialQuery?: string | null
   size?: 'default' | 'large'
@@ -56,11 +55,9 @@ function statusMessage(state: SuggestState): string {
   }
 }
 
-// The one listing search box, used on the homepage and above the /listings
-// grid. Submitting (Enter, the Search button, or the "Search all listings"
-// option) opens /listings with the query, keeping `baseState`'s filters
-// and sort and resetting to page one. Picking a suggestion opens that
-// listing. Without JavaScript it is still a working GET form.
+// The listing search box (homepage and /listings). Submitting opens
+// /listings with the query, keeping baseState's filters and sort, on page
+// one; picking a suggestion opens it. Works as a plain GET form without JS.
 export function ListingSearchBox({ baseState, initialQuery = null, size = 'default', fetchSuggestions }: ListingSearchBoxProps) {
   const router = useRouter()
   const id = useId()
@@ -72,8 +69,7 @@ export function ListingSearchBox({ baseState, initialQuery = null, size = 'defau
   const { state, update } = useListingSuggestions(fetchSuggestions)
 
   const suggestions = state.status === 'ready' || state.status === 'loading' ? state.suggestions : []
-  // Alternatives (near-misses) get a heading so they can't be mistaken for
-  // matches of the full query, e.g. other brands' hoodies for "puma hoodies".
+  // Alternatives get a heading so they can't pass as full-query matches.
   const alternativesCopy =
     state.status === 'ready' && state.scope === 'alternatives' && state.interpretation && suggestions.length > 0
       ? describeAlternatives(state.query, state.interpretation)

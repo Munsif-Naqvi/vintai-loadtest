@@ -11,10 +11,8 @@ export interface SupplierDirectoryEntry extends SupplierSessionStatus {
   supplier: SupplierSearchHit
 }
 
-// What /suppliers shows. A failure is `error`, never an empty directory.
-//   sessionsAvailable  false when the supplier list loaded but live and
-//                      upcoming status could not: suppliers are still
-//                      shown, without any status, and the page says so.
+// A failure is `error`, never an empty directory. sessionsAvailable: false
+// when suppliers loaded but statuses didn't (shown without status).
 export type SupplierDirectoryView =
   | { kind: 'error' }
   | { kind: 'ok'; entries: SupplierDirectoryEntry[]; sessionsAvailable: boolean }
@@ -26,13 +24,9 @@ function statusRank(entry: SupplierDirectoryEntry): number {
   return entry.live ? 0 : entry.upcoming ? 1 : 2
 }
 
-// Ordering (no ranking signals beyond these):
-//   with a query     match tier, then live, then upcoming (soonest first),
-//                    then name
-//   without a query  live, then upcoming (soonest first), then name
-// "Name" is the database's order (normalized name, unnamed last, then id),
-// so duplicate names stay in a stable order. Array.sort is stable, so
-// entries that compare equal keep that order.
+// Order: with a query, match tier then live, upcoming (soonest), name;
+// without, live, upcoming, name. "Name" is the DB's stable order, and
+// Array.sort is stable, so ties keep it.
 export function sortDirectoryEntries(entries: SupplierDirectoryEntry[], hasQuery: boolean): SupplierDirectoryEntry[] {
   return [...entries].sort((a, b) => {
     if (hasQuery) {
@@ -61,8 +55,8 @@ export async function getSupplierDirectory(
   if (!suppliers.ok) {
     return { kind: 'error' }
   }
-  // "Live now" can't be answered without session data; an empty list
-  // would wrongly claim nobody is live.
+  // Without session data "Live now" can't be answered; an empty list would
+  // wrongly claim nobody is live.
   if (!sessions.ok && state.liveOnly) {
     return { kind: 'error' }
   }

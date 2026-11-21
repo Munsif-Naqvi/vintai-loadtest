@@ -2,11 +2,8 @@ import { z } from 'zod'
 import { LISTING_CATEGORIES, LISTING_GRADES } from './create-listing'
 import { getCuratedBrand } from '../data/curated-brands'
 
-// Shared input rules for listing search (autocomplete and the full results
-// page). The bounds mirror public.search_listings() in
-// supabase/migrations/20261015120000_listing_search.sql, which enforces
-// them again itself; validating here means an invalid request never
-// reaches the database.
+// Input rules for listing search. Bounds mirror public.search_listings(),
+// which enforces them too; validating here keeps bad requests off the DB.
 export const SEARCH_QUERY_MAX_LENGTH = 100
 export const SUGGEST_QUERY_MIN_LENGTH = 2
 export const SEARCH_PRICE_MAX = 10_000_000
@@ -20,24 +17,19 @@ export const SEARCH_PAGE_MAX = Math.floor(SEARCH_OFFSET_MAX / SEARCH_PAGE_SIZE) 
 export const SEARCH_SORTS = ['relevance', 'newest', 'price_asc', 'price_desc'] as const
 export type SearchSort = (typeof SEARCH_SORTS)[number]
 
-// 'direct': listings that satisfy the whole query (a named brand must be
-// the listing's brand). 'alternatives': near-misses, only requested when
-// there are no direct matches, and always shown as a separate group.
-// Not part of the URL: the page decides when to ask for alternatives.
+// 'direct': matches the whole query. 'alternatives': near-misses, requested
+// only when there are no direct matches. Not in the URL.
 export const SEARCH_SCOPES = ['direct', 'alternatives'] as const
 export type SearchScope = (typeof SEARCH_SCOPES)[number]
 
-// Trim and collapse runs of whitespace. Matching normalization (case,
-// apostrophes, punctuation) happens in the database's search_normalize(),
-// so it can't drift from the stored search columns.
+// Matching normalization lives in the DB's search_normalize() so it can't
+// drift from the stored search columns.
 export function normalizeSearchQuery(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }
 
 const price = z.number().finite().min(0).max(SEARCH_PRICE_MAX)
 
-// A uuid: any 8-4-4-4-12 hex string, as Postgres accepts. Supplier ids
-// (public.users.id) and listing ids are uuids; anything else is neither.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SUPPLIER_ID_PATTERN = UUID_PATTERN
 
@@ -49,14 +41,12 @@ export function isSupplierId(value: string | null | undefined): value is string 
   return isUuid(value)
 }
 
-// Length in characters (code points), as Postgres char_length() counts
-// them; String.length counts UTF-16 units, so an emoji would count twice.
+// Code points, like Postgres char_length() (an emoji is 2 UTF-16 units).
 function characterCount(value: string): number {
   return Array.from(value).length
 }
 
-// Strict schema: exactly what search_listings() accepts. The query module
-// refuses anything that fails it.
+// Exactly what search_listings() accepts.
 export const listingSearchInputSchema = z
   .object({
     query: z
@@ -104,19 +94,11 @@ function parseEnum<T extends readonly string[]>(options: T, value: string | unde
   return value !== undefined && (options as readonly string[]).includes(value) ? (value as T[number]) : null
 }
 
-// Results-page parser. Lenient by design: the URL is user-editable, so an
-// invalid or unknown parameter is dropped back to its default instead of
-// failing the page. The result always satisfies listingSearchInputSchema.
-//   q        trimmed, whitespace collapsed, cut to 100 characters; blank = no query
-//   category / grade   must be a known value, otherwise ignored
-//   supplier must be a supplier id (uuid), otherwise ignored
-//   brand    a curated brand slug (case-insensitive), otherwise ignored
-//   min / max          numbers within 0..10,000,000; if min > max both are ignored
-//   stock    "1" or "true" = in-stock only
-//   sort     known sort, otherwise relevance
-//   page     whole number, clamped to 1..SEARCH_PAGE_MAX
+// Lenient: the URL is user-editable, so invalid or unknown params fall back
+// to defaults rather than failing the page (min > max drops both; page is
+// clamped to 1..SEARCH_PAGE_MAX). Always satisfies listingSearchInputSchema.
 export function parseListingSearchParams(raw: RawSearchParams): ListingSearchInput & { page: number } {
-  // Cut by code point, never mid-character (an emoji is two UTF-16 units).
+  // Cut by code point, never mid-character.
   const rawQuery = Array.from(normalizeSearchQuery(first(raw.q) ?? ''))
     .slice(0, SEARCH_QUERY_MAX_LENGTH)
     .join('')
@@ -167,8 +149,6 @@ export const suggestQuerySchema = z
       )
   )
 
-// The input the suggest endpoint passes to the shared query: relevance
-// order, no filters, SUGGEST_LIMIT results.
 export function toSuggestInput(query: string): ListingSearchInput {
   return {
     query,
@@ -186,7 +166,6 @@ export function toSuggestInput(query: string): ListingSearchInput {
   }
 }
 
-// The URL state of a search, as parseListingSearchParams() reads it.
 export type ListingSearchUrlState = Pick<
   ListingSearchInput,
   'query' | 'category' | 'supplierId' | 'brand' | 'grade' | 'minPrice' | 'maxPrice' | 'inStockOnly' | 'sort'
@@ -204,11 +183,8 @@ export function hasActiveSearchFilters(state: ListingSearchUrlState): boolean {
   )
 }
 
-// The inverse of parseListingSearchParams(): a /listings URL for a state.
-// /listings is the one results page (browse, search and filters).
-// Defaults are left out, so URLs stay short and one state has one URL.
-// `page` is only written when > 1; links that change the query, filters
-// or sort simply omit it, which is what resets pagination to page one.
+// Inverse of parseListingSearchParams(). Defaults are omitted so one state
+// has one URL; omitting `page` is what resets pagination.
 export function buildSearchHref(state: Partial<ListingSearchUrlState>, page = 1): string {
   const params = new URLSearchParams()
   if (state.query) params.set('q', state.query)

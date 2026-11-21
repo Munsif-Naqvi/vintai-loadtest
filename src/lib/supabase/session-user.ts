@@ -1,47 +1,34 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-// The signed-in user's id, checked locally where possible, for code that
-// runs on almost every request: the middleware, the current-user lookup
-// behind every page, and the supplier heartbeat route.
+// The signed-in user's id, checked locally where possible, for hot paths
+// (middleware, the current-user lookup, the heartbeat route). getClaims()
+// still refreshes expired tokens, then verifies the signature against the
+// project's public signing keys instead of calling Supabase Auth (it falls
+// back to Auth while the project signs with a legacy symmetric key).
 //
-// getClaims() loads the session the same way getUser() does, so an expired
-// access token is still refreshed and its cookies rewritten. It then checks
-// the token's signature against the project's public signing keys instead
-// of calling Supabase Auth on every request. While the project still signs
-// tokens with a symmetric (legacy) key it can't check locally, so it falls
-// back to asking Supabase Auth, exactly like getUser().
+// Trade-off: a session revoked on the Auth server stays usable until its
+// token expires (1 hour by default). Money and state-changing actions keep
+// using getUser(); RLS and RPC checks are unchanged.
 //
-// The trade-off: a session revoked on the Auth server (signed out
-// elsewhere, user deleted) stays usable until its access token expires
-// (1 hour by default). Actions that move money or change state keep
-// calling getUser(), which always asks Supabase Auth. The database also
-// still sees every request's token, so RLS and RPC checks are unchanged.
-//
-// The signing keys (load test 2026-11-20). supabase-js caches them for 10
-// minutes per process, but fetches with no timeout, lets every request that
-// finds the cache expired fetch at once, and stores nothing when a fetch
-// fails. When Supabase slowed down, every signed-in page view hung on that
-// fetch (some for ~270 s) and retried it on the next request. So the keys
-// are kept here and handed to getClaims({ keys }):
+// Signing keys are managed here rather than by supabase-js, whose fetch
+// has no timeout, isn't shared between concurrent requests and stores
+// nothing on failure (when Supabase slowed down, page views hung for up to
+// ~270 s). So:
 // 1. one fetch at a time per process, with a timeout;
-// 2. when the copy is older than KEYS_REFRESH_MS, it is still used while a
-//    refresh runs in the background (signing keys rarely change, and a
-//    token signed with a newer key is still checked: supabase-js fetches
-//    a key it doesn't know);
-// 3. after a failed fetch, KEYS_RETRY_PAUSE_MS (30 s) before trying again,
-//    or KEYS_FIRST_LOAD_RETRY_MS (2 s) if none have ever loaded.
-// Until the keys have been loaded once, a request that can't get them
-// counts as signed out rather than hanging: only possible when a server
-// starts while Supabase Auth is unreachable.
+// 2. past KEYS_REFRESH_MS the old copy is used while refreshing in the
+//    background (a token signed with an unknown key is still fetched);
+// 3. after a failure, wait KEYS_RETRY_PAUSE_MS (or KEYS_FIRST_LOAD_RETRY_MS
+//    if keys never loaded).
+// Before the first successful load, a request that can't get keys counts
+// as signed out rather than hanging.
 
 type SigningKeys = NonNullable<NonNullable<Parameters<SupabaseClient['auth']['getClaims']>[1]>['keys']>
 
 export const KEYS_REFRESH_MS = 10 * 60_000
 export const KEYS_FETCH_TIMEOUT_MS = 3_000
 export const KEYS_RETRY_PAUSE_MS = 30_000
-// Shorter while no keys have ever loaded: those requests count as signed
-// out, so a fresh server retries soon (still never more than one fetch at
-// a time, or one every 2 s).
+// Shorter while keys have never loaded, since those requests count as
+// signed out.
 export const KEYS_FIRST_LOAD_RETRY_MS = 2_000
 
 let keys: SigningKeys | null = null
@@ -49,8 +36,7 @@ let fetchedAt = 0
 let pausedUntil = 0
 let inflight: Promise<SigningKeys> | null = null
 
-// For tests: start from a given set (src/test/setup.ts loads an empty set,
-// so tests that fake getClaims never reach the network).
+// For tests (src/test/setup.ts loads an empty set so tests never fetch).
 export function setSigningKeysForTests(value: SigningKeys | null): void {
   keys = value
   fetchedAt = value ? Date.now() : 0
@@ -76,8 +62,7 @@ async function fetchSigningKeys(): Promise<SigningKeys> {
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const body = (await response.json()) as { keys?: unknown }
     if (!Array.isArray(body.keys)) throw new Error('no keys in the response')
-    // An empty list is valid: the project still signs with a legacy
-    // symmetric key, which getClaims checks with Supabase Auth instead.
+    // Empty is valid: a legacy symmetric key is checked via Supabase Auth.
     keys = body.keys as SigningKeys
     fetchedAt = Date.now()
     return keys
@@ -88,8 +73,7 @@ async function fetchSigningKeys(): Promise<SigningKeys> {
   }
 }
 
-// Exported for tests: the keys to check tokens with, or null if they have
-// never been loaded and can't be right now.
+// Exported for tests: the keys, or null if never loaded and unavailable now.
 export async function signingKeys(): Promise<SigningKeys | null> {
   const now = Date.now()
   if (keys && now - fetchedAt < KEYS_REFRESH_MS) return keys

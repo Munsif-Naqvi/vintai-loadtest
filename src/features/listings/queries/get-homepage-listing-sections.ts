@@ -27,14 +27,12 @@ export interface HomepageListingSections {
   newArrivals: HomepageListingSection | null
   // Categories with at least one public listing, in LISTING_CATEGORIES order.
   categories: HomepageListingSection[]
-  // Categories whose query failed: unknown, so neither shown nor treated
-  // as empty.
+  // Failed queries: unknown, so neither shown nor treated as empty.
   failedCategories: ListingCategory[]
 }
 
-// A filter-free browse of search_listings(), exactly what /listings runs
-// for the same URL, so the homepage and its View All page share public
-// eligibility (Published/OutOfStock only, RLS applies) and ordering.
+// The same filter-free search_listings() browse /listings runs, so the
+// homepage and its View All share eligibility and ordering.
 function browseInput(sort: SearchSort, limit: number, category: ListingCategory | null): ListingSearchInput {
   return {
     query: null,
@@ -52,12 +50,9 @@ function browseInput(sort: SearchSort, limit: number, category: ListingCategory 
   }
 }
 
-// One bounded call for New Arrivals plus one per category, all in
-// parallel: the number of queries is fixed by LISTING_CATEGORIES, never by
-// the number of listings.
-//   New Arrivals  sort 'newest' (created_at desc), as /listings?sort=newest
-//   categories    the catalogue's default browse order ('relevance' with no
-//                 query: in stock first, then newest), as /listings?category=…
+// New Arrivals plus one call per category, in parallel; the query count is
+// fixed by LISTING_CATEGORIES. New Arrivals = sort 'newest'; categories use
+// the default browse order (in stock first, then newest).
 export async function getHomepageListingSections(supabase: SupabaseClient): Promise<HomepageListingSections> {
   const [newArrivals, ...categoryResults] = await Promise.all([
     searchListings(supabase, browseInput('newest', NEW_ARRIVALS_LIMIT, null)),

@@ -5,8 +5,7 @@ import { liveRoomSocketUrl } from '@/lib/live-rooms/client'
 import { LiveViewerUnavailableState } from '@/features/live-sessions/components/live-viewer-unavailable-state'
 import { deriveWatchAvailability } from '@/features/live-sessions/broadcast-lifecycle'
 
-// 2026-10-12: what the viewer is told, from broadcast data rather than
-// session status alone.
+// Based on broadcast data, not session status alone.
 const AVAILABILITY_SUBTITLES = {
   live: 'Live now',
   starting_soon: 'Starting soon. The supplier is about to start broadcasting.',
@@ -17,30 +16,17 @@ interface WatchPageProps {
   params: Promise<{ sessionId: string }>
 }
 
-// Reseller-facing live viewer (Stage 9 UI migration of Milestone E).
-// Still the same minimal entry-point/composition role as before this
-// migration — everything reactive (presentation switches, session
-// ending, grading results) lives in LiveViewerExperience, a client
-// component; this route only resolves initial server-rendered state.
-// No auth required: relies entirely on existing public RLS policies
-// (live_sessions_select_public, presentations_select_public) for what
-// it's allowed to read — the same visibility/security model already
-// governing everything else here, not a new one introduced for this
-// page.
+// Reseller live viewer. Resolves initial state only; LiveViewerExperience
+// handles everything live. No auth: public RLS policies govern reads.
 export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
   const { sessionId } = await params
 
-  // Everything here except the viewer's own profile is the same for every
-  // viewer of the session, so it comes from the shared cache: read once per
-  // session, not once per viewer (getCachedWatchPageData). The profile is
-  // read only for signed-in viewers, so BuyNowForm knows whether to show
-  // the purchase form, a sign-in prompt or a reseller-only notice.
+  // All but the viewer's profile is the same for every viewer, so it comes
+  // from the per-session cache. The profile tells BuyNowForm what to show.
   const [data, viewerProfile] = await Promise.all([getCachedWatchPageData(sessionId), getCurrentUserProfile()])
 
-  // Unchanged eligibility check (session exists AND status === 'Live').
-  // See LiveViewerUnavailableState's own comment for why "not_found" can't
-  // honestly say "ended" (live_sessions_select_public hides Ended/Expired
-  // rows, so a nonexistent id and an ended session look the same here).
+  // Must exist and be Live; see LiveViewerUnavailableState for why
+  // not_found can't say "ended".
   if (!data) {
     return <LiveViewerUnavailableState reason="not_found" />
   }
@@ -55,8 +41,7 @@ export default async function WatchLiveSessionPage({ params }: WatchPageProps) {
 
   const availability = deriveWatchAvailability(session)
 
-  // Live in the database but past a broadcast deadline the expiry sweep
-  // hasn't applied yet: never presented as watchable.
+  // Live in the DB but past a deadline the sweep hasn't applied: not watchable.
   if (availability === 'unavailable') {
     return <LiveViewerUnavailableState reason="not_found" />
   }

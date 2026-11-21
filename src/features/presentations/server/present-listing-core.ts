@@ -10,18 +10,11 @@ export type PresentListingCoreResult =
 export const PRESENT_REFUSED_MESSAGE =
   'This listing could not be presented. The live session may not be live, the listing may not be yours, or it may not currently be publicly presentable.'
 
-// Shared item switch for the web Server Action (actions/present-listing.ts)
-// and the mobile route (POST /api/mobile/live-sessions/:id/present). The
-// caller authenticates first and passes a client acting as that user
-// (cookie or Bearer) plus the validated user.
-//
-// The checks below are an early, friendly rejection; present_listing()
-// ends the current presentation and starts the new one atomically and
-// enforces ownership and status. Only after it succeeds: the cached
-// browsing pages are refreshed and the session's live room is told
-// (after the response, see publishAfterResponse).
-// Mobile must switch items through this, never the RPC directly: viewers
-// would not be told.
+// Item switch shared by the web action and the mobile route. Checks below
+// are early rejections; present_listing() switches atomically and enforces
+// ownership and status. Then the cached pages are refreshed and the live
+// room told (after the response). Mobile must use this, not the RPC, or
+// viewers aren't told.
 export async function presentListingCore(
   ctx: { supabase: SupabaseClient; user: { id: string } },
   liveSessionId: string,
@@ -60,9 +53,8 @@ export async function presentListingCore(
   // "Presenting now" on the cached browsing pages changed.
   refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(liveSessionId))
 
-  // Tell every viewer through the session's live room: the item, its
-  // details and the upcoming list, in one message, sent just after the
-  // supplier gets their answer.
+  // One room message with the item, its details and the upcoming list,
+  // sent just after the supplier's response.
   const presentationId = (Array.isArray(data) ? data[0]?.presentation_id : undefined) as string | undefined
   if (presentationId) {
     await publishAfterResponse('presentation', liveSessionId, () =>

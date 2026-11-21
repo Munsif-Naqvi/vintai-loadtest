@@ -36,17 +36,10 @@ interface ListingsPageProps {
   searchParams: Promise<RawSearchParams>
 }
 
-// The public catalogue and the one search results page. All state (query,
-// filters, sort, page) lives in the URL (e.g. /listings?q=levis&grade=A),
-// so a search can be refreshed, shared and navigated back to.
-//
-// Browsing (no query) and searching both go through public.search_listings
-// via getSearchPageData, so they share eligibility (Published/OutOfStock
-// only, whatever the visitor's role), sorting and stable pagination.
-// Doesn't depend on the current user beyond RLS.
-//
-// ?similar_to=<listingId> (a listing page's "Similar items" View All)
-// switches to similarity mode: see renderSimilarMode.
+// The public catalogue and the only search results page. All state lives in
+// the URL, so searches can be refreshed, shared and revisited. Browsing and
+// searching both use search_listings (same eligibility, sorting and stable
+// pagination). ?similar_to=<id> switches to renderSimilarMode.
 export default async function ListingsPage({ searchParams }: ListingsPageProps) {
   const raw = await searchParams
   const supabase = await createClient()
@@ -58,11 +51,9 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
 
   const { page, ...input } = parseListingSearchParams(raw)
 
-  // ?supplier= (a supplier profile's View All): the supplier's public name
-  // labels the filter chip. If it can't be resolved the filter still
-  // applies, under a generic label.
-  // Brands feed the Brand chip; live ids the "Live now" flags. Both are
-  // optional extras: a failure just leaves them out.
+  // The supplier name labels the ?supplier= chip (generic label if
+  // unresolved). Brands and live ids are optional extras; a failure just
+  // omits them.
   const [view, supplierLookup, brandsResult, liveListingIds] = await Promise.all([
     getCachedSearchPageData(input),
     input.supplierId ? getCachedPublicSupplierById(input.supplierId) : Promise.resolve(null),
@@ -71,8 +62,7 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
   ])
   const supplierName = supplierLookup?.ok ? (supplierLookup.supplier?.display_name ?? null) : null
 
-  // Covers and card ratings only for the listings actually shown
-  // (results or fallback), one batched read each.
+  // Covers and ratings only for the shown listings, one batched read each.
   const shown =
     view.kind === 'results' || view.kind === 'alternatives'
       ? view.page.items
@@ -109,13 +99,9 @@ export default async function ListingsPage({ searchParams }: ListingsPageProps) 
   )
 }
 
-// Similarity mode: the listings most similar to one reference listing,
-// ranked by public.similar_listings(), paginated like search. It never
-// falls back to keyword search or plain browsing (an unknown reference
-// says so). It is one fixed ranking, so a keyword, filter or sort in the
-// same URL is ignored, and the page says so and links to that search
-// instead. Searching from the box leaves the mode (its URL has no
-// similar_to).
+// Listings ranked by similar_listings() for one reference listing. Never
+// falls back to keyword search; one fixed ranking, so any query, filter or
+// sort in the URL is ignored (and the page links to that search instead).
 async function renderSimilarMode(supabase: SupabaseClient, params: SimilarModeParams, raw: RawSearchParams) {
   const [view, liveListingIds] = await Promise.all([getCachedSimilarPageData(params), getCachedLiveListingIds()])
 

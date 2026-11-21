@@ -25,12 +25,9 @@ const EDGE_TOLERANCE = 2
 const arrowClass =
   "text-foreground border-border hover:border-foreground focus-visible:ring-ring/50 inline-flex size-10 items-center justify-center rounded-full border bg-background text-lg leading-none outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-30"
 
-// The homepage's brand logos: a titled section with one horizontally
-// scrollable row of links. Touch and trackpad scroll it natively
-// (scrollbar hidden); from sm up, ‹ › buttons beside the heading scroll it
-// by about a screenful and are hidden when the row fits. Every tile is a link, so Tab walks the brands in order (the
-// browser scrolls a focused tile into view). The row is `relative` so
-// nothing inside can widen the page.
+// Homepage brand row: native touch/trackpad scrolling (scrollbar hidden),
+// ‹ › buttons from sm up (hidden when it fits). Tiles are links, so Tab
+// walks them in order. `relative` so nothing inside can widen the page.
 export function BrandCarousel({ title, description, brands }: BrandCarouselProps) {
   const rowRef = useRef<HTMLUListElement>(null)
   const id = useId()

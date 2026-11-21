@@ -30,7 +30,6 @@ interface SelectableListing {
   title: string
 }
 
-// Persisted broadcast timing, read by the present page at request time.
 // serverNow lets the countdowns correct for a skewed device clock.
 export interface WorkspaceBroadcastTiming {
   startedAt: string | null
@@ -50,9 +49,8 @@ interface SupplierLiveWorkspaceProps {
   hasAnyListings: boolean
   upcomingListings: SelectedListing[]
   availableToSelect: SelectableListing[]
-  // The live-rooms WebSocket address, or null when rooms are off. The
-  // workspace joins its own room as an observer (not counted) to show the
-  // live viewer count.
+  // Live-rooms URL, or null when off. Joins as an observer (not counted)
+  // to show the viewer count.
   roomUrl: string | null
 }
 
@@ -64,14 +62,10 @@ function CloseIcon() {
   )
 }
 
-// Supplier broadcast and control workspace. Holds the broadcasterRef
-// shared by BrowserBroadcaster and LiveGradingPanel (a Server Component
-// can't hold client refs). BrowserBroadcaster renders once and never
-// unmounts; the grading/presenting panels are siblings so they can't
-// disturb the WebRTC connection.
-//
-// One grid: a single column on mobile (video, then panels, grading
-// first), video + sidebar from lg up.
+// Supplier broadcast workspace. Holds the broadcasterRef shared by
+// BrowserBroadcaster and LiveGradingPanel (Server Components can't hold
+// client refs). BrowserBroadcaster never unmounts; the panels are siblings
+// so they can't disturb WebRTC. One column on mobile, video + sidebar from lg.
 export function SupplierLiveWorkspace({
   sessionId,
   timing,
@@ -85,24 +79,21 @@ export function SupplierLiveWorkspace({
 }: SupplierLiveWorkspaceProps) {
   const room = useLiveRoom(roomUrl, sessionId, { observer: true })
   const broadcasterRef = useRef<BrowserBroadcasterHandle>(null)
-  // Display only. The session is always Live on this page, but it isn't
-  // broadcasting until Start Broadcasting is selected.
+  // Display only: the session is Live here, but not broadcasting until
+  // Start Broadcasting.
   const [broadcastState, setBroadcastState] = useState<BroadcastState>('idle')
   const isNotBroadcasting =
     broadcastState !== 'live' && broadcastState !== 'connecting' && broadcastState !== 'ending' && broadcastState !== 'ended'
 
-  // Broadcast timing (2026-10-12): starts from what the page read from the
-  // database and is kept current by each accepted heartbeat, so the
-  // countdowns always reflect server state — including after a refresh
-  // mid-broadcast, when the 60-minute and reconnection deadlines carry on
-  // from the persisted timestamps rather than restarting.
+  // Starts from the DB and updates with each accepted heartbeat, so after a
+  // refresh the deadlines carry on from persisted timestamps.
   const router = useRouter()
   const [broadcastStartedAt, setBroadcastStartedAt] = useState(timing.broadcastStartedAt)
   const [broadcastLastSeenAt, setBroadcastLastSeenAt] = useState(timing.broadcastLastSeenAt)
   const [startupExtendedAt, setStartupExtendedAt] = useState(timing.startupExtendedAt)
   const [clockOffsetMs, setClockOffsetMs] = useState(() => new Date(timing.serverNow).getTime() - Date.now())
 
-  // Authoritative timing returned by an extension request, granted or not.
+  // Server timing from an extension request, granted or not.
   const handleStartupTiming = useCallback((state: StartupTimingState) => {
     setStartupExtendedAt(state.startupExtendedAt)
     if (state.broadcastStartedAt) {
@@ -125,9 +116,8 @@ export function SupplierLiveWorkspace({
     broadcast_last_seen_at: broadcastLastSeenAt,
     startup_extended_at: startupExtendedAt,
   })
-  // Once a broadcast has started, any moment it isn't connected — a
-  // dropped connection, or a reload that left the camera idle — runs the
-  // reconnection window down.
+  // Once started, any moment it isn't connected (a drop, or a reload that
+  // left the camera idle) runs the recovery window down.
   const isRecovering =
     deadlines.recoveryDeadline !== null && broadcastState !== 'live' && broadcastState !== 'ending' && broadcastState !== 'ended'
 
@@ -174,8 +164,7 @@ export function SupplierLiveWorkspace({
       )}
 
       {/* grid-cols-1 is required: an implicit `auto` column grows to its
-          max-content width, which pushed the page past the mobile
-          viewport. */}
+          max-content width and pushed the page past the mobile viewport. */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_340px] lg:items-start">
         <div className="flex flex-col gap-2">
           <BrowserBroadcaster

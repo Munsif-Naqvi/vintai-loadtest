@@ -1,19 +1,10 @@
 import { CURATED_BRANDS, getCuratedBrand, MIXED_BRAND, UNBRANDED_BRAND } from '../data/curated-brands'
 
-// The listing form's brand selector, resolved to the single text value
-// stored in listings.brand (unchanged column, unchanged representation).
-//
-// The form posts `brand_choice` and, for Other, `brand_other`:
-//   <curated slug>  the brand's canonical name, e.g. "Levi's"
-//   mixed           "Mixed"       several brands in one bale
-//   unbranded       "Unbranded"   no label, or the brand isn't known
-//   other           brand_other, as the supplier typed it (trimmed, runs
-//                   of whitespace collapsed; case and punctuation kept)
-//   keep            edit only: leave the stored brand exactly as it is
-//                   (legacy values: blank, "-", custom names, other
-//                   spellings). The brand column is then not written.
-// A request without brand_choice falls back to the plain `brand` field,
-// the original API, validated as before.
+// The brand selector, resolved to the text stored in listings.brand.
+// `brand_choice`: a curated slug (its canonical name), mixed, unbranded,
+// other (`brand_other`, whitespace-collapsed, case kept), or keep (edit
+// only: leave a legacy stored value untouched; the column isn't written).
+// Without brand_choice, falls back to the plain `brand` field.
 
 export const BRAND_CHOICE_MIXED = 'mixed'
 export const BRAND_CHOICE_UNBRANDED = 'unbranded'
@@ -33,8 +24,7 @@ function text(value: FormValue): string | null {
   return typeof value === 'string' ? value : null
 }
 
-// Trim and collapse whitespace only, so the stored name is what the
-// supplier meant ("ellesse" stays "ellesse", "Stüssy" stays "Stüssy").
+// Whitespace only, so the name stays as typed ("Stüssy" stays "Stüssy").
 export function cleanCustomBrand(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }
@@ -46,7 +36,7 @@ export function resolveBrandInput(
   const choice = text(fields.choice)
 
   if (choice === null) {
-    // Original API: a plain brand string (validated by the listing schema).
+    // Plain brand string (validated by the listing schema).
     const legacy = text(fields.brand)
     return legacy === null ? { ok: false, error: 'Please choose a brand.' } : { ok: true, brand: legacy }
   }
@@ -83,10 +73,9 @@ export interface BrandSelection {
   other: string
 }
 
-// What the edit form starts on for a stored brand. Only an exact stored
-// value selects a curated brand, Mixed or Unbranded; anything else
-// (another spelling, a custom brand, "-", blank) starts on "keep", so
-// saving the form without touching the brand never rewrites it.
+// Only an exact stored value selects a curated brand, Mixed or Unbranded;
+// anything else starts on "keep", so saving without touching the brand
+// never rewrites it.
 export function initialBrandSelection(stored: string): BrandSelection {
   const curated = CURATED_BRANDS.find((brand) => brand.name === stored)
   if (curated) return { choice: curated.slug, other: '' }

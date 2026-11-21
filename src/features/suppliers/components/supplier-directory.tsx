@@ -22,14 +22,12 @@ import type { SupplierDirectoryEntry, SupplierDirectoryView } from "../queries/g
 interface SupplierDirectoryProps {
   state: SupplierDirectoryState
   view: SupplierDirectoryView
-  // Up to SUPPLIER_PREVIEW_LIMIT public listings per supplier id; a
-  // supplier without an entry shows no preview.
+  // Up to SUPPLIER_PREVIEW_LIMIT listings per supplier id.
   previewsBySupplierId?: ReadonlyMap<string, ListingCardData[]>
   coverUrlByListingId?: Map<string, string>
   // Previewed listings presented live right now ("Live now" flag).
   liveListingIds?: ReadonlySet<string>
-  // Supplier ratings (★ 4.9 (27)) by supplier id; suppliers without
-  // reviews are absent and show no rating.
+  // Ratings by supplier id; absent = no reviews, no rating shown.
   ratingBySupplierId?: ReadonlyMap<string, SupplierRating>
 }
 
@@ -41,12 +39,9 @@ interface SupplierCardProps {
   rating: SupplierRating | null
 }
 
-// One supplier: the profile link (avatar, name, live/upcoming status; room
-// for more supplier details later) and, when they have public listings, a
-// preview of up to four of them ending in a View all link to
-// /listings?supplier=<id> (newest first, as previewed).
-// The card itself is not a link, so the listing cards (each its own link)
-// are never nested inside another link.
+// One supplier: the profile link plus, if they have public listings, up to
+// four previews ending in View all (/listings?supplier=<id>). The card isn't
+// a link, so listing links are never nested in another link.
 function SupplierCard({ entry, previews, coverUrlByListingId, liveListingIds, rating }: SupplierCardProps) {
   const name = supplierDisplayName(entry.supplier.display_name)
   const shown = previews.slice(0, SUPPLIER_PREVIEW_LIMIT)
@@ -126,8 +121,8 @@ function emptyCopy(state: SupplierDirectoryState): { title: string; description:
   return { title: "No suppliers yet", description: "Verified suppliers will appear here." }
 }
 
-// The /suppliers page body: name search (a plain GET form, so the state
-// lives in the URL), the optional "Live now" filter, and the results.
+// The /suppliers page: name search (a GET form, so state is in the URL),
+// the "Live now" filter and results.
 export function SupplierDirectory({
   state,
   view,

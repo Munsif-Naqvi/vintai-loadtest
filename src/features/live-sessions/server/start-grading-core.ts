@@ -4,18 +4,11 @@ import { getActivePresentation } from '@/features/presentations/queries/get-pres
 import type { StartLiveGradingJobResult } from '../types'
 import { publishGradingToRoom, safely } from '../realtime/live-room'
 
-// Shared grading-job creation for the web Server Action
-// (actions/start-live-grading-job.ts) and the planned mobile route. The
-// caller authenticates first and passes a client acting as that user
-// (cookie or Bearer) plus the validated user.
-//
-// create_grading_job() (SECURITY DEFINER) is the authority: it checks
-// ownership (auth.uid()), Live status and the 60-minute cap, resolves the
-// active presentation itself, and enforces one active job per
-// presentation (with the grading_jobs_one_active_per_presentation unique
-// index as the race guard). The checks here are early rejections.
-// Mobile must create jobs through this, never the RPC directly, so
-// viewers get grading_started.
+// Grading-job creation shared by the web action and the mobile route.
+// create_grading_job() (SECURITY DEFINER) is the authority: ownership, Live,
+// the 60-minute cap, the active presentation, one active job per
+// presentation (unique index as the race guard). Checks here are early
+// rejections. Mobile must use this, not the RPC, so viewers get grading_started.
 export async function startGradingJobCore(
   ctx: { supabase: SupabaseClient; user: { id: string } },
   liveSessionId: string
@@ -50,9 +43,8 @@ export async function startGradingJobCore(
     }
   }
 
-  // Friendly early check for an active (Pending/Processing) job. The RPC
-  // and the grading_jobs_one_active_per_presentation unique index are the
-  // real guards; this just saves a round trip.
+  // Early check for an active job; the RPC and unique index are the real
+  // guards. Saves a round trip.
   const { data: existingActiveJobs } = await supabase
     .from('grading_jobs')
     .select('id')

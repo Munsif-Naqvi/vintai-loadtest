@@ -40,17 +40,13 @@ export default async function HomePage() {
     getCachedAvailableCuratedBrands(),
   ])
 
-  // A failed fetch renders exactly as before (nothing for that section);
-  // only a successful, empty fetch gets that section's empty state below.
+  // A failed fetch shows nothing; only a successful empty one gets the empty state.
   const liveSessions = liveResult.ok ? liveResult.sessions : []
   const upcomingSessions = upcomingResult.ok ? upcomingResult.sessions : []
 
   const isSignedOut = profile === null
 
-  // Sliced BEFORE the per-session "now presenting" lookup below, not
-  // after — so this preview only ever pays for that lookup on the
-  // handful of sessions it actually shows, not the full live/upcoming
-  // catalogue /live itself fetches.
+  // Slice before the "now presenting" lookup so it only runs for the preview.
   const liveSessionsPreview = liveSessions.slice(0, LIVE_SESSIONS_PREVIEW_COUNT)
   const upcomingSessionsPreview = upcomingSessions.slice(0, LIVE_SESSIONS_PREVIEW_COUNT)
 
@@ -64,9 +60,8 @@ export default async function HomePage() {
     ),
   ]
 
-  // Live listing ids come from every live session, not just the preview,
-  // so any presented listing in the rows below gets its "Live now" flag.
-  // Card ratings: one batched read for the same listings as the covers.
+  // Live ids from every live session, so any presented listing below gets
+  // "Live now". Ratings: one batched read for the same listings.
   const [liveSessionsWithPresenting, covers, liveListingIds, ratingByListingId] = await Promise.all([
     getCachedLiveSessionsWithPresenting(liveSessionsPreview).then(withViewerCounts),
     getCachedListingCoversByIds(shownListingIds),
@@ -74,9 +69,7 @@ export default async function HomePage() {
     getCachedListingRatings(shownListingIds),
   ])
 
-  // Curated brands with at least one public listing, each linking to its
-  // /listings?brand= filter. A failed lookup (or none qualifying) just
-  // leaves the section out.
+  // Brands with at least one public listing; a failure omits the section.
   const brands = brandsResult.ok
     ? brandsResult.brands.map((brand) => ({
         slug: brand.slug,
@@ -133,11 +126,8 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          {/* Live and Upcoming are evaluated independently: each shows its
-              own compact empty state when its fetch succeeded with nothing
-              to preview (not /live's combined "No one is live right now"
-              card, whose "browse everything below" copy doesn't match this
-              page). A section whose fetch failed is left out, as before. */}
+          {/* Live and Upcoming each show their own compact empty state when
+              their fetch succeeded empty; a failed fetch omits the section. */}
           {hasLiveOrUpcoming && (
             <LiveDiscoverySections
               liveSessions={liveSessionsWithPresenting}

@@ -4,24 +4,12 @@ import { searchListings } from '@/features/listings/queries/search-listings'
 import { suggestQuerySchema, toSuggestInput } from '@/features/listings/validation/search-listings'
 import type { ListingSearchItem, ListingSuggestion, ListingSuggestionsResponse } from '@/features/listings/types'
 
-// Autocomplete suggestions for the shared listing search box.
-//
-// Direct suggestions satisfy the whole query (a named brand must be the
-// listing's brand). Only when there are none does it return alternatives
-// (e.g. other brands' hoodies for "puma hoodies"), flagged with
-// scope: 'alternatives' so the box labels them; the two are never mixed.
-// This is the same decision the /listings page makes.
-//
-// Same matching as the results page: the shared searchListings() module
-// and public.search_listings(), with the autocomplete input (relevance,
-// no filters, 5 results). It runs on the request's own Supabase client
-// (anon or the signed-in user, never the service role), and the database
-// function only ever returns Published/OutOfStock listings, so Draft and
-// Archived listings can't appear whatever the caller's role.
-//
-// A Route Handler rather than a Server Action: suggestions are reads that
-// fire while typing, and Server Actions on a page run one at a time; a GET
-// request can also be aborted by the client when it goes stale.
+// Autocomplete for the listing search box. Same matching and decision as
+// /listings: direct matches, or (only if none) alternatives flagged
+// scope: 'alternatives'; never mixed. Uses the request's own client, and
+// search_listings() only returns Published/OutOfStock listings.
+// A Route Handler, not a Server Action: those run one at a time per page,
+// and a GET can be aborted when it goes stale.
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
 export async function GET(request: Request) {
@@ -43,8 +31,7 @@ export async function GET(request: Request) {
     return respond(direct.data.items, 'direct', direct.data.interpretation)
   }
 
-  // No direct matches: offer alternatives. A failure here only means no
-  // alternatives; the (successful, empty) direct result still stands.
+  // A failure here only means no alternatives; the empty direct result stands.
   const alternatives = await searchListings(supabase, { ...input, scope: 'alternatives' })
   if (alternatives.ok && alternatives.data.items.length > 0) {
     return respond(alternatives.data.items, 'alternatives', alternatives.data.interpretation)

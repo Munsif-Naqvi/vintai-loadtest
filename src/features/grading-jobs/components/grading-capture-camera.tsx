@@ -18,10 +18,8 @@ const TOTAL_IMAGES = 3
 // Labels only; the captured content isn't verified.
 const SHOT_LABELS = ['Full garment', 'Front close-up', 'Back of garment']
 
-// Standalone capture page. No image is captured without a tap on
-// Capture. Shots 1-2 upload on capture; shot 3 is held locally until
-// "Start Analysis", whose upload triggers grading in
-// captureGradingJobMedia.
+// Standalone capture page. Shots 1-2 upload on capture; shot 3 is held
+// until "Start Analysis", whose upload triggers grading.
 export function GradingCaptureCamera({
   gradingJobId,
   liveSessionId,
@@ -229,11 +227,9 @@ export function GradingCaptureCamera({
         Shot {capturedCount + 1} of {TOTAL_IMAGES} ({SHOT_LABELS[capturedCount]})
       </p>
 
-      {/* Width capped by viewport height so the header, title, preview and
-          Capture all fit on one phone screen without scrolling. Still 3:4
-          and object-contain, so what's shown is what's captured. svh so it
-          doesn't jump as mobile toolbars show/hide. The subtracted height
-          is the fixed chrome around the preview. */}
+      {/* Width capped by viewport height so header, preview and Capture fit
+          one phone screen (still 3:4, object-contain: what's shown is
+          what's captured). svh so it doesn't jump with mobile toolbars. */}
       <div className="relative mx-auto aspect-[3/4] w-full max-w-[calc((100svh-16rem-env(safe-area-inset-bottom,0px))*3/4)] overflow-hidden rounded-md bg-muted content:max-w-[calc((100svh-16.75rem-env(safe-area-inset-bottom,0px))*3/4)]">
         {/* Always mounted: startCamera() sets srcObject before any state
             update could mount it. */}

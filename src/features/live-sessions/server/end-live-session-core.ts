@@ -5,16 +5,11 @@ import { broadcastSessionEnded } from '../realtime/broadcast-session-ended'
 import type { EndLiveSessionResult } from '../types'
 import { liveSessionTag, PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
-// Shared end-session logic for the web Server Action
-// (actions/end-live-session.ts) and the planned mobile route. The caller
-// authenticates first and passes a client acting as that user (cookie or
-// Bearer) plus the validated user.
-//
-// end_live_session() ends the session and any active presentation
-// atomically (owner, Verified, Live). Only after it succeeds: viewers are
-// notified, then the Cloudflare live input is deleted. Neither of those
-// can undo the Ended state; a cleanup failure comes back as a warning.
-// Mobile must end sessions through this, never the RPC directly.
+// End-session logic shared by the web action and the mobile route.
+// end_live_session() ends the session and active presentation atomically
+// (owner, Verified, Live). Then viewers are notified and the Cloudflare
+// input deleted; neither can undo Ended, and a cleanup failure is a
+// warning. Mobile must use this, not the RPC.
 export async function endLiveSessionCore(
   ctx: { supabase: SupabaseClient; user: { id: string } },
   sessionId: string
@@ -38,8 +33,7 @@ export async function endLiveSessionCore(
     }
   }
 
-  // Ownership, status and closing the active presentation are handled
-  // atomically in end_live_session().
+  // Ownership, status and the active presentation: atomic in the RPC.
   const { data, error } = await supabase.rpc('end_live_session', {
     p_live_session_id: sessionId,
   })
@@ -91,7 +85,6 @@ export async function endLiveSessionCore(
     }
   }
 
-  // Live and upcoming lists on the cached browsing pages changed.
   refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(sessionId))
   return { success: true, cloudflareCleanupWarning }
 }

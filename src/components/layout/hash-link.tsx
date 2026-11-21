@@ -5,18 +5,13 @@ import Link from "next/link"
 
 type HashLinkProps = Omit<ComponentProps<typeof Link>, "href"> & { href: string }
 
-// Scrolls to an in-page section when `href` points at one on the current
-// page (e.g. "/#how" while on "/"). Next's router treats a click whose URL
-// already matches the current one (same path and hash) as a no-op, so a
-// second click on "How it works" after scrolling away did nothing. Here
-// every such click scrolls the section into view (honouring its
-// scroll-margin, which clears the sticky header), moves focus to it when
-// it is focusable, and adds a history entry only when the hash changes,
-// as a native anchor would. Returns false when the click should be left
-// to normal navigation. Exported for testing.
+// Next treats a click to the current URL (same path and hash) as a no-op,
+// so a second "How it works" click did nothing. This scrolls the section
+// into view every time (respecting scroll-margin), focuses it if
+// focusable, and pushes history only when the hash changes, like a native
+// anchor. Returns false to leave the click to normal navigation.
 export function scrollToSamePageSection(event: MouseEvent<HTMLAnchorElement>, href: string): boolean {
-  // Modified clicks (new tab/window, download) and non-primary buttons
-  // keep their default behaviour.
+  // Modified clicks and non-primary buttons keep default behaviour.
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
     return false
   }
@@ -43,9 +38,6 @@ export function scrollToSamePageSection(event: MouseEvent<HTMLAnchorElement>, hr
   return true
 }
 
-// A Link for routes that may point at an in-page section ("/#how"):
-// same-page clicks always scroll to the section; everything else is a
-// normal Link.
 export function HashLink({ href, onClick, ...props }: HashLinkProps) {
   return (
     <Link
@@ -59,13 +51,10 @@ export function HashLink({ href, onClick, ...props }: HashLinkProps) {
   )
 }
 
-// Rendered inside a section that a link can target from another page
-// ("/#how" clicked on /listings). Next scrolls to the hash when the new
-// page first commits, but a page behind a loading.tsx boundary commits its
-// skeleton first, without the section, so the scroll finds nothing and the
-// visitor lands at the top. This scrolls once, when the section itself
-// mounts, if the URL still points at it. No timers: mounting is exactly
-// when the target starts to exist.
+// For arriving from another page ("/#how" from /listings): a page behind a
+// loading.tsx commits its skeleton first, so Next's hash scroll finds
+// nothing. This scrolls once when the section mounts, if the URL still
+// points at it.
 export function ScrollToSectionOnArrival({ id }: { id: string }) {
   useEffect(() => {
     if (decodeURIComponent(window.location.hash.slice(1)) !== id) return

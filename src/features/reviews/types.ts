@@ -1,6 +1,5 @@
-// Verified-purchase reviews (migration 20261020120000_order_reviews.sql).
-// Listing reviews and supplier reviews are separate: neither rating ever
-// feeds the other's average.
+// Verified-purchase reviews. Listing and supplier ratings are separate;
+// neither feeds the other's average.
 
 export type StarRating = 1 | 2 | 3 | 4 | 5
 
@@ -17,8 +16,7 @@ export interface PublicReview {
   verified_purchase: boolean
 }
 
-// ratingAverage is the unrounded mean of every counted star rating (with
-// or without text); null when there are no ratings, never 0.
+// ratingAverage: unrounded mean of all star ratings; null (never 0) with none.
 export interface ReviewSummary {
   ratingCount: number
   ratingAverage: number | null
@@ -55,13 +53,11 @@ export type SubmitOrderReviewsResult =
   | { success: true; outcome: 'submitted' | 'already_reviewed' }
   | { success: false; error: string; fieldErrors?: Partial<Record<ReviewField, string>> }
 
-// A listing's rating on cards: the same count and unrounded average as its
-// page's review section. Absent for listings without reviews.
+// Same count and unrounded average as the listing page's reviews.
 export interface ListingRating {
   average: number
   count: number
 }
 
-// A supplier's rating in the directory: the same count and unrounded
-// average as their profile's review section (supplier ratings only).
+// Same as the supplier profile's review section (supplier ratings only).
 export type SupplierRating = ListingRating

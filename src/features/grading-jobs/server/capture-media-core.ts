@@ -8,34 +8,24 @@ import { captureGradingMediaSchema, MIME_TYPE_EXTENSIONS } from '../validation/c
 import { finishGradingJob } from './finish-grading-core'
 import type { CaptureGradingMediaResult } from '../types'
 
-// Shared grading-image upload for the web Server Action
-// (actions/capture-grading-job-media.ts) and the planned mobile route. The
-// caller authenticates first and passes a client acting as that user
-// (cookie or Bearer) plus the validated user.
-//
-// Three images per job (front, close-up, back), recorded in order: the
-// image number is always count + 1, computed here, never chosen by the
-// client. Recording the 3rd image runs grading (finishGradingJob).
+// Grading-image upload shared by the web action and the mobile route
+// (caller authenticates and passes a user-scoped client). The image number
+// is always count + 1, never client-chosen; the 3rd image runs grading.
 //
 // Retry safety:
-// - Each attempt uploads to its own path, `${jobId}/${n}-${uuid}.ext`, so
-//   a file left by an interrupted or failed attempt never blocks a retry.
-//   A failed recording deletes only that attempt's file.
-// - expectedImageNumber (sent by the mobile client) makes a retry after a
-//   lost response safe: an image already recorded is acknowledged without
-//   uploading again, and skipping ahead is refused with the current count.
-// - A Pending job that already has all three images (processing never
-//   started) is resumed instead of refused.
-// grading_job_media's unique (grading_job_id, image_number) constraint
-// remains the backstop against concurrent attempts.
+// - Each attempt has its own path (`${jobId}/${n}-${uuid}.ext`), so leftover
+//   files never block a retry; a failed recording deletes only its own.
+// - expectedImageNumber (mobile) makes a retry after a lost response safe:
+//   an already-recorded image is acknowledged, skipping ahead is refused.
+// - A Pending job with all three images (processing never started) resumes.
+// The unique (grading_job_id, image_number) constraint backs up races.
 
 const STORAGE_BUCKET = 'grading-job-media'
 const MAX_IMAGES = 3
 
 export type GradingImageResult = { ok: true; file: File } | { ok: false; error: string }
 
-// Exported so the web action can keep rejecting a bad image before its
-// sign-in check, exactly as it always has.
+// Exported so the web action can reject a bad image before its sign-in check.
 export function parseGradingImage(rawFile: unknown): GradingImageResult {
   const parsed = captureGradingMediaSchema.safeParse({ file: rawFile })
 
@@ -95,8 +85,7 @@ export async function captureGradingMediaCore(
     }
   }
 
-  // Processing, Completed, Failed or Cancelled: nothing more to record.
-  // A client whose last response was lost polls the result instead.
+  // Not Pending: nothing to record (a client that lost a response polls).
   if (gradingJob.status !== 'Pending') {
     return { success: false, error: 'This grading job is not currently active.' }
   }
@@ -105,8 +94,7 @@ export async function captureGradingMediaCore(
 
   if (expectedImageNumber !== undefined) {
     if (expectedImageNumber <= existingCount) {
-      // Already recorded (the earlier response was lost). If all three are
-      // in, processing never started: resume it.
+      // Already recorded (lost response); if all three, resume processing.
       if (existingCount >= MAX_IMAGES) {
         const grading = await finishGradingJob(supabase, gradingJob)
         return { success: true, imageNumber: expectedImageNumber, complete: true, grading: grading ?? undefined, alreadyRecorded: true }
@@ -125,8 +113,7 @@ export async function captureGradingMediaCore(
   }
 
   if (existingCount >= MAX_IMAGES) {
-    // All three recorded but still Pending: the request that recorded the
-    // 3rd image never started processing. Resume it.
+    // All three recorded but still Pending: resume processing.
     const grading = await finishGradingJob(supabase, gradingJob)
     return { success: true, imageNumber: MAX_IMAGES, complete: true, grading: grading ?? undefined }
   }
@@ -135,12 +122,11 @@ export async function captureGradingMediaCore(
   const { file } = image
   const extension = MIME_TYPE_EXTENSIONS[file.type] ?? 'jpg'
 
-  // First path segment is the job id, as the bucket's SELECT policy
-  // expects. The per-attempt suffix keeps attempts from colliding.
+  // Job id first, as the bucket's SELECT policy expects; the suffix keeps
+  // attempts apart.
   const storagePath = `${gradingJobId}/${imageNumber}-${randomUUID()}.${extension}`
 
-  // Service role: the bucket has no client INSERT policy. Authorization
-  // was established above.
+  // Service role: the bucket has no client INSERT policy.
   const serviceClient = createServiceRoleClient()
 
   const { error: uploadError } = await serviceClient.storage

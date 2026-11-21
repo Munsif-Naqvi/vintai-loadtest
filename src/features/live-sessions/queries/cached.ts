@@ -19,15 +19,10 @@ import {
   type SupplierSessionStatusesResult,
 } from './get-supplier-session-statuses'
 
-// Cached, sign-in-free versions of the public live-session queries used by
-// the browsing pages (see lib/cache/public-cache.ts). Refreshed instantly by
-// PUBLIC_TAGS.live when a session is scheduled, goes live, presents, ends or
-// is expired by the app; a session the pg_cron sweep expires drops off
-// within the 60 s backstop.
-//
-// Timing-dependent answers ("starting soon", "reconnecting") are worked out
-// when the entry is filled, so they can lag by up to that backstop too.
-// The watch page's own data is cached per session: getCachedWatchPageData.
+// Cached anon versions of the public live-session queries (see
+// lib/cache/public-cache.ts), refreshed via PUBLIC_TAGS.live; pg_cron
+// expiries drop off within the 60 s backstop. Timing-based answers
+// ("starting soon", "reconnecting") can lag by as much.
 
 const LIVE = [PUBLIC_TAGS.live] as const
 
@@ -45,9 +40,8 @@ export function getCachedLiveSessionsWithPresenting(sessions: PublicLiveSessionS
   )
 }
 
-// The originals below return a Set or Map, which the cache can't store: the
-// ids or entries are cached inside an object (so "nothing live" is cached
-// too) and the Set or Map rebuilt.
+// The cache can't store Set/Map: cache the entries in an object (so
+// "nothing live" is cached too) and rebuild.
 
 export async function getCachedLiveListingIdsForSessions(sessions: PublicLiveSessionSummary[]): Promise<Set<string>> {
   const cached = await cachePublic('live-listing-ids-for-sessions', [sessions], LIVE, async () => ({
@@ -81,10 +75,8 @@ export async function getCachedSupplierSessionStatuses(
   return cached.ok ? { ok: true, bySupplierId: new Map<string, SupplierSessionStatus>(cached.entries) } : { ok: false }
 }
 
-// Viewer counts for discovery cards, from the live rooms in one request,
-// shared by every visitor for up to a minute: a page view never wakes the
-// rooms (each would otherwise be woken by every visitor's page load).
-// Session ids are sorted so the same set of cards shares one entry.
+// One request to the live rooms, shared by all visitors for up to a
+// minute, so page views never wake the rooms. Sorted ids share an entry.
 export async function getCachedRoomViewerCounts(sessionIds: string[]): Promise<Record<string, number>> {
   if (sessionIds.length === 0) return {}
   const ids = [...new Set(sessionIds)].sort()
@@ -101,18 +93,11 @@ export async function withViewerCounts<T extends { id: string }>(sessions: T[]):
   return sessions.map((session) => ({ ...session, viewerCount: counts[session.id] ?? null }))
 }
 
-// Everything the watch page shows that is the same for every viewer of a
-// session: read once per session, not once per viewer (a popular session's
-// viewers arriving together otherwise ran ~6 queries each and queued
-// Supabase up; load test 2026-11-20). Kept until a write for this session
-// refreshes liveSessionTag(id), a listing write refreshes listings, or the
-// 60 s backstop.
-//
-// What the page must not take from here: anything that changes on its own
-// between writes. Only broadcast_last_seen_at does (every heartbeat), so
-// the page ignores it (watchAvailability). A slightly old copy is harmless
-// otherwise: the page connects to the session's live room at once, and the
-// room's first message carries the current item and upcoming list.
+// Watch-page data that's the same for every viewer, read once per session
+// rather than once per viewer (~6 queries each). Kept until a write
+// refreshes liveSessionTag(id) or listings, or the 60 s backstop.
+// Only broadcast_last_seen_at changes between writes, so the page ignores
+// it; anything else slightly stale is fixed by the room's first message.
 export interface WatchPageData {
   session: PublicLiveSession
   // Only for a Live session; null otherwise.
@@ -124,8 +109,8 @@ export interface WatchPageData {
   } | null
 }
 
-// Not cached: a missing session (each visit checks again, so a session that
-// just went live is never shown as missing) or a failed Cloudflare lookup.
+// A missing session isn't cached (it may have just gone live), nor a failed
+// Cloudflare lookup.
 export function isCacheableWatchPageData(data: WatchPageData | null): boolean {
   return data !== null && data.live?.playback.status !== 'cloudflare_error'
 }

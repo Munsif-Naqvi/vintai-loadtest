@@ -21,12 +21,10 @@ interface ListingDetailProps {
   viewerRole: "supplier" | "reseller" | null
   // The live session presenting this listing right now, if any.
   liveSession?: { id: string; title: string } | null
-  // The supplier's public profile (/suppliers/[id]), when they have one:
-  // "Sold by" then links there. Listing detail only; cards never link it.
+  // When present, "Sold by" links to /suppliers/[id] (detail page only).
   supplierHref?: string | null
-  // Sections under the listing ("More from this supplier", "Similar
-  // items"). Rendered before the phone's pinned Buy Now bar, so it stays
-  // pinned while they're scrolled.
+  // Rendered before the phone's pinned Buy Now bar so it stays pinned
+  // while these scroll.
   related?: ReactNode
 }
 
@@ -48,9 +46,8 @@ function FactBox({ label, children }: { label: string; children: React.ReactNode
   )
 }
 
-// Server Component. On phones the Buy Now controls are pinned to the
-// bottom of the screen (sticky inside this component, so they never cover
-// the footer); from sm up they sit in the right-hand column.
+// Server Component. Phones pin Buy Now to the bottom (sticky within this
+// component, so it never covers the footer); from sm up it's a column.
 export function ListingDetail({
   listing,
   cover,

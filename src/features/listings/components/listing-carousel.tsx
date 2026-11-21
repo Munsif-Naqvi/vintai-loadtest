@@ -10,8 +10,7 @@ interface ListingCarouselProps {
   label: string
   // Grid columns from `lg` up (3 for a six-card rail: two even rows).
   desktopColumns?: 3 | 4
-  // Extra classes for the row (merged, so they can override the grid
-  // columns, e.g. "sm:grid-cols-4" for a 4-card preview).
+  // Merged, so it can override the grid columns (e.g. "sm:grid-cols-4").
   rowClassName?: string
   children: ReactNode
 }
@@ -32,10 +31,8 @@ export function firstVisibleIndex(cardLefts: number[], cardWidth: number, scroll
 // Sub-pixel scroll positions (zoom, high-DPI) never quite hit 0 or max.
 const EDGE_TOLERANCE = 2
 
-// Position from measured card offsets (relative to the row's scroll
-// origin). Scrolled to the end, the last card is fully shown but never the
-// first visible one, so the end reads "total / total". A row that doesn't
-// scroll at all stays at 1.
+// From measured card offsets. At the end it reads "total / total"; a row
+// that doesn't scroll stays at 1.
 export function carouselPosition(
   cardLefts: number[],
   cardWidth: number,
@@ -68,11 +65,9 @@ function readPosition(row: HTMLDivElement): CarouselPosition {
 const arrowClass =
   "text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full text-xl leading-none outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-30"
 
-// The homepage's mobile listing row: scrolls horizontally (scrollbar
-// hidden), with ‹ n / total › controls underneath. The row is `relative`
-// so absolutely positioned bits inside cards (e.g. sr-only text) are
-// clipped by it instead of widening the page. From `sm` up the row is
-// the normal grid and the controls are hidden.
+// Homepage mobile row: horizontal scroll with ‹ n / total › controls; a
+// normal grid from `sm` up. `relative` so absolutely positioned bits in
+// cards (e.g. sr-only text) are clipped instead of widening the page.
 export function ListingCarousel({ total, label, desktopColumns = 4, rowClassName, children }: ListingCarouselProps) {
   const rowRef = useRef<HTMLDivElement>(null)
   // Server render / before measuring: the row starts at its first card.
@@ -126,8 +121,7 @@ export function ListingCarousel({ total, label, desktopColumns = 4, rowClassName
         {children}
       </div>
 
-      {/* Hidden once measured when every card already fits (e.g. two
-          cards): there is nothing to scroll to. */}
+      {/* Hidden when every card already fits. */}
       {total > 1 && !(position.atStart && position.atEnd) && (
         <div className="flex items-center justify-center gap-0.5 sm:hidden">
           <button

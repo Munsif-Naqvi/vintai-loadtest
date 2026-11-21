@@ -2,20 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getProfileById } from '@/features/auth/queries/get-profile-by-id'
 import { liveSessionTag, PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
-// Shared one-time startup-extension logic for the web Server Action
-// (actions/extend-broadcast-startup.ts) and the planned mobile route. The
-// caller authenticates first and passes a client acting as that user
-// (cookie or Bearer) plus the validated user.
-//
-// The grant itself is extend_broadcast_startup() — a single conditional
-// UPDATE (owner, Verified, Live, not yet broadcasting, not yet extended,
-// before the startup deadline by the database clock) — so repeated or
-// concurrent requests can never extend more than once, and nothing here
-// can move the deadline any other way. The profile check is the same
-// early rejection the other session actions perform.
+// One-time startup extension shared by the web action and the mobile route.
+// extend_broadcast_startup() is one conditional UPDATE (owner, Verified,
+// Live, not broadcasting or extended yet, before the deadline by DB clock),
+// so concurrent requests can never extend twice.
 
-// Authoritative startup timing, so the workspace can show the real
-// deadline whether the extension was granted or refused.
+// Server timing, so the workspace shows the real deadline either way.
 export interface StartupTimingState {
   status: 'Scheduled' | 'Live' | 'Ended' | 'Expired'
   startedAt: string | null
@@ -57,8 +49,7 @@ export async function extendStartup(
   const granted = !error && Array.isArray(data) ? data[0] : undefined
 
   if (granted) {
-    // The startup deadline moved: the watch page and the "starting soon"
-    // cards work it out from cached data.
+    // The deadline moved; watch page and "starting soon" cards use cached data.
     refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(sessionId))
     return {
       success: true,
@@ -72,8 +63,7 @@ export async function extendStartup(
     }
   }
 
-  // Refused (or failed): read the session back so the supplier sees why,
-  // and the workspace can show the authoritative deadline.
+  // Refused or failed: read back so the supplier sees why and the real deadline.
   const { data: session } = await supabase
     .from('live_sessions')
     .select('status, started_at, broadcast_started_at, startup_extended_at')

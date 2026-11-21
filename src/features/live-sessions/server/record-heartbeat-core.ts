@@ -1,24 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { liveSessionTag, PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
-// Shared broadcast-heartbeat logic for the web route
-// (app/api/live-sessions/[sessionId]/broadcast-heartbeat) and the planned
-// mobile route. The caller authenticates first and passes a Supabase
-// client acting as that user (cookie or Bearer).
-//
-// All authorization and lifecycle rules live in record_broadcast_heartbeat()
-// (SECURITY DEFINER): supplier_id = auth.uid(), Verified supplier, status
-// Live, inside the startup deadline or the 60-minute / 95-second windows.
-// The first accepted heartbeat sets broadcast_started_at.
+// Heartbeat logic shared by the web route and the mobile route. All rules
+// live in record_broadcast_heartbeat() (SECURITY DEFINER): owner, Verified,
+// Live, within the startup deadline or the 60-minute / 95-second windows.
 
 export type RecordHeartbeatResult =
   // Accepted: the server's authoritative broadcast timing.
   | { status: 'recorded'; broadcastStartedAt: string; broadcastLastSeenAt: string; serverNow: string }
-  // No row: missing, not the caller's, not Live, or past a deadline. One
-  // outcome on purpose — the session is over and must not be resumed.
+  // Missing, not the caller's, not Live, or past a deadline: one outcome on
+  // purpose, since the session is over and must not resume.
   | { status: 'inactive' }
-  // The RPC failed: transient; the broadcaster keeps trying and the
-  // recovery window covers a short outage.
+  // Transient; the broadcaster retries and the recovery window covers it.
   | { status: 'unavailable' }
 
 interface HeartbeatRow {
@@ -45,11 +38,9 @@ export async function recordBroadcastHeartbeat(
     return { status: 'inactive' }
   }
 
-  // The first accepted heartbeat starts the broadcast: the database sets
-  // broadcast_started_at to now() in this same statement, so it equals
-  // server_now exactly. That turns the session from "starting soon" to
-  // live on the cached browsing pages, so refresh them; later heartbeats
-  // change nothing public and refresh nothing.
+  // First heartbeat: the DB sets broadcast_started_at = now() in this
+  // statement, so it equals server_now. The session turns live on the
+  // cached pages, so refresh them; later heartbeats refresh nothing.
   if (row.broadcast_started_at === row.server_now) {
     refreshPublicData(PUBLIC_TAGS.live, liveSessionTag(sessionId))
   }

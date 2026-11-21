@@ -7,20 +7,13 @@ import { goLiveNowSchema } from '../validation/go-live-now'
 import type { LiveSessionStartResult } from '../types'
 import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 
-// Shared "Go Live Now" logic for the web Server Action
-// (actions/go-live-now.ts) and the planned mobile route. The caller
-// authenticates first and passes a client acting as that user (cookie or
-// Bearer) plus the validated user.
-//
-// Creates a session that skips Scheduled. Cloudflare and Postgres can't
-// share a transaction, so: create the live input first, then insert the
-// session; if the insert fails, delete the new input (best-effort) so
-// retries don't leave orphans.
+// "Go Live Now" shared by the web action and the mobile route: a session
+// that skips Scheduled. Create the Cloudflare input first, then insert; if
+// the insert fails, delete the input (best-effort) so retries leave no orphans.
 
 export type GoLiveTitleResult = { ok: true; title: string } | { ok: false; error: string }
 
-// Exported so the web action can keep rejecting an invalid title before
-// its sign-in check, exactly as it always has.
+// Exported so the web action can reject a bad title before its sign-in check.
 export function parseGoLiveTitle(rawTitle: unknown): GoLiveTitleResult {
   const parsed = goLiveNowSchema.safeParse({ title: rawTitle })
 
@@ -60,8 +53,7 @@ export async function goLiveNowCore(
     }
   }
 
-  // Go-live gate: nothing published means nothing to show. Checked
-  // before any Cloudflare call.
+  // Go-live gate, before any Cloudflare call.
   const hasListing = await hasPublishedListing(supabase, user.id)
 
   if (!hasListing) {
@@ -83,11 +75,9 @@ export async function goLiveNowCore(
 
   const nowIso = new Date().toISOString()
 
-  // Service role: clients can only insert Scheduled sessions and never
-  // set cloudflare_stream_id. Verification and the go-live gate were
-  // checked above; supplier_id is the authenticated user. The insert and
-  // its returned id are one statement, so an error means nothing was
-  // written and the cleanup below can't orphan a session.
+  // Service role: clients can only insert Scheduled sessions and never set
+  // cloudflare_stream_id. Insert + returned id is one statement, so an
+  // error means nothing was written.
   const serviceClient = createServiceRoleClient()
 
   const { data: inserted, error: insertError } = await serviceClient
@@ -100,7 +90,7 @@ export async function goLiveNowCore(
       scheduled_start_at: nowIso,
       started_at: nowIso,
       cloudflare_stream_id: liveInput.uid,
-      // Saved so the watch page never has to ask Cloudflare for it.
+      // Saved so the watch page never asks Cloudflare.
       webrtc_playback_url: liveInput.ingest.webRtcPlaybackUrl || null,
     })
     .select('id')
@@ -119,7 +109,6 @@ export async function goLiveNowCore(
     return { success: false, error: 'The live session could not be created.' }
   }
 
-  // Live and upcoming lists on the cached browsing pages changed.
   refreshPublicData(PUBLIC_TAGS.live)
   return { success: true, sessionId: inserted.id as string, ingest: liveInput.ingest }
 }

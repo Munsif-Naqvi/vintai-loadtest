@@ -1,11 +1,7 @@
-// Fake Stripe + Cloudflare Stream APIs for load tests, so a test run costs
-// nothing and never touches real accounts. Run it on the same machine as
-// each Next.js server, and point the test build at it (README step 2).
-//
-// It also counts calls per minute. The Cloudflare count matters on its own:
-// every watch-page load calls Cloudflare's API, and Cloudflare limits API
-// calls per account, so this number tells you how close a real run would
-// get to that limit.
+// Fake Stripe + Cloudflare Stream APIs for load tests (no cost, no real
+// accounts). Run beside each Next.js server and point the build at it
+// (README step 2). Counts calls per minute; the Cloudflare count shows how
+// close a real run gets to Cloudflare's per-account API limit.
 //
 //   node loadtest/mocks/mock-services.mjs --port 12111
 import http from 'node:http'
@@ -97,8 +93,8 @@ async function stripe(req, res, url, body) {
     paymentIntents.set(id, pi)
     return send(res, 200, pi)
   }
-  // The webhook lists a PaymentIntent's charges to spot an earlier decline
-  // before claiming stock. A load-test card is never declined: no charges.
+  // The webhook checks charges for an earlier decline; load-test cards
+  // never decline, so: none.
   if (req.method === 'GET' && url.pathname === '/v1/charges') {
     count('stripe list charges')
     return send(res, 200, { object: 'list', data: [], has_more: false, url: '/v1/charges' })

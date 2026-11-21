@@ -11,8 +11,7 @@ interface PresentingInfo {
 interface LiveSessionCardProps {
   sessionId: string
   title: string
-  // 2026-10-12: derived from broadcast data (see broadcast-lifecycle.ts),
-  // so the pulsing LIVE badge only appears while video is actually up.
+  // From broadcast data, so the pulsing LIVE badge only shows while video is up.
   availability: "live" | "starting_soon" | "reconnecting"
   presenting: PresentingInfo | null
   // From the live rooms, up to a minute old; null or absent: not shown.

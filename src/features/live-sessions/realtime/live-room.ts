@@ -9,33 +9,24 @@ import {
   type UpcomingListing,
 } from '../queries/get-upcoming-listings-for-live-session'
 
-// What the app publishes to a session's live room (live-rooms/), and so
-// what the watch page receives. Each event carries everything the page
-// needs, so receiving one never sends a viewer back to the app or the
-// database (design rule 4).
-//
-// Listing details and the upcoming list are read with the sign-in-free
-// client: exactly what any viewer may see, never the supplier's own
-// drafts.
-//
-// `at` is this server's clock. The room uses it only to drop an event that
-// arrives later than a newer one of the same kind. A grading result always
-// names its presentation, and the watch page ignores grading for any
-// presentation other than the current one. Payload types and their checks:
-// ../live-room-payloads.ts.
+// What the app publishes to a session's live room. Each event carries
+// everything the page needs, so viewers never call back to the app.
+// Listings are read with the anon client, so drafts can't leak. `at` (this
+// server's clock) only lets the room drop stale events; grading results
+// name their presentation, and the page ignores other presentations'.
+// Payload types: ../live-room-payloads.ts.
 
 // The room relays JSON as is; this drops undefined and makes the types fit.
 const asJson = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Json
 const now = () => new Date().toISOString()
 
-// A new item is being presented. Also sends the upcoming list, which the
-// switch can change.
+// A new item; also sends the upcoming list, which a switch can change.
 export async function publishPresentationToRoom(
   liveSessionId: string,
   presentation: { presentationId: string; listingId: string },
   at: string = now()
 ): Promise<void> {
-  // Rooms switched off: don't even read what would have been sent.
+  // Rooms switched off: skip the reads too.
   if (!liveRoomsConfig()) return
   const supabase = publicSupabase()
   const [listing, upcoming] = await Promise.all([
@@ -53,7 +44,7 @@ export async function publishPresentationToRoom(
 
 // The supplier added or removed a listing from the upcoming list.
 export async function publishUpcomingToRoom(liveSessionId: string, at: string = now()): Promise<void> {
-  // Rooms switched off: don't even read what would have been sent.
+  // Rooms switched off: skip the reads too.
   if (!liveRoomsConfig()) return
   const upcoming: UpcomingListing[] = await getUpcomingListingsForLiveSession(publicSupabase(), liveSessionId)
   await publishRoomEvent(liveSessionId, { type: 'upcoming', at, upcoming: asJson(upcoming) as Json[] })
@@ -70,14 +61,11 @@ export async function publishSessionEndedToRoom(liveSessionId: string): Promise<
 // The time a change was saved, for an event published later (below).
 export const savedAt = now
 
-// Starts the publish now but doesn't make the caller wait for it: the
-// supplier's response (and their page re-render) goes out while the reads
-// and the call to the room run alongside. after() only keeps the server
-// running until the publish has finished (on Vercel, a function can
-// otherwise stop once the response is sent). Pass `at` taken when the
-// change was saved: the room orders events by it, so two quick switches
-// can never end up the wrong way round, whichever publish finishes first.
-// Outside a request (tests, scripts) after() is unavailable: wait for it.
+// Publishes without making the supplier wait; after() keeps the server
+// alive until it's done (a function can stop once the response is sent).
+// Pass `at` from when the change was saved so the room orders quick
+// switches correctly whichever publish finishes first. Outside a request
+// (tests, scripts) it's awaited instead.
 export function publishAfterResponse(what: string, liveSessionId: string, publish: () => Promise<void>): Promise<void> {
   const inFlight = safely(what, liveSessionId, publish)
   try {
@@ -88,9 +76,8 @@ export function publishAfterResponse(what: string, liveSessionId: string, publis
   return Promise.resolve()
 }
 
-// Never let a room problem fail the caller: reading the listing or the
-// upcoming list could still throw. Logged; viewers catch up on the next
-// event or when they reconnect.
+// A room problem never fails the caller; logged, and viewers catch up on
+// the next event or reconnect.
 export async function safely(what: string, liveSessionId: string, publish: () => Promise<void>): Promise<void> {
   try {
     await publish()

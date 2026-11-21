@@ -7,38 +7,24 @@ import { PUBLIC_TAGS, refreshPublicData } from '@/lib/cache/public-cache'
 type StripeClient = ReturnType<typeof getStripeClient>
 type ServiceClient = ReturnType<typeof createServiceRoleClient>
 
-// 'unresolved' answers Stripe with a 500, so it redelivers the event
-// (retries for up to 3 days). Redelivery is safe: the claim returns
-// 'already_claimed' for an order that already holds its stock, and capture
-// reuses the same idempotency key.
+// 'unresolved' returns 500 so Stripe redelivers (for up to 3 days). Safe:
+// the claim returns 'already_claimed' and capture reuses its idempotency key.
 type Settlement = 'settled' | 'unresolved'
 
-// Stripe calls this server-to-server with no user session, so the order
-// RPCs are SECURITY DEFINER and called with the service role. Signature
-// verification is what establishes trust; payment state comes only from
-// verified Stripe events.
+// Called by Stripe with no user session: order RPCs are SECURITY DEFINER via
+// the service role, and signature verification is what establishes trust.
 //
-// - A lost inventory race marks the order 'Payment Failed' (never deleted).
-// - An order is marked Paid only once capture is positively confirmed. A
-//   throwing capture() may still have succeeded, so the PaymentIntent is
-//   re-fetched first and nothing is done while it's ambiguous.
-// - Anything left unsettled (capture outcome unknown, Stripe or the
-//   database unreachable, a crash) is retried through Stripe's redelivery.
-//   A redelivered authorization for an order that already claimed its
-//   stock returns 'already_claimed': no second decrement, and capture
-//   resumes from the PaymentIntent's real state (see recoverClaimedPayment).
-// - mark_order_payment_failed() never fails an order that has claimed
-//   inventory, so a late payment_failed can't override a capture in
-//   progress. payment_intent.canceled releases a claimed order instead.
-// - A declined checkout is terminal: the buyer starts a new one (new order,
-//   new PaymentIntent), never a retry on the same PaymentIntent. When the
-//   decline is processed the PaymentIntent is cancelled, so a retry (e.g.
-//   inside Stripe's PaymentSheet) fails at Stripe. If a retry's
-//   authorization arrives before the decline is processed, the earlier
-//   failed attempt is found before any stock is claimed, and the order is
-//   failed and the PaymentIntent cancelled the same way. A retry authorized
-//   after the order already failed is cancelled too (see
-//   releaseHoldOnFailedOrder). Terminal orders are never revived.
+// - A lost inventory race fails the order (never deletes it).
+// - Paid only after capture is confirmed. A throwing capture() may have
+//   succeeded, so the PaymentIntent is re-fetched; ambiguous = do nothing.
+// - Anything unsettled is retried via redelivery; 'already_claimed' means
+//   no second decrement, and capture resumes (recoverClaimedPayment).
+// - mark_order_payment_failed() never fails an order holding stock, so a
+//   late payment_failed can't override a capture. canceled releases stock.
+// - A decline is terminal: the PaymentIntent is cancelled so retries fail
+//   at Stripe, a retry authorized first is caught before claiming stock,
+//   and one authorized later is cancelled (releaseHoldOnFailedOrder).
+//   Terminal orders are never revived.
 export async function POST(request: NextRequest) {
   const stripe = getStripeClient()
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
@@ -68,8 +54,7 @@ export async function POST(request: NextRequest) {
   if (event.type === 'payment_intent.amount_capturable_updated') {
     const paymentIntent = event.data.object as { id: string; last_payment_error?: unknown }
 
-    // A decline on this PaymentIntent ends the checkout, even if this
-    // authorization (a retry) arrived before the decline was processed.
+    // A decline ends the checkout even if this retry arrived first.
     const earlierAttempt = await findFailedPaymentAttempt(stripe, paymentIntent)
 
     if (earlierAttempt === 'unknown') {
@@ -87,13 +72,11 @@ export async function POST(request: NextRequest) {
       }
 
       if (Array.isArray(failed) && failed[0]?.updated === true) {
-        // The order was Pending with no stock claimed: it's now Payment
-        // Failed, and the retry's hold is released.
+        // Pending with no stock: now Payment Failed; release the retry's hold.
         await cancelFailedOrderPaymentIntent(stripe, paymentIntent.id)
         return NextResponse.json({ received: true })
       }
-      // Not updated: the order is already settled or holds stock (handled
-      // by the claim outcomes below).
+      // Already settled or holds stock: handled by the claim outcomes below.
     }
 
     const { data, error } = await supabase.rpc('claim_inventory_for_payment_intent', {
@@ -110,8 +93,7 @@ export async function POST(request: NextRequest) {
       | undefined
 
     if (outcome === 'claimed') {
-      // Stock went down (and the listing may now be Out of Stock): the
-      // cached browsing pages must show it at once.
+      // Stock changed: refresh the cached browsing pages now.
       refreshPublicData(PUBLIC_TAGS.listings)
       return settlementResponse(await captureAndConfirm(stripe, supabase, paymentIntent.id))
     } else if (outcome === 'already_claimed') {
@@ -128,11 +110,10 @@ export async function POST(request: NextRequest) {
     } else if (outcome === 'not_pending') {
       await releaseHoldOnFailedOrder(stripe, paymentIntent.id)
     } else if (outcome === 'already_paid') {
-      // A duplicate delivery after the order was confirmed: nothing to do.
+      // Duplicate delivery after confirmation.
     } else {
-      // Never expected for a fresh delivery on a real order. 'not_found'
-      // means money is authorized with no matching order. Logged so an
-      // authorization can't silently sit forever.
+      // Unexpected for a real order; 'not_found' = money held with no order.
+      // Logged so it can't sit unnoticed.
       console.error(
         `claim_inventory_for_payment_intent returned unhandled outcome "${outcome}" for PaymentIntent ${paymentIntent.id} — no capture or cancel was attempted.`
       )
@@ -153,9 +134,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
     }
 
-    // The checkout is over: cancel the PaymentIntent so a retry on it fails
-    // at Stripe. Only when this delivery failed the order; an order that
-    // already holds stock or is settled is left to its own flow.
+    // Only when this delivery failed the order: cancel the PaymentIntent so
+    // retries fail at Stripe.
     if (Array.isArray(data) && data[0]?.updated === true) {
       await cancelFailedOrderPaymentIntent(stripe, paymentIntent.id)
     }
@@ -177,9 +157,8 @@ export async function POST(request: NextRequest) {
 
     const updated = Array.isArray(data) ? data[0]?.updated === true : false
 
-    // Not updated: the order may have claimed inventory (then a cancelled
-    // PaymentIntent can never be captured, so give it back) or already be
-    // resolved (the RPC is then a no-op).
+    // Not updated: either the order holds stock (release it; a cancelled
+    // PaymentIntent can't be captured) or it's already resolved (no-op).
     if (!updated) {
       const { error: releaseError } = await supabase.rpc('release_inventory_and_fail_order', {
         p_stripe_payment_intent_id: paymentIntent.id,
@@ -189,7 +168,7 @@ export async function POST(request: NextRequest) {
         console.error('release_inventory_and_fail_order (from canceled event) failed:', releaseError)
         return NextResponse.json({ error: 'Processing failed.' }, { status: 500 })
       }
-      // Any stock given back shows on the cached browsing pages at once.
+      // Released stock shows on the cached pages now.
       refreshPublicData(PUBLIC_TAGS.listings)
     }
 
@@ -205,9 +184,8 @@ function settlementResponse(settlement: Settlement) {
     : NextResponse.json({ error: 'Payment not settled yet.' }, { status: 500 })
 }
 
-// Captures a claimed order's payment and marks it Paid. The idempotency key
-// is fixed per PaymentIntent, so a retry (redelivery, recovery) is the same
-// request to Stripe and can never capture twice.
+// The idempotency key is fixed per PaymentIntent, so a retry can never
+// capture twice.
 async function captureAndConfirm(
   stripe: StripeClient,
   supabase: ServiceClient,
@@ -230,9 +208,8 @@ async function captureAndConfirm(
   return confirmPaid(supabase, paymentIntentId)
 }
 
-// Only called after Stripe confirmed the capture. If the database call
-// fails, the order stays Pending with its stock claimed; redelivery
-// reaches recoverClaimedPayment, sees 'succeeded' and confirms again.
+// After a confirmed capture. If this DB call fails, redelivery reaches
+// recoverClaimedPayment, sees 'succeeded' and confirms again.
 async function confirmPaid(supabase: ServiceClient, paymentIntentId: string): Promise<Settlement> {
   const { data, error } = await supabase.rpc('confirm_order_paid', {
     p_stripe_payment_intent_id: paymentIntentId,
@@ -248,8 +225,8 @@ async function confirmPaid(supabase: ServiceClient, paymentIntentId: string): Pr
 
   const outcome = (Array.isArray(data) ? data[0]?.outcome : undefined) as ConfirmPaidOutcome | undefined
   if (outcome === 'invalid_state' || outcome === 'not_found') {
-    // Captured, but the order isn't Pending (or is gone). Retrying can't
-    // change that, so it's logged for manual reconciliation.
+    // Captured but not Pending (or gone): retrying can't help; log for
+    // manual reconciliation.
     console.error(
       `confirm_order_paid returned "${outcome}" for captured PaymentIntent ${paymentIntentId} — manual reconciliation required.`
     )
@@ -258,9 +235,8 @@ async function confirmPaid(supabase: ServiceClient, paymentIntentId: string): Pr
   return 'settled'
 }
 
-// A definitive capture failure (the PaymentIntent is canceled and can never
-// be captured): give the claimed stock back and fail the order. The RPC
-// only acts on a Pending order that holds stock, so it releases once.
+// Capture definitively failed: give the stock back and fail the order
+// (the RPC only acts on a Pending order holding stock, so it runs once).
 async function releaseClaim(supabase: ServiceClient, paymentIntentId: string): Promise<Settlement> {
   const { error } = await supabase.rpc('release_inventory_and_fail_order', {
     p_stripe_payment_intent_id: paymentIntentId,
@@ -274,16 +250,13 @@ async function releaseClaim(supabase: ServiceClient, paymentIntentId: string): P
     return 'unresolved'
   }
 
-  // The stock given back shows on the cached browsing pages at once.
   refreshPublicData(PUBLIC_TAGS.listings)
   return 'settled'
 }
 
-// Only called when capture() threw and the outcome is unknown. Acts only
-// on a definitive 'succeeded' or 'canceled'; anything else (including a
-// failed retrieve) releases nothing and confirms nothing, since guessing
-// either way risks capturing without inventory or the reverse. It stays
-// unresolved, so Stripe redelivers and recoverClaimedPayment tries again.
+// capture() threw and the outcome is unknown. Acts only on a definitive
+// 'succeeded' or 'canceled'; guessing risks capturing without stock or the
+// reverse. Otherwise stays unresolved so Stripe redelivers.
 async function reconcileAmbiguousCapture(
   stripe: StripeClient,
   supabase: ServiceClient,
@@ -315,10 +288,8 @@ async function reconcileAmbiguousCapture(
   return 'unresolved'
 }
 
-// The claim RPC returned 'already_claimed': this order holds its stock but
-// isn't Paid yet (an earlier delivery crashed, timed out or couldn't reach
-// Stripe or the database). Nothing is claimed again; the live PaymentIntent
-// says where the earlier attempt got to.
+// 'already_claimed': holds stock but not Paid (an earlier delivery failed
+// partway). The live PaymentIntent says how far it got.
 async function recoverClaimedPayment(
   stripe: StripeClient,
   supabase: ServiceClient,
@@ -346,8 +317,7 @@ async function recoverClaimedPayment(
   }
 
   if (status === 'requires_capture') {
-    // Not captured yet (or the earlier attempt never reached Stripe):
-    // capture with the same idempotency key as the original attempt.
+    // Not captured yet: capture with the original idempotency key.
     return captureAndConfirm(stripe, supabase, paymentIntentId)
   }
 
@@ -357,14 +327,10 @@ async function recoverClaimedPayment(
   return 'unresolved'
 }
 
-// The claim RPC returned 'not_pending': the order is past Pending but not
-// Paid (Payment Failed, Shipped or Completed). The live PaymentIntent
-// decides what to do. 'requires_capture' means money is held for an order
-// that will never capture it: a successful retry after a decline already
-// failed the order (Shipped/Completed imply a captured, 'succeeded'
-// PaymentIntent). Cancel is best-effort and logged; if it fails, Stripe
-// still releases the hold when the authorization expires. Any other state
-// (a duplicate delivery after capture or cancel) needs nothing.
+// 'not_pending' (Payment Failed, Shipped or Completed). 'requires_capture'
+// means money is held for an order that won't capture it (a retry that
+// succeeded after a decline), so cancel it. Best-effort: Stripe releases
+// the hold when the authorization expires anyway. Other states need nothing.
 async function releaseHoldOnFailedOrder(
   stripe: StripeClient,
   paymentIntentId: string
@@ -388,9 +354,7 @@ async function releaseHoldOnFailedOrder(
   await cancelFailedOrderPaymentIntent(stripe, paymentIntentId)
 }
 
-// Cancels the PaymentIntent of an order that is Payment Failed: no further
-// confirmation can succeed and any hold is released. Best-effort and
-// logged. If it fails, a later authorization still reaches
+// Best-effort and logged; a later authorization still reaches
 // releaseHoldOnFailedOrder, and an uncaptured hold expires on its own.
 async function cancelFailedOrderPaymentIntent(stripe: StripeClient, paymentIntentId: string): Promise<void> {
   try {
@@ -407,12 +371,10 @@ async function cancelFailedOrderPaymentIntent(stripe: StripeClient, paymentInten
   }
 }
 
-// Whether this PaymentIntent already had a failed payment attempt (a
-// decline) before the authorization being processed. Stripe keeps every
-// charge a PaymentIntent created, and a declined card leaves a 'failed'
-// one. last_payment_error also covers failures that create no charge
-// (e.g. failed authentication), when it's still set. 'unknown' if Stripe
-// can't be asked: nothing is claimed and Stripe redelivers.
+// Did this PaymentIntent already have a declined attempt? A decline leaves
+// a 'failed' charge; last_payment_error covers failures with no charge
+// (e.g. authentication). 'unknown' if Stripe can't be reached: nothing is
+// claimed and Stripe redelivers.
 async function findFailedPaymentAttempt(
   stripe: StripeClient,
   paymentIntent: { id: string; last_payment_error?: unknown }

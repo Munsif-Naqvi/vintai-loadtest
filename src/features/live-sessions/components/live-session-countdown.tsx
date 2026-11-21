@@ -9,26 +9,19 @@ interface LiveSessionCountdownProps {
   sessionId: string
   // Epoch ms on the SERVER's clock (see broadcast-lifecycle.ts).
   deadlineMs: number
-  // serverNow - Date.now(), so a skewed device clock doesn't shift the
-  // countdown away from the server's own deadline.
+  // serverNow - Date.now(), so a skewed device clock doesn't shift the countdown.
   clockOffsetMs: number
   kind: LiveSessionCountdownKind
   onExpired: () => void
 }
 
-// Informational only — this component's timer is never what ends the
-// session. Each deadline comes from persisted server timestamps
-// (started_at / broadcast_started_at / broadcast_last_seen_at); when the
-// countdown reaches zero it asks expireLiveSessionIfDue, which re-checks
-// against the database clock and does nothing if the deadline hasn't
-// really passed (the 30-second pg_cron sweep enforces the same deadlines
-// regardless). hasCalledExpireRef keeps it to one call at a time.
-//
-// Lifecycle deadlines (2026-10-12):
+// Display only; the timer never ends the session. Deadlines come from
+// persisted timestamps; at zero it asks expireLiveSessionIfDue, which
+// re-checks by the DB clock (the 30 s pg_cron sweep enforces them anyway).
+// hasCalledExpireRef keeps it to one call at a time.
 //   duration  60 minutes from the confirmed broadcast start
-//   recovery  reconnect within the 90-second window after an interruption
-// The startup deadline (with its one-time extension) has its own component,
-// BroadcastStartupCountdown, built on the same useDeadlineCountdown hook.
+//   recovery  90 s to reconnect after an interruption
+// The startup deadline has its own component (BroadcastStartupCountdown).
 export function useDeadlineCountdown(
   sessionId: string,
   deadlineMs: number,

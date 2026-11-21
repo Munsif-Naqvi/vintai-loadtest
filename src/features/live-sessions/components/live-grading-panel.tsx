@@ -167,10 +167,9 @@ export function LiveGradingPanel({ sessionId, presentationId, broadcasterRef }: 
     setPendingFinalImage(null)
   }
 
-  // Waits for the server to confirm the cancellation before closing, so a
-  // Pending job can't block later attempts and nothing is falsely shown as
-  // cancelled. Disabled during a request: Server Actions run one at a
-  // time, so a cancel would only land after analysis finished.
+  // Waits for the server to confirm before closing, so a Pending job can't
+  // block later attempts. Disabled during a request: Server Actions run one
+  // at a time, so a cancel would only land after analysis.
   function handleCancel() {
     if (!gradingJobId || isCapturing || isCancelling) {
       return
