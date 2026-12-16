@@ -98,6 +98,18 @@ const S = await newWindow({ camera: true })
 const B = await newWindow({ camera: false })
 const heroText = (page) => page.getByText(heroListing.title)
 
+// The item normally reaches the buyer through the live room within a second.
+// If that update doesn't arrive, a reload reads the current item from the server.
+async function waitForBuyerItem() {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (await heroText(B).first().isVisible({ timeout: 10000 }).catch(() => false)) return
+    log(`  (item not on the buyer page yet, reloading ${attempt}/3)`)
+    await B.reload()
+    await waitForVideoPlaying(B, 20000).catch(() => {})
+  }
+  await heroText(B).first().waitFor({ timeout: 10000 })
+}
+
 try {
   log('Signing in…')
   await Promise.all([
@@ -177,7 +189,7 @@ try {
     active: S.locator('li').filter({ hasText: 'Presenting now' }),
     grading: S.getByRole('button', { name: 'Start AI grading' }),
   })
-  await heroText(B).first().waitFor({ timeout: 30000 })
+  await waitForBuyerItem()
   await sleep(1500)
   await shot(B, '12-buyer-item', 'buyer', 'Item appears for buyers', {
     video: B.locator('video'),
