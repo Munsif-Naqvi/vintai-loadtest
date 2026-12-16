@@ -1,5 +1,5 @@
 import React from 'react'
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion'
+import { AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from 'remotion'
 import { Appear, Backdrop, BrowserFrame, Headline, LiveDot, SideTag, useView } from './components'
 import { type Box, type Shot, type View, whole } from './shots'
 import { BODY, C, HEADING } from './theme'
@@ -19,54 +19,136 @@ function paneProps(pane: Pane, duration: number, delay = 0) {
   return { views, clickBox, clickAt, highlight, highlightFrom: clickBox ? clickAt + 6 : Math.round(duration * 0.45) + delay }
 }
 
-// One browser, headline on top.
-export function BrowserScene({ duration, kicker, text, pane, live = false }: { duration: number; kicker?: string; text: string; pane: Pane; live?: boolean }) {
-  const p = paneProps(pane, duration)
-  const view = useView(p.views, duration)
+// Each feature opens on its title alone, big and centred; the title then
+// shrinks up to the top and the screen rises in beneath it.
+export const INTRO = 42
+
+function TitleMorph({ kicker, text, dark, live }: { kicker?: string; text: string; dark: boolean; live: boolean }) {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  const enter = spring({ frame: frame - 2, fps, config: { damping: 18, stiffness: 110 } })
+  const move = spring({ frame: frame - (INTRO - 12), fps, config: { damping: 22, stiffness: 90 } })
+  const scale = interpolate(move, [0, 1], [1.75, 1])
+  const y = interpolate(move, [0, 1], [400, 44])
+  const words = text.split(' ')
   return (
-    <AbsoluteFill>
-      <Backdrop />
-      <div style={{ position: 'absolute', left: 120, right: 120, top: 56, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <Headline kicker={kicker} text={text} />
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+    <div style={{ position: 'absolute', left: 0, right: 0, top: y, display: 'flex', justifyContent: 'center', zIndex: 5 }}>
+      <div style={{ textAlign: 'center', transform: `scale(${scale})`, transformOrigin: 'top center', maxWidth: 1500 }}>
+        <div style={{ display: 'flex', gap: 14, justifyContent: 'center', alignItems: 'center', marginBottom: 12, opacity: enter }}>
           {live && <LiveDot />}
-          <SideTag side={pane.shot.side} />
+          {kicker && (
+            <span style={{ fontFamily: BODY, fontWeight: 600, fontSize: 22, letterSpacing: '0.16em', textTransform: 'uppercase', color: dark ? C.amber : C.green }}>{kicker}</span>
+          )}
+        </div>
+        <div style={{ fontFamily: HEADING, fontWeight: 800, fontSize: 64, lineHeight: 1.05, letterSpacing: '-0.03em', color: dark ? C.white : C.ink }}>
+          {words.map((w, i) => {
+            const p = spring({ frame: frame - 4 - i * 3, fps, config: { damping: 16, stiffness: 120 } })
+            return (
+              <span key={i} style={{ display: 'inline-block', marginRight: '0.25em', opacity: p, transform: `translateY(${(1 - p) * 30}px)` }}>
+                {w}
+              </span>
+            )
+          })}
         </div>
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 214, display: 'flex', justifyContent: 'center' }}>
-        <Appear delay={2}>
-          <BrowserFrame shot={pane.shot} view={view} width={1320} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} />
-        </Appear>
-      </div>
+    </div>
+  )
+}
+
+type SceneText = { duration: number; kicker?: string; text: string; live?: boolean; dark?: boolean }
+
+// One browser.
+export function BrowserScene({ duration, kicker, text, pane, live = false, dark = false }: SceneText & { pane: Pane }) {
+  const inner = duration - INTRO
+  return (
+    <AbsoluteFill>
+      <Backdrop dark={dark} />
+      <TitleMorph kicker={kicker} text={text} dark={dark} live={live} />
+      <Sequence from={INTRO - 6} layout="none">
+        <BrowserBody pane={pane} duration={inner + 6} />
+      </Sequence>
     </AbsoluteFill>
   )
 }
 
+function BrowserBody({ pane, duration }: { pane: Pane; duration: number }) {
+  const p = paneProps(pane, duration)
+  const view = useView(p.views, duration)
+  return (
+    <>
+      <div style={{ position: 'absolute', right: 300, top: 196, zIndex: 3 }}>
+        <SideTag side={pane.shot.side} delay={4} />
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 222, display: 'flex', justifyContent: 'center' }}>
+        <Appear delay={0} y={120}>
+          <BrowserFrame shot={pane.shot} view={view} width={1300} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} />
+        </Appear>
+      </div>
+    </>
+  )
+}
+
 // Supplier and buyer side by side.
-export function SplitScene({ duration, kicker, text, left, right, live = false }: { duration: number; kicker?: string; text: string; left: Pane; right: Pane; live?: boolean }) {
+export function SplitScene({ duration, kicker, text, left, right, live = false, dark = false }: SceneText & { left: Pane; right: Pane }) {
+  return (
+    <AbsoluteFill>
+      <Backdrop dark={dark} />
+      <TitleMorph kicker={kicker} text={text} dark={dark} live={live} />
+      <Sequence from={INTRO - 6} layout="none">
+        <SplitBody left={left} right={right} duration={duration - INTRO + 6} />
+      </Sequence>
+    </AbsoluteFill>
+  )
+}
+
+function SplitBody({ left, right, duration }: { left: Pane; right: Pane; duration: number }) {
   const lp = paneProps(left, duration)
   const rp = paneProps(right, duration)
   const lv = useView(lp.views, duration)
   const rv = useView(rp.views, duration)
   return (
-    <AbsoluteFill>
-      <Backdrop />
-      <div style={{ position: 'absolute', left: 110, right: 110, top: 64, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <Headline kicker={kicker} text={text} />
-        {live && <LiveDot />}
-      </div>
-      <div style={{ position: 'absolute', left: 70, right: 70, top: 300, display: 'flex', justifyContent: 'space-between' }}>
-        {[
-          { pane: left, view: lv, p: lp, delay: 2 },
-          { pane: right, view: rv, p: rp, delay: 10 },
-        ].map(({ pane, view, p, delay }) => (
-          <Appear key={pane.shot.id} delay={delay}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 22, alignItems: 'center' }}>
-              <SideTag side={pane.shot.side} delay={delay + 6} />
-              <BrowserFrame shot={pane.shot} view={view} width={870} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} />
-            </div>
-          </Appear>
-        ))}
+    <div style={{ position: 'absolute', left: 70, right: 70, top: 250, display: 'flex', justifyContent: 'space-between' }}>
+      {[
+        { pane: left, view: lv, p: lp, delay: 0 },
+        { pane: right, view: rv, p: rp, delay: 8 },
+      ].map(({ pane, view, p, delay }) => (
+        <Appear key={pane.shot.id} delay={delay} y={120}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 22, alignItems: 'center' }}>
+            <SideTag side={pane.shot.side} delay={delay + 6} />
+            <BrowserFrame shot={pane.shot} view={view} width={870} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} />
+          </div>
+        </Appear>
+      ))}
+    </div>
+  )
+}
+
+// A chapter break: one big line, nothing else.
+export function ChapterScene({ kicker, text, live = false }: { duration: number; kicker?: string; text: string; live?: boolean }) {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  const p = spring({ frame: frame - 2, fps, config: { damping: 14 } })
+  const words = text.split(' ')
+  return (
+    <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <Backdrop dark />
+      <div style={{ textAlign: 'center', zIndex: 1 }}>
+        {live && (
+          <div style={{ transform: `scale(${1.6 * p})`, marginBottom: 46, display: 'inline-block' }}>
+            <LiveDot />
+          </div>
+        )}
+        {kicker && <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: 30, letterSpacing: '0.18em', textTransform: 'uppercase', color: C.amber, opacity: p, marginBottom: 18 }}>{kicker}</div>}
+        <div style={{ fontFamily: HEADING, fontWeight: 800, fontSize: 132, lineHeight: 1, letterSpacing: '-0.04em', color: C.white, maxWidth: 1600 }}>
+          {words.map((w, i) => {
+            const q = spring({ frame: frame - 6 - i * 4, fps, config: { damping: 16, stiffness: 120 } })
+            return (
+              <span key={i} style={{ display: 'inline-block', marginRight: '0.24em', opacity: q, transform: `translateY(${(1 - q) * 50}px)` }}>
+                {w}
+              </span>
+            )
+          })}
+        </div>
       </div>
     </AbsoluteFill>
   )
@@ -79,12 +161,10 @@ export function FanScene({ kicker, text, shots }: { duration: number; kicker?: s
   return (
     <AbsoluteFill>
       <Backdrop />
-      <div style={{ position: 'absolute', left: 120, right: 120, top: 56 }}>
-        <Headline kicker={kicker} text={text} />
-      </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 300, height: 700 }}>
+      <TitleMorph kicker={kicker} text={text} dark={false} live={false} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 280, height: 700 }}>
         {shots.map(({ shot, url }, i) => {
-          const p = spring({ frame: frame - 6 - i * 7, fps, config: { damping: 16, stiffness: 80 } })
+          const p = spring({ frame: frame - (INTRO - 6) - i * 7, fps, config: { damping: 16, stiffness: 80 } })
           const offset = (i - (shots.length - 1) / 2) * 470
           const rot = (i - (shots.length - 1) / 2) * 5
           return (
