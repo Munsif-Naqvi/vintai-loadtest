@@ -1,0 +1,63 @@
+export type Box = { x: number; y: number; w: number; h: number }
+export type Shot = {
+  id: string
+  side: 'supplier' | 'buyer'
+  label: string
+  file: string
+  page: { w: number; h: number }
+  boxes: Record<string, Box>
+}
+export type Manifest = {
+  viewport: { width: number; height: number }
+  scale: number
+  heroListing: string
+  supplier: string
+  shots: Shot[]
+}
+
+// What part of a page the browser frame shows: top-left corner and width, in
+// the page's CSS pixels. The height follows from the frame's aspect ratio.
+export type View = { x: number; y: number; w: number }
+
+export const ASPECT = 9 / 16
+
+export function whole(shot: Shot): View {
+  return { x: 0, y: 0, w: Math.min(shot.page.w, 1920) }
+}
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, v))
+}
+
+function fit(shot: Shot, cx: number, cy: number, w: number): View {
+  const width = clamp(w, 480, shot.page.w)
+  const height = width * ASPECT
+  return {
+    w: width,
+    x: clamp(cx - width / 2, 0, Math.max(0, shot.page.w - width)),
+    y: clamp(cy - height / 2, 0, Math.max(0, shot.page.h - height)),
+  }
+}
+
+// Frames a named part of the page with some room around it.
+export function focus(shot: Shot, name: string, { pad = 1.9, minW = 760, maxW = 1920 } = {}): View {
+  const b = shot.boxes[name]
+  if (!b) return whole(shot)
+  const w = Math.min(maxW, Math.max(minW, b.w * pad, (b.h * pad) / ASPECT))
+  return fit(shot, b.x + b.w / 2, b.y + b.h / 2, w)
+}
+
+// Scrolls a full-width view down the page; at = 0 top, 1 bottom.
+export function scroll(shot: Shot, at: number, w = 1920): View {
+  const width = Math.min(w, shot.page.w)
+  const maxY = Math.max(0, shot.page.h - width * ASPECT)
+  return { x: (shot.page.w - width) / 2, y: maxY * at, w: width }
+}
+
+// Scrolls so a named part sits in the upper-middle of a full-width view.
+export function scrollToPart(shot: Shot, name: string, w = 1920): View {
+  const b = shot.boxes[name]
+  if (!b) return whole(shot)
+  const width = Math.min(w, shot.page.w)
+  return fit(shot, shot.page.w / 2, b.y + (width * ASPECT) / 2 - 140, width)
+}

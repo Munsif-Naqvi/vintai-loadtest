@@ -1,5 +1,7 @@
 # VintAI partner demo
 
+**Promo video (recommended):** `npm run capture`, then see [`promo/README.md`](promo/README.md). The rest of this file is the live two-window demo (`npm run take`).
+
 Plays a 75–90 second demo on your screen: two windows side by side, **supplier on the left, buyer on the right**, with captions drawn on the page. You record your screen while it runs. No filming and no editing beyond trimming the start and end.
 
 What it shows, all for real against the app:
