@@ -146,6 +146,8 @@ try {
   await S.waitForURL(/\/supplier\/live-sessions\/[^/]+\/present/, { timeout: 30000 })
   const sessionId = S.url().match(/live-sessions\/([^/]+)\/present/)[1]
   await showOnCamera(S, APP, 'bale', `${heroSupplier.displayName} Live`)
+  const enable = S.getByRole('button', { name: 'Enable Camera' })
+  if (await enable.isVisible({ timeout: 15000 }).catch(() => false)) await enable.click()
   await S.getByRole('button', { name: /Start Broadcasting/i }).click({ timeout: 30000 })
   await S.getByText('Live, broadcasting').waitFor({ timeout: 60000 })
   await sleep(1500)
