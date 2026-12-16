@@ -9,7 +9,7 @@ export const BUYER = {
   shipping: {
     recipientName: 'Sam Patel',
     country: 'GB',
-    phone: '07700 900123',
+    phone: '7700 190012',
     addressLine1: '14 Brick Lane',
     city: 'London',
     postalCode: 'E1 6RF',
