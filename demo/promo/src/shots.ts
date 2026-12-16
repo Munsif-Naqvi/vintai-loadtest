@@ -21,8 +21,24 @@ export type View = { x: number; y: number; w: number }
 
 export const ASPECT = 9 / 16
 
+// The app keeps its content in a centred column about 1100px wide, so the
+// default view crops the empty margins and shows the column larger.
+const CONTENT_W = 1220
+
 export function whole(shot: Shot): View {
-  return { x: 0, y: 0, w: Math.min(shot.page.w, 1920) }
+  const w = Math.min(shot.page.w, CONTENT_W)
+  return { x: (shot.page.w - w) / 2, y: 0, w }
+}
+
+// The content column, scrolled down to y.
+export function down(shot: Shot, y: number): View {
+  const v = whole(shot)
+  return { ...v, y: Math.max(0, Math.min(y, shot.page.h - v.w * ASPECT)) }
+}
+
+// A view of width w centred on (cx, cy).
+export function around(shot: Shot, cx: number, cy: number, w: number): View {
+  return fit(shot, cx, cy, w)
 }
 
 function clamp(v: number, lo: number, hi: number) {

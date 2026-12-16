@@ -1,7 +1,7 @@
 import React from 'react'
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion'
 import { Appear, Backdrop, BrowserFrame, Headline, LiveDot, SideTag, useView } from './components'
-import type { Box, Shot, View } from './shots'
+import { type Box, type Shot, type View, whole } from './shots'
 import { BODY, C, HEADING } from './theme'
 
 export type Pane = { shot: Shot; views: View[]; url: string; highlight?: string }
@@ -88,7 +88,7 @@ export function FanScene({ kicker, text, shots }: { duration: number; kicker?: s
                 zIndex: i === 1 ? 2 : 1,
               }}
             >
-              <BrowserFrame shot={shot} view={{ x: 0, y: 0, w: 1920 }} width={720} url={url} />
+              <BrowserFrame shot={shot} view={whole(shot)} width={720} url={url} />
             </div>
           )
         })}

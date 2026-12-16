@@ -1,6 +1,6 @@
 import React from 'react'
 import { BrowserScene, FanScene, FeaturesScene, IntroScene, OutroScene, SplitScene } from './scenes'
-import { focus, type Manifest, scroll, scrollToPart, type Shot, whole } from './shots'
+import { around, down, focus, type Manifest, type Shot, whole } from './shots'
 
 export type Scene = { key: string; duration: number; render: (duration: number) => React.ReactNode }
 
@@ -15,10 +15,10 @@ export function storyboard(m: Manifest): Scene[] {
 
   const home = by('01'), listings = by('02'), suppliers = by('03'), listing = by('04')
   const supDash = by('05'), supListings = by('06'), goLive = by('07'), supLive = by('08')
-  const liveNow = by('09'), watching = by('10'), presenting = by('11'), buyerItem = by('12')
-  const capture = by('13'), gradeStart = by('14'), supResult = by('15'), buyerResult = by('16')
-  const checkout = by('17'), payment = by('18'), confirmed = by('19')
-  const newOrder = by('20'), shipped = by('21'), buyerOrders = by('22')
+  const watching = by('10'), presenting = by('11'), buyerItem = by('12')
+  const gradeStart = by('14'), supResult = by('15'), buyerResult = by('16')
+  const checkout = by('17'), confirmed = by('19')
+  const newOrder = by('20'), buyerOrders = by('22')
 
   scenes.push({ key: 'intro', duration: s(4), render: () => <IntroScene /> })
 
@@ -26,7 +26,7 @@ export function storyboard(m: Manifest): Scene[] {
     key: 'home',
     duration: s(5),
     render: (d) => (
-      <BrowserScene duration={d} kicker="For resellers" text="Bales from verified UK suppliers." pane={{ shot: home!, url: '/', views: [whole(home!), home!.boxes.hero ? scrollToPart(home!, 'hero') : scroll(home!, 0.4)] }} />
+      <BrowserScene duration={d} kicker="For resellers" text="Bales from verified UK suppliers." pane={{ shot: home!, url: '/', views: [whole(home!), down(home!, 560)] }} />
     ),
   })
 
@@ -43,7 +43,7 @@ export function storyboard(m: Manifest): Scene[] {
     duration: s(4.5),
     render: (d) => {
       const shot = (supListings ?? supDash)!
-      return <BrowserScene duration={d} kicker="For suppliers" text="List bales with photos, price and grade." pane={{ shot, url: '/supplier/listings', views: [whole(shot), shot.boxes.hero ? focus(shot, 'hero', { minW: 1300 }) : scroll(shot, 0.3)] }} />
+      return <BrowserScene duration={d} kicker="For suppliers" text="List bales with photos, price and grade." pane={{ shot, url: '/supplier/listings', views: [whole(shot), shot.boxes.hero ? focus(shot, 'hero', { minW: 1000, pad: 1.4 }) : down(shot, 200)] }} />
     },
   })
 
@@ -71,20 +71,16 @@ export function storyboard(m: Manifest): Scene[] {
     ),
   })
 
-  add([capture], {
-    key: 'capture',
-    duration: s(4),
-    render: (d) => (
-      <BrowserScene duration={d} live kicker="AI grade check" text="Three photos, straight from the live feed." pane={{ shot: capture!, url: '/present', views: [whole(capture!), capture!.boxes.panel ? focus(capture!, 'panel', { minW: 1200, pad: 4 }) : focus(capture!, 'video')], highlight: 'panel' }} />
-    ),
-  })
-
-  add([supResult, buyerResult], {
+  add([supResult, gradeStart ?? buyerResult], {
     key: 'grade',
     duration: s(6),
-    render: (d) => (
-      <SplitScene duration={d} live kicker="AI grade check" text="The verified grade is shown to every buyer." left={{ shot: supResult!, url: '/present', views: [whole(supResult!), focus(supResult!, 'result', { minW: 900, pad: 1.5 })], highlight: 'result' }} right={{ shot: buyerResult!, url: '/live/…/watch', views: [whole(buyerResult!), focus(buyerResult!, 'result', { minW: 900, pad: 1.5 })], highlight: 'result' }} />
-    ),
+    render: (d) => {
+      const r = supResult!.boxes.result
+      const buyer = (gradeStart ?? buyerResult)!
+      return (
+        <SplitScene duration={d} live kicker="AI grade check" text="AI checks each bale against its declared grade, live." left={{ shot: supResult!, url: '/present', views: [whole(supResult!), r ? around(supResult!, r.x + r.w / 2 - 120, r.y + 170, 760) : whole(supResult!)] }} right={{ shot: buyer, url: '/live/…/watch', views: [whole(buyer), focus(buyer, 'video', { pad: 1.15 })] }} />
+      )
+    },
   })
   // Without the grading result shots, still show that grading started.
   if (!supResult && gradeStart) {
@@ -105,15 +101,6 @@ export function storyboard(m: Manifest): Scene[] {
     render: (d) => <BrowserScene duration={d} kicker="Checkout" text="Shipping details, then a secure payment." pane={{ shot: checkout!, url: '/checkout', views: [whole(checkout!), focus(checkout!, 'form', { minW: 1200, pad: 1.3 })] }} />,
   })
 
-  add([payment ?? confirmed], {
-    key: 'payment',
-    duration: s(3),
-    render: (d) => {
-      const shot = (payment ?? confirmed)!
-      return <BrowserScene duration={d} kicker="Checkout" text="Paid in seconds, by card." pane={{ shot, url: '/checkout', views: [whole(shot), shot.boxes.pay ? focus(shot, 'pay', { minW: 1100, pad: 3 }) : whole(shot)], highlight: shot.boxes.pay ? 'pay' : undefined }} />
-    },
-  })
-
   add([confirmed], {
     key: 'confirmed',
     duration: s(3),
@@ -124,7 +111,7 @@ export function storyboard(m: Manifest): Scene[] {
     key: 'order',
     duration: s(4.5),
     render: (d) => (
-      <SplitScene duration={d} kicker="Orders" text="The supplier ships. The buyer tracks it." left={{ shot: (shipped ?? newOrder)!, url: '/supplier/orders', views: [whole(newOrder!), focus(newOrder!, 'order', { minW: 1300, pad: 1.2 })], highlight: shipped ? undefined : 'ship' }} right={{ shot: (buyerOrders ?? confirmed ?? newOrder)!, url: '/reseller/orders', views: [whole((buyerOrders ?? confirmed ?? newOrder)!)] }} />
+      <SplitScene duration={d} kicker="Orders" text="The supplier ships. The buyer tracks it." left={{ shot: newOrder!, url: '/supplier/orders', views: [whole(newOrder!), newOrder!.boxes.ship ? around(newOrder!, 960, newOrder!.boxes.ship.y + 16, 1150) : whole(newOrder!)], highlight: 'ship' }} right={{ shot: (buyerOrders ?? confirmed ?? newOrder)!, url: '/reseller/orders', views: [whole((buyerOrders ?? confirmed ?? newOrder)!)] }} />
     ),
   })
 
