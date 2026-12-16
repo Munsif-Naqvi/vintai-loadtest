@@ -48,3 +48,7 @@ next-env.d.ts
 /loadtest/.env.loadtest
 /loadtest/out/
 /loadtest/results/
+# Demo kit
+demo/.env.demo
+demo/node_modules/
+demo/out/
