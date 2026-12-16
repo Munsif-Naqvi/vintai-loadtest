@@ -32,6 +32,8 @@ Fill in `.env.demo`: the demo project's URL and service-role key, its ref in `DE
 
 ## 2. Photos
 
+`npm run photos` downloads free Unsplash photos for everything below. Check them and swap any you don't like.
+
 Put JPGs in `demo/photos/`. Missing photos don't break anything; that listing just has no image.
 
 - **Listings:** `photos/<key>.jpg`, optionally `<key>-2.jpg`, `<key>-3.jpg`. The keys are in `data.mjs` (for example `carhartt-jackets.jpg`, `levis-denim.jpg`). The hero listing, `carhartt-jackets`, matters most.
