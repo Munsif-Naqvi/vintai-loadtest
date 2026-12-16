@@ -138,7 +138,11 @@ try {
   await S.getByRole('button', { name: 'Go Live Now' }).click()
   await S.getByText('Broadcast ingest details').waitFor({ timeout: 30000 })
   await S.goto(`${APP}/supplier/live-sessions`)
-  await S.locator('a[href$="/present"]').first().click()
+  // Open the live session's workspace by its address rather than a click, which
+  // can land before the page is interactive and do nothing.
+  const present = S.getByRole('link', { name: /^Present$/ }).first()
+  await present.waitFor({ timeout: 30000 })
+  await S.goto(new URL(await present.getAttribute('href'), APP).toString())
   await S.waitForURL(/\/supplier\/live-sessions\/[^/]+\/present/, { timeout: 30000 })
   const sessionId = S.url().match(/live-sessions\/([^/]+)\/present/)[1]
   await showOnCamera(S, APP, 'bale', `${heroSupplier.displayName} Live`)
