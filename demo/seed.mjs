@@ -125,7 +125,23 @@ async function closeLeftoverSessions(supplierIds) {
   if (data.length) console.log(`  closed ${data.length} leftover live session(s)`)
 }
 
+// The migrations only add storage policies; the buckets themselves are created
+// in the dashboard. Create any that are missing: listing photos are public,
+// grading frames are private (the grader reads them through signed URLs).
+async function ensureBuckets() {
+  const { data, error } = await db.storage.listBuckets()
+  if (error) fail(`list buckets: ${error.message}`)
+  const have = new Set(data.map((b) => b.id))
+  for (const [id, isPublic] of [['listing-media', true], ['grading-job-media', false]]) {
+    if (have.has(id)) continue
+    const { error: createErr } = await db.storage.createBucket(id, { public: isPublic })
+    if (createErr) fail(`create bucket ${id}: ${createErr.message}`)
+    console.log(`  created storage bucket ${id} (${isPublic ? 'public' : 'private'})`)
+  }
+}
+
 console.log(`${reset ? 'Resetting' : 'Seeding'} demo data in project ${env.projectRef}`)
+await ensureBuckets()
 const known = await existingUsers()
 
 const buyer = await ensureUser(known, BUYER.key, 'reseller', BUYER.displayName)
