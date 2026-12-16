@@ -28,6 +28,8 @@ if (!fs.existsSync(accountsFile)) fail('Run `npm run seed` first.')
 const accounts = JSON.parse(fs.readFileSync(accountsFile, 'utf8'))
 const heroSupplier = SUPPLIERS.find((s) => s.hero)
 const heroListing = SUPPLIERS.flatMap((s) => s.listings).find((l) => l.hero)
+// Shown on camera first, so the video can show the switch to the hero bale.
+const openerListing = heroSupplier.listings.find((l) => l.key === 'nike-sweatshirts') ?? heroSupplier.listings.find((l) => !l.hero)
 const supplierAccount = accounts.suppliers[heroSupplier.key]
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -97,17 +99,29 @@ const browser = await chromium.launch({
 const S = await newWindow({ camera: true })
 const B = await newWindow({ camera: false })
 const heroText = (page) => page.getByText(heroListing.title)
+const presentButton = (listing) =>
+  S.locator('li').filter({ hasText: listing.title }).first().getByRole('button', { name: 'Present' })
 
 // The item normally reaches the buyer through the live room within a second.
 // If that update doesn't arrive, a reload reads the current item from the server.
-async function waitForBuyerItem() {
+async function waitForBuyerItem(listing = heroListing) {
+  const text = B.getByText(listing.title).first()
   for (let attempt = 1; attempt <= 3; attempt++) {
-    if (await heroText(B).first().isVisible({ timeout: 10000 }).catch(() => false)) return
+    if (await text.isVisible({ timeout: 10000 }).catch(() => false)) return
     log(`  (item not on the buyer page yet, reloading ${attempt}/3)`)
     await B.reload()
     await waitForVideoPlaying(B, 20000).catch(() => {})
   }
-  await heroText(B).first().waitFor({ timeout: 10000 })
+  await text.waitFor({ timeout: 10000 })
+}
+
+// Presents a listing and waits until the supplier page shows it on screen.
+async function presentListing(listing) {
+  await presentButton(listing).click()
+  await S.locator('li').filter({ hasText: 'Presenting now' }).filter({ hasText: listing.title }).first()
+    .waitFor({ timeout: 30000 })
+    .catch(() => S.getByText('Presenting now').first().waitFor({ timeout: 30000 }))
+  await sleep(1000)
 }
 
 try {
@@ -163,28 +177,37 @@ try {
   await S.getByRole('button', { name: /Start Broadcasting/i }).click({ timeout: 30000 })
   await S.getByText('Live, broadcasting').waitFor({ timeout: 60000 })
   await sleep(1500)
-  await shot(S, '08-supplier-live', 'supplier', 'Broadcasting', {
+
+  // Something is on screen before any buyer arrives, so the Live page and the
+  // watch page are never empty.
+  log(`Supplier: presenting ${openerListing.title}`)
+  await presentListing(openerListing)
+  await shot(S, '08-supplier-live', 'supplier', 'Broadcasting, first bale on screen', {
     video: S.locator('video'),
     status: S.getByText('Live, broadcasting'),
-    switcher: S.getByText('Switch presentation'),
+    active: S.locator('li').filter({ hasText: 'Presenting now' }),
+    presentHero: presentButton(heroListing),
   })
 
   // Buyer joins ----------------------------------------------------------------
   log('Buyer: joining')
   await B.goto(`${APP}/live`)
-  await sleep(1500)
+  await B.getByText(/Now presenting/).first().waitFor({ timeout: 15000 }).catch(() => log('  (Live card shows nothing presenting)'))
+  await sleep(1000)
   await shot(B, '09-buyer-live-now', 'buyer', 'Live now', { card: B.locator(`a[href="/live/${sessionId}/watch"]`) })
   await B.goto(`${APP}/live/${sessionId}/watch`)
   await waitForVideoPlaying(B).catch(() => log('  (buyer video not playing yet)'))
+  await waitForBuyerItem(openerListing)
   await sleep(2500)
-  await shot(B, '10-buyer-watching', 'buyer', 'Watching the stream', { video: B.locator('video') })
+  await shot(B, '10-buyer-watching', 'buyer', 'Watching, first bale', {
+    video: B.locator('video'),
+    item: B.getByText(openerListing.title),
+  })
 
-  // Present the hero listing ------------------------------------------------
-  log('Supplier: presenting')
-  await S.locator('li').filter({ hasText: heroListing.title }).first().getByRole('button', { name: 'Present' }).click()
-  await S.getByText('Presenting now').first().waitFor({ timeout: 30000 })
-  await sleep(1000)
-  await shot(S, '11-supplier-presenting', 'supplier', 'Presenting a listing', {
+  // Switch to the hero listing ------------------------------------------------
+  log('Supplier: switching to the hero bale')
+  await presentListing(heroListing)
+  await shot(S, '11-supplier-presenting', 'supplier', 'Presenting the hero bale', {
     video: S.locator('video'),
     active: S.locator('li').filter({ hasText: 'Presenting now' }),
     grading: S.getByRole('button', { name: 'Start AI grading' }),
@@ -194,6 +217,7 @@ try {
   await shot(B, '12-buyer-item', 'buyer', 'Item appears for buyers', {
     video: B.locator('video'),
     item: heroText(B),
+    stock: B.getByText('Available', { exact: true }).locator('xpath=..'),
     buy: B.getByRole('button', { name: /Buy now/i }).filter({ visible: true }),
   })
 
@@ -234,6 +258,7 @@ try {
 
   // Buy Now -------------------------------------------------------------------------
   log('Buyer: buying')
+  const watchUrl = B.url()
   await B.getByRole('button', { name: /Buy now/i }).filter({ visible: true }).first().click()
   await B.waitForURL(/\/checkout\//, { timeout: 30000 })
   const ship = BUYER.shipping
@@ -266,7 +291,18 @@ try {
   }
   if (paid) {
     await sleep(1000)
-    await shot(B, '19-buyer-confirmed', 'buyer', 'Order confirmed', { confirmed: B.getByText('Order confirmed') })
+    await shot(B, '19-buyer-confirmed', 'buyer', 'Order confirmed', { confirmed: B.getByText('Order confirmed').locator('xpath=ancestor::div[2]') })
+    // Back on the stream, the stock has gone down by one for every buyer.
+    await B.goto(watchUrl)
+    await waitForVideoPlaying(B, 20000).catch(() => {})
+    await waitForBuyerItem().catch(() => {})
+    await sleep(2000)
+    await shot(B, '19b-buyer-stock-after', 'buyer', 'Stock after the sale', {
+      video: B.locator('video'),
+      item: heroText(B),
+      stock: B.getByText('Available', { exact: true }).locator('xpath=..'),
+      buy: B.getByRole('button', { name: /Buy now/i }).filter({ visible: true }),
+    })
   } else {
     log('  ⚠ payment never confirmed; skipping that shot (is `stripe listen` running?)')
     await B.screenshot({ path: path.join(OUT_DIR, 'payment-stuck.png') }).catch(() => {})
@@ -283,12 +319,19 @@ try {
   if (await shipBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
     await shipBtn.click()
     await S.getByRole('button', { name: 'Confirm' }).click()
-    await S.getByText('Shipped').first().waitFor({ timeout: 30000 }).catch(() => {})
+    await S.getByRole('alertdialog').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {})
+    await S.getByText('Shipped', { exact: true }).first().waitFor({ timeout: 30000 }).catch(() => {})
+    await S.reload()
     await sleep(800)
-    await shot(S, '21-supplier-shipped', 'supplier', 'Marked as shipped')
+    await shot(S, '21-supplier-shipped', 'supplier', 'Marked as shipped', {
+      shipped: S.getByText('Shipped', { exact: true }),
+    })
   } else log('  ⚠ no order to ship (payment not confirmed), skipping')
   await B.goto(`${APP}/reseller/orders`)
-  await shot(B, '22-buyer-orders', 'buyer', 'Buyer order tracking')
+  await shot(B, '22-buyer-orders', 'buyer', 'Buyer order tracking', {
+    order: B.getByText(heroListing.title).locator('xpath=ancestor::*[self::li or self::tr or self::article or self::a][1]'),
+    status: B.getByText(/^Shipped$/),
+  })
 
   log(`Done. ${manifest.shots.length} shots in demo/out/shots`)
 } catch (error) {

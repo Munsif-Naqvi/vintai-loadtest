@@ -77,3 +77,14 @@ export function scrollToPart(shot: Shot, name: string, w = 1920): View {
   const width = Math.min(w, shot.page.w)
   return fit(shot, shot.page.w / 2, b.y + (width * ASPECT) / 2 - 140, width)
 }
+
+// Frames several named parts together (e.g. the video and the item card), so
+// a zoom never cuts off the part that matters. Missing parts are ignored.
+export function cover(shot: Shot, names: string[], { pad = 1.08, minW = 900 } = {}): View {
+  const boxes = names.map((n) => shot.boxes[n]).filter(Boolean)
+  if (!boxes.length) return whole(shot)
+  const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y))
+  const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h))
+  const w = Math.max(minW, (x1 - x0) * pad, ((y1 - y0) * pad) / ASPECT)
+  return fit(shot, (x0 + x1) / 2, (y0 + y1) / 2, w)
+}

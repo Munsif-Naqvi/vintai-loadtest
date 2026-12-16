@@ -21,3 +21,7 @@ export const FPS = 30
 export const W = 1920
 export const H = 1080
 export const TRANSITION = 14
+
+// End card call to action. Put a website or email in CONTACT to show it under
+// the line (e.g. 'vintai.co.uk · hello@vintai.co.uk'); empty shows none.
+export const CTA = { line: "Let's build it together.", contact: '' }

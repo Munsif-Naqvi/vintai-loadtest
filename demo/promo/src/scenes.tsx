@@ -2,26 +2,54 @@ import React from 'react'
 import { AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from 'remotion'
 import { Appear, Backdrop, BrowserFrame, Headline, LiveDot, SideTag, useView } from './components'
 import { type Box, type Shot, type View, whole } from './shots'
-import { BODY, C, HEADING } from './theme'
+import { BODY, C, CTA, HEADING } from './theme'
 
 // click: the part the cursor clicks at 45% of the scene; the camera holds
 // until then and zooms (to the last view) after.
-export type Pane = { shot: Shot; views: View[]; url: string; highlight?: string; click?: string }
+// after: the page the click leads to. It replaces the screen a moment after the
+// click (or, with no click, at 45% + lag frames), so every click visibly does
+// something; the camera then moves to after.view and after.highlight lights up.
+// start: for a different page, the camera cuts to start at the swap and then
+// eases to view (otherwise it pans from the old page's position).
+export type After = { shot: Shot; view?: View; start?: View; highlight?: string; lag?: number }
+export type Pane = { shot: Shot; views: View[]; url: string; highlight?: string; click?: string; after?: After }
 
 const CLICK_AT = 0.45
 
-function paneProps(pane: Pane, duration: number, delay = 0) {
+function paneProps(pane: Pane, duration: number) {
   const clickBox = pane.click ? pane.shot.boxes[pane.click] : undefined
-  const clickAt = Math.round(duration * CLICK_AT) + delay
-  const views = clickBox ? [pane.views[0], pane.views[0], pane.views[pane.views.length - 1]] : pane.views
-  const hlName = pane.highlight ?? pane.click
-  const highlight: Box | undefined = hlName ? pane.shot.boxes[hlName] : undefined
-  return { views, clickBox, clickAt, highlight, highlightFrom: clickBox ? clickAt + 6 : Math.round(duration * 0.45) + delay }
+  const clickAt = Math.round(duration * CLICK_AT)
+  const a = pane.after
+  const swapAt = clickAt + (clickBox ? 6 : 0) + (a?.lag ?? 0)
+  const v0 = pane.views[0]
+  const last = a?.view ?? pane.views[pane.views.length - 1]
+  const views = clickBox || a ? [v0, v0, last] : pane.views
+  let highlight: Box | undefined
+  let highlightFrom = Math.round(duration * 0.45)
+  if (a?.highlight && a.shot.boxes[a.highlight]) {
+    highlight = a.shot.boxes[a.highlight]
+    highlightFrom = swapAt + 14
+  } else {
+    const hlName = pane.highlight ?? (a ? undefined : pane.click)
+    highlight = hlName ? pane.shot.boxes[hlName] : undefined
+    if (clickBox) highlightFrom = clickAt + 6
+  }
+  return { views, clickBox, clickAt, highlight, highlightFrom, afterShot: a?.shot, swapAt, start: a?.start, end: last }
+}
+
+function usePaneView(p: ReturnType<typeof paneProps>, duration: number): View {
+  const frame = useCurrentFrame()
+  const panned = useView(p.views, duration)
+  if (!p.start || frame < p.swapAt + 2) return p.start ? p.views[0] : panned
+  const t = interpolate(frame, [p.swapAt + 8, p.swapAt + 34], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+  const e = t * t * (3 - 2 * t)
+  const a = p.start, b = p.end
+  return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, w: a.w + (b.w - a.w) * e }
 }
 
 // Each feature opens on its title alone, big and centred; the title then
 // shrinks up to the top and the screen rises in beneath it.
-export const INTRO = 42
+export const INTRO = 34
 
 function TitleMorph({ kicker, text, dark, live }: { kicker?: string; text: string; dark: boolean; live: boolean }) {
   const frame = useCurrentFrame()
@@ -73,7 +101,7 @@ export function BrowserScene({ duration, kicker, text, pane, live = false, dark 
 
 function BrowserBody({ pane, duration }: { pane: Pane; duration: number }) {
   const p = paneProps(pane, duration)
-  const view = useView(p.views, duration)
+  const view = usePaneView(p, duration)
   return (
     <>
       <div style={{ position: 'absolute', right: 300, top: 196, zIndex: 3 }}>
@@ -81,7 +109,7 @@ function BrowserBody({ pane, duration }: { pane: Pane; duration: number }) {
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 222, display: 'flex', justifyContent: 'center' }}>
         <Appear delay={0} y={120}>
-          <BrowserFrame shot={pane.shot} view={view} width={1300} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} />
+          <BrowserFrame shot={pane.shot} view={view} width={1300} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} afterShot={p.afterShot} swapAt={p.swapAt} />
         </Appear>
       </div>
     </>
@@ -104,8 +132,8 @@ export function SplitScene({ duration, kicker, text, left, right, live = false, 
 function SplitBody({ left, right, duration }: { left: Pane; right: Pane; duration: number }) {
   const lp = paneProps(left, duration)
   const rp = paneProps(right, duration)
-  const lv = useView(lp.views, duration)
-  const rv = useView(rp.views, duration)
+  const lv = usePaneView(lp, duration)
+  const rv = usePaneView(rp, duration)
   return (
     <div style={{ position: 'absolute', left: 70, right: 70, top: 250, display: 'flex', justifyContent: 'space-between' }}>
       {[
@@ -115,7 +143,7 @@ function SplitBody({ left, right, duration }: { left: Pane; right: Pane; duratio
         <Appear key={pane.shot.id} delay={delay} y={120}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 22, alignItems: 'center' }}>
             <SideTag side={pane.shot.side} delay={delay + 6} />
-            <BrowserFrame shot={pane.shot} view={view} width={870} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} />
+            <BrowserFrame shot={pane.shot} view={view} width={870} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} afterShot={p.afterShot} swapAt={p.swapAt} />
           </div>
         </Appear>
       ))}
@@ -154,46 +182,12 @@ export function ChapterScene({ kicker, text, live = false }: { duration: number;
   )
 }
 
-// Three pages fanned out, for "lots to browse".
-export function FanScene({ kicker, text, shots }: { duration: number; kicker?: string; text: string; shots: { shot: Shot; url: string }[] }) {
-  const frame = useCurrentFrame()
-  const { fps } = useVideoConfig()
-  return (
-    <AbsoluteFill>
-      <Backdrop />
-      <TitleMorph kicker={kicker} text={text} dark={false} live={false} />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 280, height: 700 }}>
-        {shots.map(({ shot, url }, i) => {
-          const p = spring({ frame: frame - (INTRO - 6) - i * 7, fps, config: { damping: 16, stiffness: 80 } })
-          const offset = (i - (shots.length - 1) / 2) * 470
-          const rot = (i - (shots.length - 1) / 2) * 5
-          return (
-            <div
-              key={shot.id}
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: 20 + Math.abs(i - 1) * 40,
-                transform: `translateX(calc(-50% + ${offset * p}px)) translateY(${(1 - p) * 200}px) rotate(${rot * p}deg)`,
-                opacity: Math.min(1, p * 1.5),
-                zIndex: i === 1 ? 2 : 1,
-              }}
-            >
-              <BrowserFrame shot={shot} view={whole(shot)} width={720} url={url} />
-            </div>
-          )
-        })}
-      </div>
-    </AbsoluteFill>
-  )
-}
-
 export function IntroScene() {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const logo = spring({ frame: frame - 6, fps, config: { damping: 14 } })
-  const line = spring({ frame: frame - 26, fps, config: { damping: 200 } })
-  const sub = spring({ frame: frame - 44, fps, config: { damping: 200 } })
+  const logo = spring({ frame: frame - 2, fps, config: { damping: 14 } })
+  const line = spring({ frame: frame - 14, fps, config: { damping: 200 } })
+  const sub = spring({ frame: frame - 26, fps, config: { damping: 200 } })
   return (
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
       <Backdrop dark />
@@ -224,7 +218,7 @@ export function FeaturesScene() {
     <AbsoluteFill>
       <Backdrop dark />
       <div style={{ position: 'absolute', left: 120, right: 120, top: 110 }}>
-        <Headline dark kicker="One platform" text="Everything a bale trade needs." />
+        <Headline dark kicker="One platform" text="Built for UK wholesale vintage." />
       </div>
       <div style={{ position: 'absolute', left: 120, right: 120, top: 400, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 32 }}>
         {FEATURES.map((f, i) => (
@@ -245,7 +239,8 @@ export function OutroScene() {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const p = spring({ frame: frame - 4, fps, config: { damping: 14 } })
-  const q = spring({ frame: frame - 22, fps, config: { damping: 200 } })
+  const q = spring({ frame: frame - 16, fps, config: { damping: 200 } })
+  const r = spring({ frame: frame - 30, fps, config: { damping: 16 } })
   return (
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
       <Backdrop dark />
@@ -254,6 +249,32 @@ export function OutroScene() {
           Vint<span style={{ color: C.amber }}>AI</span>
         </div>
         <div style={{ fontFamily: HEADING, fontWeight: 600, fontSize: 52, color: C.white, opacity: q, marginTop: 6 }}>Go live. Grade with AI. Sell with Buy Now.</div>
+        <div style={{ marginTop: 56, display: 'inline-block', padding: '20px 48px', borderRadius: 999, background: C.amber, color: C.ink, fontFamily: HEADING, fontWeight: 700, fontSize: 40, transform: `scale(${r})` }}>
+          {CTA.line}
+        </div>
+        {CTA.contact && <div style={{ marginTop: 28, fontFamily: BODY, fontWeight: 500, fontSize: 32, color: 'rgba(255,255,255,0.8)', opacity: r }}>{CTA.contact}</div>}
+      </div>
+    </AbsoluteFill>
+  )
+}
+
+// A two-second cold open on the live stream, before anything is explained.
+export function TeaserScene({ shot, from, to }: { duration: number; shot: Shot; from: View; to: View }) {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  const { durationInFrames } = useVideoConfig()
+  const t = interpolate(frame, [0, durationInFrames], [0, 1], { extrapolateRight: 'clamp' })
+  const view = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, w: from.w + (to.w - from.w) * t }
+  const pop = spring({ frame, fps, config: { damping: 16, stiffness: 120 } })
+  return (
+    <AbsoluteFill>
+      <Backdrop dark />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 70, display: 'flex', justifyContent: 'center', gap: 18, alignItems: 'center', opacity: pop }}>
+        <LiveDot />
+        <span style={{ fontFamily: BODY, fontWeight: 600, fontSize: 26, letterSpacing: '0.16em', textTransform: 'uppercase', color: C.amber }}>Selling now</span>
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 150, display: 'flex', justifyContent: 'center', transform: `scale(${0.94 + 0.06 * pop})` }}>
+        <BrowserFrame shot={shot} view={view} width={1440} url="/live/…/watch" />
       </div>
     </AbsoluteFill>
   )

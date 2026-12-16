@@ -45,6 +45,8 @@ export function BrowserFrame({
   highlightFrom = 20,
   clickBox,
   clickAt = 0,
+  afterShot,
+  swapAt = 0,
 }: {
   shot: Shot
   view: View
@@ -54,6 +56,9 @@ export function BrowserFrame({
   highlightFrom?: number
   clickBox?: Box
   clickAt?: number
+  // The page after the click (or after a moment): swapped in quickly at swapAt.
+  afterShot?: Shot
+  swapAt?: number
 }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -101,6 +106,20 @@ export function BrowserFrame({
           src={staticFile(`shots/${shot.file}`)}
           style={{ position: 'absolute', left: 0, top: 0, width: shot.page.w * s, maxWidth: 'none', transform: `translate(${-view.x * s}px, ${-view.y * s}px)` }}
         />
+        {afterShot && (
+          <Img
+            src={staticFile(`shots/${afterShot.file}`)}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: afterShot.page.w * s,
+              maxWidth: 'none',
+              transform: `translate(${-view.x * s}px, ${-view.y * s}px)`,
+              opacity: interpolate(frame, [swapAt, swapAt + 4], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+            }}
+          />
+        )}
         {clickBox && <Cursor box={clickBox} view={view} scale={s} at={clickAt} frameW={width} frameH={height} />}
         {highlight && (
           <div
@@ -226,7 +245,7 @@ function Cursor({ box, view, scale, at, frameW, frameH }: { box: Box; view: View
   const sy = frameH * 0.92
   const x = sx + (tx - sx) * travel
   const y = sy + (ty - sy) * travel
-  const appear = interpolate(frame, [at - 30, at - 22], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+  const appear = interpolate(frame, [at - 30, at - 22, at + 40, at + 50], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
   const press = frame >= at && frame < at + 6 ? 0.82 : 1
   const ripple = spring({ frame: frame - at, fps, config: { damping: 30, stiffness: 120 } })
   const size = Math.max(30, Math.min(46, frameW * 0.032))
