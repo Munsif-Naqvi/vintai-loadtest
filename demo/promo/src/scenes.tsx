@@ -4,14 +4,25 @@ import { Appear, Backdrop, BrowserFrame, Headline, LiveDot, SideTag, useView } f
 import { type Box, type Shot, type View, whole } from './shots'
 import { BODY, C, HEADING } from './theme'
 
-export type Pane = { shot: Shot; views: View[]; url: string; highlight?: string }
+// click: the part the cursor clicks at 45% of the scene; the camera holds
+// until then and zooms (to the last view) after.
+export type Pane = { shot: Shot; views: View[]; url: string; highlight?: string; click?: string }
+
+const CLICK_AT = 0.45
+
+function paneProps(pane: Pane, duration: number, delay = 0) {
+  const clickBox = pane.click ? pane.shot.boxes[pane.click] : undefined
+  const clickAt = Math.round(duration * CLICK_AT) + delay
+  const views = clickBox ? [pane.views[0], pane.views[0], pane.views[pane.views.length - 1]] : pane.views
+  const hlName = pane.highlight ?? pane.click
+  const highlight: Box | undefined = hlName ? pane.shot.boxes[hlName] : undefined
+  return { views, clickBox, clickAt, highlight, highlightFrom: clickBox ? clickAt + 6 : Math.round(duration * 0.45) + delay }
+}
 
 // One browser, headline on top.
 export function BrowserScene({ duration, kicker, text, pane, live = false }: { duration: number; kicker?: string; text: string; pane: Pane; live?: boolean }) {
-  const view = useView(pane.views, duration)
-  const frame = useCurrentFrame()
-  const zoomIn = interpolate(frame, [0, duration], [1, 1.025])
-  const hl: Box | undefined = pane.highlight ? pane.shot.boxes[pane.highlight] : undefined
+  const p = paneProps(pane, duration)
+  const view = useView(p.views, duration)
   return (
     <AbsoluteFill>
       <Backdrop />
@@ -22,9 +33,9 @@ export function BrowserScene({ duration, kicker, text, pane, live = false }: { d
           <SideTag side={pane.shot.side} />
         </div>
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 214, display: 'flex', justifyContent: 'center', transform: `scale(${zoomIn})`, transformOrigin: 'top center' }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 214, display: 'flex', justifyContent: 'center' }}>
         <Appear delay={2}>
-          <BrowserFrame shot={pane.shot} view={view} width={1320} url={pane.url} highlight={hl} highlightFrom={Math.round(duration * 0.45)} />
+          <BrowserFrame shot={pane.shot} view={view} width={1320} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} />
         </Appear>
       </div>
     </AbsoluteFill>
@@ -33,10 +44,10 @@ export function BrowserScene({ duration, kicker, text, pane, live = false }: { d
 
 // Supplier and buyer side by side.
 export function SplitScene({ duration, kicker, text, left, right, live = false }: { duration: number; kicker?: string; text: string; left: Pane; right: Pane; live?: boolean }) {
-  const lv = useView(left.views, duration)
-  const rv = useView(right.views, duration)
-  const hlL = left.highlight ? left.shot.boxes[left.highlight] : undefined
-  const hlR = right.highlight ? right.shot.boxes[right.highlight] : undefined
+  const lp = paneProps(left, duration)
+  const rp = paneProps(right, duration)
+  const lv = useView(lp.views, duration)
+  const rv = useView(rp.views, duration)
   return (
     <AbsoluteFill>
       <Backdrop />
@@ -46,13 +57,13 @@ export function SplitScene({ duration, kicker, text, left, right, live = false }
       </div>
       <div style={{ position: 'absolute', left: 70, right: 70, top: 300, display: 'flex', justifyContent: 'space-between' }}>
         {[
-          { pane: left, view: lv, hl: hlL, delay: 2, tilt: 4 },
-          { pane: right, view: rv, hl: hlR, delay: 10, tilt: -4 },
-        ].map(({ pane, view, hl, delay, tilt }) => (
+          { pane: left, view: lv, p: lp, delay: 2 },
+          { pane: right, view: rv, p: rp, delay: 10 },
+        ].map(({ pane, view, p, delay }) => (
           <Appear key={pane.shot.id} delay={delay}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 22, alignItems: 'center' }}>
               <SideTag side={pane.shot.side} delay={delay + 6} />
-              <BrowserFrame shot={pane.shot} view={view} width={870} url={pane.url} highlight={hl} highlightFrom={Math.round(duration * 0.45) + delay} tilt={tilt} />
+              <BrowserFrame shot={pane.shot} view={view} width={870} url={pane.url} highlight={p.highlight} highlightFrom={p.highlightFrom} clickBox={p.clickBox} clickAt={p.clickAt} />
             </div>
           </Appear>
         ))}

@@ -13,28 +13,32 @@ export function storyboard(m: Manifest): Scene[] {
   const scenes: (Scene | null)[] = []
   const add = (needs: (Shot | undefined)[], scene: Scene) => scenes.push(needs.every(Boolean) ? scene : null)
 
-  const home = by('01'), listings = by('02'), suppliers = by('03'), listing = by('04')
+  const listings = by('02'), suppliers = by('03'), listing = by('04')
   const supDash = by('05'), supListings = by('06'), goLive = by('07'), supLive = by('08')
   const watching = by('10'), presenting = by('11'), buyerItem = by('12')
   const gradeStart = by('14'), supResult = by('15'), buyerResult = by('16')
   const checkout = by('17'), confirmed = by('19')
   const newOrder = by('20'), buyerOrders = by('22')
 
+  // The Present button sits at the right end of the presenting row.
+  const act = presenting?.boxes.active
+  if (presenting && act) presenting.boxes.presentBtn = { x: act.x + act.w - 78, y: act.y + 10, w: 66, h: Math.max(20, act.h - 20) }
+
   scenes.push({ key: 'intro', duration: s(4), render: () => <IntroScene /> })
 
-  add([home], {
-    key: 'home',
+  // Opens on the listings grid: the home page's "Live & Upcoming" is empty
+  // when the capture starts, so it stays out of the video.
+  add([listings], {
+    key: 'listings',
     duration: s(5),
-    render: (d) => (
-      <BrowserScene duration={d} kicker="For resellers" text="Bales from verified UK suppliers." pane={{ shot: home!, url: '/', views: [whole(home!), down(home!, 560)] }} />
-    ),
+    render: (d) => <BrowserScene duration={d} kicker="For resellers" text="Bales from verified UK suppliers." pane={{ shot: listings!, url: '/listings', views: [whole(listings!), down(listings!, 330)] }} />,
   })
 
-  add([listings, suppliers, listing], {
+  add([suppliers, listing], {
     key: 'fan',
     duration: s(3.5),
     render: (d) => (
-      <FanScene duration={d} kicker="Browse" text="Search by brand, category and grade." shots={[{ shot: listings!, url: '/listings' }, { shot: listing!, url: '/listings/…' }, { shot: suppliers!, url: '/suppliers' }]} />
+      <FanScene duration={d} kicker="Browse" text="Every bale: photos, grade, price and supplier." shots={[{ shot: suppliers!, url: '/suppliers' }, { shot: listing!, url: '/listings/…' }]} />
     ),
   })
 
@@ -51,7 +55,7 @@ export function storyboard(m: Manifest): Scene[] {
     key: 'go-live',
     duration: s(5),
     render: (d) => (
-      <BrowserScene duration={d} kicker="Live selling" text="Go live in one click." pane={{ shot: goLive!, url: '/supplier/live-sessions', views: [whole(goLive!), focus(goLive!, 'form', { minW: 1100 }), focus(goLive!, 'button', { minW: 900 })], highlight: 'button' }} />
+      <BrowserScene duration={d} kicker="Live selling" text="Go live in one click." pane={{ shot: goLive!, url: '/supplier/live-sessions', views: [whole(goLive!), focus(goLive!, 'button', { minW: 820, pad: 4 })], click: 'button' }} />
     ),
   })
 
@@ -67,7 +71,7 @@ export function storyboard(m: Manifest): Scene[] {
     key: 'present',
     duration: s(6),
     render: (d) => (
-      <SplitScene duration={d} live kicker="Present any bale" text="Price, grade and stock appear for every viewer." left={{ shot: presenting!, url: '/present', views: [whole(presenting!), focus(presenting!, 'active', { minW: 1100 })], highlight: 'active' }} right={{ shot: buyerItem!, url: '/live/…/watch', views: [whole(buyerItem!), focus(buyerItem!, 'item', { minW: 1100, pad: 2.6 })], highlight: 'item' }} />
+      <SplitScene duration={d} live kicker="Present any bale" text="Price, grade and stock appear for every viewer." left={{ shot: presenting!, url: '/present', views: [whole(presenting!), focus(presenting!, 'active', { minW: 1000 })], click: 'presentBtn', highlight: 'active' }} right={{ shot: buyerItem!, url: '/live/…/watch', views: [whole(buyerItem!), focus(buyerItem!, 'item', { minW: 1100, pad: 2.6 })], highlight: 'item' }} />
     ),
   })
 
@@ -91,14 +95,14 @@ export function storyboard(m: Manifest): Scene[] {
     key: 'buy',
     duration: s(3.5),
     render: (d) => (
-      <BrowserScene duration={d} live kicker="Buy Now" text="Fixed price. No bidding, no waiting." pane={{ shot: buyerItem!, url: '/live/…/watch', views: [focus(buyerItem!, 'item', { minW: 1300, pad: 2.6 }), focus(buyerItem!, 'buy', { minW: 900, pad: 3 })], highlight: 'buy' }} />
+      <BrowserScene duration={d} live kicker="Buy Now" text="Fixed price. No bidding, no waiting." pane={{ shot: buyerItem!, url: '/live/…/watch', views: [whole(buyerItem!), focus(buyerItem!, 'buy', { minW: 820, pad: 3 })], click: 'buy' }} />
     ),
   })
 
   add([checkout], {
     key: 'checkout',
     duration: s(3.5),
-    render: (d) => <BrowserScene duration={d} kicker="Checkout" text="Shipping details, then a secure payment." pane={{ shot: checkout!, url: '/checkout', views: [whole(checkout!), focus(checkout!, 'form', { minW: 1200, pad: 1.3 })] }} />,
+    render: (d) => <BrowserScene duration={d} kicker="Checkout" text="Shipping details, then a secure payment." pane={{ shot: checkout!, url: '/checkout', views: [whole(checkout!), focus(checkout!, 'next', { minW: 900, pad: 1.6 })], click: 'next' }} />,
   })
 
   add([confirmed], {
@@ -111,7 +115,7 @@ export function storyboard(m: Manifest): Scene[] {
     key: 'order',
     duration: s(4.5),
     render: (d) => (
-      <SplitScene duration={d} kicker="Orders" text="The supplier ships. The buyer tracks it." left={{ shot: newOrder!, url: '/supplier/orders', views: [whole(newOrder!), newOrder!.boxes.ship ? around(newOrder!, 960, newOrder!.boxes.ship.y + 16, 1150) : whole(newOrder!)], highlight: 'ship' }} right={{ shot: (buyerOrders ?? confirmed ?? newOrder)!, url: '/reseller/orders', views: [whole((buyerOrders ?? confirmed ?? newOrder)!)] }} />
+      <SplitScene duration={d} kicker="Orders" text="The supplier ships. The buyer tracks it." left={{ shot: newOrder!, url: '/supplier/orders', views: [whole(newOrder!), newOrder!.boxes.ship ? around(newOrder!, 960, newOrder!.boxes.ship.y + 16, 1150) : whole(newOrder!)], click: 'ship' }} right={{ shot: (buyerOrders ?? confirmed ?? newOrder)!, url: '/reseller/orders', views: [whole((buyerOrders ?? confirmed ?? newOrder)!)] }} />
     ),
   })
 

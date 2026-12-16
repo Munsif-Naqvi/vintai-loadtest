@@ -5,17 +5,19 @@ import { BODY, C, HEADING } from './theme'
 
 const ease = Easing.bezier(0.65, 0, 0.35, 1)
 
+// Soft colour washes as gradients (no CSS blur, which glitches when rendered).
 export function Backdrop({ dark = false }: { dark?: boolean }) {
   const frame = useCurrentFrame()
-  const drift = Math.sin(frame / 90) * 40
+  const drift = Math.sin(frame / 90) * 4
   const base = dark ? C.greenDeep : C.cream
-  const blobA = dark ? 'rgba(212,164,58,0.18)' : 'rgba(30,77,54,0.10)'
-  const blobB = dark ? 'rgba(255,255,255,0.06)' : 'rgba(212,164,58,0.16)'
+  const a = dark ? 'rgba(212,164,58,0.16)' : 'rgba(30,77,54,0.09)'
+  const b = dark ? 'rgba(255,255,255,0.05)' : 'rgba(212,164,58,0.14)'
   return (
-    <AbsoluteFill style={{ background: base, overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 1100, height: 1100, borderRadius: '50%', background: blobA, filter: 'blur(120px)', left: -300 + drift, top: -380 }} />
-      <div style={{ position: 'absolute', width: 900, height: 900, borderRadius: '50%', background: blobB, filter: 'blur(120px)', right: -260 - drift, bottom: -420 }} />
-    </AbsoluteFill>
+    <AbsoluteFill
+      style={{
+        background: `radial-gradient(circle at ${10 + drift}% 0%, ${a}, transparent 55%), radial-gradient(circle at ${90 - drift}% 100%, ${b}, transparent 55%), ${base}`,
+      }}
+    />
   )
 }
 
@@ -41,7 +43,8 @@ export function BrowserFrame({
   url,
   highlight,
   highlightFrom = 20,
-  tilt = 0,
+  clickBox,
+  clickAt = 0,
 }: {
   shot: Shot
   view: View
@@ -49,7 +52,8 @@ export function BrowserFrame({
   url: string
   highlight?: Box
   highlightFrom?: number
-  tilt?: number
+  clickBox?: Box
+  clickAt?: number
 }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -65,7 +69,6 @@ export function BrowserFrame({
         overflow: 'hidden',
         background: C.white,
         boxShadow: '0 40px 90px rgba(19,32,26,0.28), 0 8px 24px rgba(19,32,26,0.12)',
-        transform: `perspective(2400px) rotateY(${tilt}deg)`,
         border: '1px solid rgba(19,32,26,0.08)',
       }}
     >
@@ -98,6 +101,7 @@ export function BrowserFrame({
           src={staticFile(`shots/${shot.file}`)}
           style={{ position: 'absolute', left: 0, top: 0, width: shot.page.w * s, maxWidth: 'none', transform: `translate(${-view.x * s}px, ${-view.y * s}px)` }}
         />
+        {clickBox && <Cursor box={clickBox} view={view} scale={s} at={clickAt} frameW={width} frameH={height} />}
         {highlight && (
           <div
             style={{
@@ -208,4 +212,49 @@ export function Appear({ children, delay = 0, y = 40 }: { children: React.ReactN
   const { fps } = useVideoConfig()
   const p = spring({ frame: frame - delay, fps, config: { damping: 18, stiffness: 90 } })
   return <div style={{ opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * y}px) scale(${0.96 + 0.04 * p})` }}>{children}</div>
+}
+
+// A pointer that glides in, clicks the element (ripple) and stays on it while
+// the camera zooms in. Tracks the element through camera moves.
+function Cursor({ box, view, scale, at, frameW, frameH }: { box: Box; view: View; scale: number; at: number; frameW: number; frameH: number }) {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  const tx = (box.x + box.w / 2 - view.x) * scale
+  const ty = (box.y + box.h / 2 - view.y) * scale
+  const travel = ease(interpolate(frame, [at - 26, at - 4], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }))
+  const sx = frameW * 0.78
+  const sy = frameH * 0.92
+  const x = sx + (tx - sx) * travel
+  const y = sy + (ty - sy) * travel
+  const appear = interpolate(frame, [at - 30, at - 22], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+  const press = frame >= at && frame < at + 6 ? 0.82 : 1
+  const ripple = spring({ frame: frame - at, fps, config: { damping: 30, stiffness: 120 } })
+  const size = Math.max(30, Math.min(46, frameW * 0.032))
+  return (
+    <>
+      {frame >= at && (
+        <div
+          style={{
+            position: 'absolute',
+            left: x - 40,
+            top: y - 40,
+            width: 80,
+            height: 80,
+            borderRadius: '50%',
+            border: `4px solid ${C.amber}`,
+            transform: `scale(${0.3 + ripple * 1.3})`,
+            opacity: 1 - ripple,
+          }}
+        />
+      )}
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        style={{ position: 'absolute', left: x - size * 0.18, top: y - size * 0.1, opacity: appear, transform: `scale(${press})`, transformOrigin: '20% 10%', filter: 'drop-shadow(0 3px 4px rgba(0,0,0,0.35))' }}
+      >
+        <path d="M4 2l16 9.5-7 1.5-3.5 7z" fill={C.ink} stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
+      </svg>
+    </>
+  )
 }
