@@ -255,10 +255,22 @@ try {
     pay: B.getByRole('button', { name: /Pay \/ Authorize/ }),
     card: B.locator('iframe[title*="Secure payment" i], iframe[name^="__privateStripeFrame"]'),
   })
-  await B.getByRole('button', { name: /Pay \/ Authorize/ }).click()
-  await B.getByText(/Order confirmed|Payment could not be completed/).first().waitFor({ timeout: 90000 })
-  await sleep(1000)
-  await shot(B, '19-buyer-confirmed', 'buyer', 'Order confirmed', { confirmed: B.getByText('Order confirmed') })
+  // Pay, and click again if the first click didn't start the payment.
+  const pay = B.getByRole('button', { name: /Pay \/ Authorize/ })
+  const outcome = B.getByText(/Order confirmed|Payment could not be completed/).first()
+  let paid = false
+  for (let attempt = 1; attempt <= 3 && !paid; attempt++) {
+    if (await pay.isEnabled().catch(() => false)) await pay.click().catch(() => {})
+    paid = await outcome.waitFor({ timeout: 30000 }).then(() => true, () => false)
+    if (!paid) log(`  (no payment result yet, attempt ${attempt}/3)`)
+  }
+  if (paid) {
+    await sleep(1000)
+    await shot(B, '19-buyer-confirmed', 'buyer', 'Order confirmed', { confirmed: B.getByText('Order confirmed') })
+  } else {
+    log('  ⚠ payment never confirmed; skipping that shot (is `stripe listen` running?)')
+    await B.screenshot({ path: path.join(OUT_DIR, 'payment-stuck.png') }).catch(() => {})
+  }
 
   // Supplier fulfils ------------------------------------------------------------
   log('Supplier: orders')
@@ -267,11 +279,14 @@ try {
     order: S.getByRole('button', { name: 'Mark as Shipped' }).locator('xpath=ancestor::*[self::li or self::tr or self::article][1]'),
     ship: S.getByRole('button', { name: 'Mark as Shipped' }),
   })
-  await S.getByRole('button', { name: 'Mark as Shipped' }).first().click()
-  await S.getByRole('button', { name: 'Confirm' }).click()
-  await S.getByText('Shipped').first().waitFor({ timeout: 30000 })
-  await sleep(800)
-  await shot(S, '21-supplier-shipped', 'supplier', 'Marked as shipped')
+  const shipBtn = S.getByRole('button', { name: 'Mark as Shipped' }).first()
+  if (await shipBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+    await shipBtn.click()
+    await S.getByRole('button', { name: 'Confirm' }).click()
+    await S.getByText('Shipped').first().waitFor({ timeout: 30000 }).catch(() => {})
+    await sleep(800)
+    await shot(S, '21-supplier-shipped', 'supplier', 'Marked as shipped')
+  } else log('  ⚠ no order to ship (payment not confirmed), skipping')
   await B.goto(`${APP}/reseller/orders`)
   await shot(B, '22-buyer-orders', 'buyer', 'Buyer order tracking')
 

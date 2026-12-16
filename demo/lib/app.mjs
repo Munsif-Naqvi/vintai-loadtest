@@ -109,7 +109,9 @@ export async function fillStripeCard(page) {
   await frame.locator('[name="expiry"], #Field-expiryInput').first().pressSequentially('1234', { delay: 25 })
   await frame.locator('[name="cvc"], #Field-cvcInput').first().pressSequentially('123', { delay: 25 })
   const postal = frame.locator('[name="postalCode"], #Field-postalCodeInput').first()
-  if (await postal.isVisible().catch(() => false)) await postal.fill('E1 6RF')
+  const country = frame.locator('select[name="country"], #Field-countryInput').first()
+  if (await country.isVisible().catch(() => false)) await country.selectOption('GB').catch(() => {})
+  if (await postal.isVisible({ timeout: 1500 }).catch(() => false)) await postal.fill('E1 6RF')
 }
 
 
