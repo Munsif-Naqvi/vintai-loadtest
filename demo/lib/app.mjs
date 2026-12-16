@@ -121,7 +121,9 @@ export async function installFakeCamera(context, app) {
   await context.grantPermissions(['camera', 'microphone'], { origin: app })
   await context.addInitScript(fakeCameraScript)
   await context.route(`${app}/__demo-cam/**`, async (route) => {
-    const file = path.join(PHOTOS_DIR, 'camera', path.basename(new URL(route.request().url()).pathname))
+    let file = path.join(PHOTOS_DIR, 'camera', path.basename(new URL(route.request().url()).pathname))
+    // No bale.jpg? Show the front shot instead of an empty title card.
+    if (!fs.existsSync(file)) file = path.join(PHOTOS_DIR, 'camera', 'front.jpg')
     if (fs.existsSync(file)) await route.fulfill({ path: file, contentType: 'image/jpeg' })
     else await route.fulfill({ status: 404, body: '' })
   })
