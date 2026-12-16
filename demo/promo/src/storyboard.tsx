@@ -127,7 +127,7 @@ export function storyboard(m: Manifest): Scene[] {
       const r = supResult!.boxes.result
       const buyer = (buyerResult ?? gradeStart)!
       return (
-        <SplitScene dark live duration={d} kicker="AI grade check" text="AI flags grade issues, live." left={{ shot: supResult!, url: '/present', views: [stream(supResult!), r ? around(supResult!, r.x + r.w / 2 - 120, r.y + 170, 760) : stream(supResult!)], highlight: 'result' }} right={{ shot: buyer, url: '/live/…/watch', views: [stream(buyer), buyer.boxes.result ? focus(buyer, 'result', { minW: 760, pad: 1.6 }) : stream(buyer)] }} />
+        <SplitScene dark live duration={d} kicker="AI grade check" text="AI checks the grade, live on camera." left={{ shot: supResult!, url: '/present', views: [stream(supResult!), r ? around(supResult!, r.x + r.w / 2 - 120, r.y + 170, 760) : stream(supResult!)], highlight: 'result' }} right={{ shot: buyer, url: '/live/…/watch', views: [stream(buyer), buyer.boxes.result ? focus(buyer, 'result', { minW: 760, pad: 1.6 }) : stream(buyer)] }} />
       )
     },
   })

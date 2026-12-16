@@ -22,8 +22,8 @@ export const SUPPLIERS = [
     displayName: 'Northern Rag Co.',
     hero: true,
     listings: [
-      { key: 'carhartt-jackets', title: 'Carhartt workwear jackets, detroit & chore', brand: 'Carhartt', category: 'Jackets & Coats', pieces: 20, price: 540, grade: 'A', qty: 12, hero: true,
-        description: '20 Carhartt jackets: Detroit, chore and active styles. Mostly brown duck and black, sizes M to XXL. Light honest wear, no rips.' },
+      { key: 'carhartt-jackets', title: 'Carhartt workwear jackets, detroit & chore', brand: 'Carhartt', category: 'Jackets & Coats', pieces: 20, price: 540, grade: 'B', qty: 12, hero: true,
+        description: '20 Carhartt jackets: Detroit, chore and active styles. Mostly brown duck and black, sizes M to XXL. Honest wear and some fading, no rips.' },
       { key: 'levis-denim', title: "Levi's 501 & 505 jeans, mixed washes", brand: "Levi's", category: 'Bottoms & Trousers', pieces: 40, price: 420, grade: 'A', qty: 8,
         description: "40 pairs of Levi's 501 and 505. Mid and light washes, waists 28 to 38. Sorted and checked, no broken zips." },
       { key: 'nike-sweatshirts', title: 'Nike 90s centre swoosh sweatshirts', brand: 'Nike', category: 'Sweatshirts & Hoodies', pieces: 30, price: 390, grade: 'B', qty: 6,
