@@ -1,0 +1,22 @@
+{
+  "name": "vintai-shotcraft-promo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts VintaiPromo out/vintai-promo.mp4",
+    "render:nobgm": "remotion render src/index.ts VintaiPromo out/vintai-promo-nobgm.mp4 --props=props-nobgm.json"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.484",
+    "@remotion/google-fonts": "4.0.484",
+    "@remotion/renderer": "4.0.484",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "remotion": "4.0.484"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.17",
+    "typescript": "6.0.3"
+  }
+}

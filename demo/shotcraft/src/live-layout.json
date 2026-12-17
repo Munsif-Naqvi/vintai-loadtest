@@ -1,0 +1,247 @@
+{
+  "pageW": 1920,
+  "listings": {
+    "pageH": 2878,
+    "cards": [
+      {
+        "title": "Vintage leather jackets, bombers & flight",
+        "x": 408,
+        "y": 353,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Winter outerwear mix, puffers & parkas",
+        "x": 689,
+        "y": 353,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Levi's trucker jackets, type III",
+        "x": 970,
+        "y": 353,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Ralph Lauren cable knit jumpers",
+        "x": 1251,
+        "y": 353,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Football & sports tees mix",
+        "x": 408,
+        "y": 825,
+        "w": 261,
+        "h": 419
+      },
+      {
+        "title": "Nike windbreakers & shell jackets",
+        "x": 689,
+        "y": 825,
+        "w": 261,
+        "h": 419
+      },
+      {
+        "title": "Carhartt double-knee work trousers",
+        "x": 970,
+        "y": 825,
+        "w": 261,
+        "h": 419
+      },
+      {
+        "title": "Chunky knitwear mix, wool & cotton",
+        "x": 1251,
+        "y": 825,
+        "w": 261,
+        "h": 419
+      },
+      {
+        "title": "Wrangler denim jackets",
+        "x": 408,
+        "y": 1275,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Summer shorts mix, denim and sports",
+        "x": 689,
+        "y": 1275,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Tommy Hilfiger logo tees",
+        "x": 970,
+        "y": 1275,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Adidas track jackets, 80s to 00s",
+        "x": 1251,
+        "y": 1275,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Branded fleece mix, TNF, Columbia, Patagonia",
+        "x": 408,
+        "y": 1747,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Ralph Lauren button-down shirts",
+        "x": 689,
+        "y": 1747,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Nike 90s centre swoosh sweatshirts",
+        "x": 970,
+        "y": 1747,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Levi's 501 & 505 jeans, mixed washes",
+        "x": 1251,
+        "y": 1747,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Carhartt workwear jackets, detroit & chore",
+        "x": 408,
+        "y": 2218,
+        "w": 261,
+        "h": 440
+      },
+      {
+        "title": "Unbranded hoodies & crewnecks",
+        "x": 689,
+        "y": 2218,
+        "w": 261,
+        "h": 440
+      }
+    ]
+  },
+  "watch": {
+    "pageH": 1080,
+    "video": {
+      "x": 408,
+      "y": 145,
+      "w": 720,
+      "h": 480
+    },
+    "live": {
+      "x": 408,
+      "y": 99,
+      "w": 57,
+      "h": 24
+    },
+    "title": {
+      "x": 475,
+      "y": 93,
+      "w": 364,
+      "h": 36
+    },
+    "ai": {
+      "x": 420,
+      "y": 157,
+      "w": 220,
+      "h": 248
+    },
+    "panel": {
+      "x": 1152,
+      "y": 145,
+      "w": 360,
+      "h": 416
+    },
+    "buy": {
+      "x": 1307,
+      "y": 398,
+      "w": 188,
+      "h": 48
+    },
+    "available": {
+      "x": 1446,
+      "y": 321,
+      "w": 50,
+      "h": 44
+    },
+    "availableNumber": {
+      "x": 1446,
+      "y": 337,
+      "w": 50,
+      "h": 28
+    }
+  },
+  "present": {
+    "switch": {
+      "x": 1172,
+      "y": 442,
+      "w": 340,
+      "h": 385
+    },
+    "grading": {
+      "x": 1172,
+      "y": 197,
+      "w": 340,
+      "h": 108
+    },
+    "pageH": 1511
+  },
+  "orders": {
+    "list": {
+      "x": 408,
+      "y": 223,
+      "w": 1104,
+      "h": 463
+    },
+    "rows": [
+      {
+        "x": 409,
+        "y": 224,
+        "w": 1102,
+        "h": 77
+      },
+      {
+        "x": 409,
+        "y": 301,
+        "w": 1102,
+        "h": 77
+      },
+      {
+        "x": 409,
+        "y": 378,
+        "w": 1102,
+        "h": 77
+      },
+      {
+        "x": 409,
+        "y": 455,
+        "w": 1102,
+        "h": 77
+      },
+      {
+        "x": 409,
+        "y": 532,
+        "w": 1102,
+        "h": 77
+      },
+      {
+        "x": 409,
+        "y": 609,
+        "w": 1102,
+        "h": 76
+      }
+    ],
+    "pageH": 1080
+  }
+}
