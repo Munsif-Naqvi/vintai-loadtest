@@ -1,0 +1,19 @@
+{
+  "name": "vintai-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "node seed.mjs",
+    "reset": "node seed.mjs --reset",
+    "record": "node record.mjs",
+    "take": "node seed.mjs --reset && node record.mjs",
+    "hide-loadtest": "node loadtest-data.mjs --hide",
+    "restore-loadtest": "node loadtest-data.mjs --restore",
+    "photos": "node fetch-photos.mjs",
+    "capture": "node seed.mjs --reset && node capture.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.111.0",
+    "playwright": "^1.57.0"
+  }
+}
