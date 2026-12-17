@@ -45,11 +45,10 @@ export const BuyNow: React.FC = () => {
   const ripple = ramp(frame, CLICK, 16, EASE.out)
   const roll = interpolate(frame, [CLICK + 8, CLICK + 18], [0, 1], { ...clampOpt, easing: Easing.bezier(0.3, 0, 0.2, 1.2) })
   const hi = ramp(frame, CLICK + 8, 6, EASE.out) * (1 - ramp(frame, CLICK + 26, 18, EASE.out))
-  const fadeIn = ramp(frame, 0, 6, EASE.out)
   const lineH = N.h
 
   return (
-    <AbsoluteFill style={{ background: C.white, opacity: fadeIn }}>
+    <AbsoluteFill style={{ background: C.white, opacity: 1 }}>
       <PageCam2D src="textures/watch-full.png" pageH={W.pageH} keys={KEYS} bg={C.white}>
         {/* watching pill: same room as the live shot (18 joined) */}
         <div style={{ position: 'absolute', right: 1920 - (W.video.x + W.video.w) + 12, top: W.video.y + 15, height: 18, padding: '0 7px', borderRadius: 9, display: 'flex', alignItems: 'center', background: '#4B4B4B', color: '#fff', fontFamily: MONO, fontSize: 11, fontWeight: 500 }}>

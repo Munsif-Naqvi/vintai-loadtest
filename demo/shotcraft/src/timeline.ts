@@ -25,7 +25,7 @@ export const TOTAL = at
 // Bottom narration, relative to its shot (C1: no silent product shots).
 export const CAPTIONS: { shot: ShotKey; from: number; duration: number; text: string }[] = [
   { shot: 'live', from: 18, duration: 100, text: 'Suppliers present each bale on camera.' },
-  { shot: 'grade', from: 10, duration: 136, text: 'AI checks every bale against its declared grade.' },
+  { shot: 'grade', from: 10, duration: 136, text: 'AI checks the grade live, against what’s declared.' },
   { shot: 'buy', from: 8, duration: 90, text: 'Fixed price. No bidding. One tap.' },
   { shot: 'orders', from: 6, duration: 82, text: 'Orders land with the supplier, ready to ship.' },
 ]

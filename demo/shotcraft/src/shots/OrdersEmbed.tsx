@@ -31,14 +31,16 @@ const FLY_EASE = Easing.bezier(0.5, 0, 0.8, 0.75)
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 const airOf = (frame: number, cue: number) => 1 - interpolate(frame, [cue, cue + FLY], [0, 1], { ...clamp, easing: FLY_EASE })
 const PULSE = 64
+// Drop height: the demo's 120px is more than a row pitch (77px) here, so a falling
+// row covered the row that had just landed. 34px keeps each row inside its own lane.
+const DROP = 34
 
 export const OrdersEmbed: React.FC = () => {
   const frame = useCurrentFrame()
-  const fadeIn = ramp(frame, 0, 6, EASE.out)
   const pulse = ramp(frame, PULSE, 8, EASE.out) * (1 - ramp(frame, PULSE + 12, 14, EASE.out))
 
   return (
-    <AbsoluteFill style={{ background: PAGE_BG, opacity: fadeIn }}>
+    <AbsoluteFill style={{ background: PAGE_BG, opacity: 1 }}>
       <PageCam2D src="textures/orders-full.png" pageH={O.pageH} keys={CAM} bg={PAGE_BG}>
         {rows.map((r, i) => {
           const cue = CUES[i]
@@ -53,13 +55,13 @@ export const OrdersEmbed: React.FC = () => {
             const p = 1 - air
             const appear = interpolate(frame, [cue, cue + 3], [0, 1], clamp)
             const scale = frame < land ? 1.06 - 0.065 * p : interpolate(frame, [land, land + 4], [0.995, 1], { ...clamp, easing: Easing.out(Easing.quad) })
-            const vy = 120 * (airOf(frame - 0.5, cue) - airOf(frame + 0.5, cue))
+            const vy = DROP * (airOf(frame - 0.5, cue) - airOf(frame + 0.5, cue))
             const mb = frame < land ? Math.min(3.2, vy * 0.22) : 0
             flyer = (
               <div
                 style={{
                   position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, opacity: appear, zIndex: 3,
-                  transform: `perspective(900px) translateY(${(-120 * air).toFixed(2)}px) rotateX(${(16 * air).toFixed(3)}deg) scale(${scale.toFixed(4)})`,
+                  transform: `perspective(900px) translateY(${(-DROP * air).toFixed(2)}px) rotateX(${(10 * air).toFixed(3)}deg) scale(${scale.toFixed(4)})`,
                   filter: mb > 0.25 ? `url(#row-mb-${i})` : undefined,
                 }}
               >

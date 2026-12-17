@@ -36,10 +36,9 @@ export const LiveWatch: React.FC = () => {
   const bump = JOINS.some(([f]) => f > 0 && frame >= f && frame < f + 6)
     ? interpolate(frame - JOINS.filter(([f]) => frame >= f).pop()![0], [0, 2, 6], [1, 1.12, 1], clampOpt)
     : 1
-  const fadeIn = interpolate(frame, [0, 8], [0, 1], { ...clampOpt, easing: Easing.out(Easing.quad) })
 
   return (
-    <AbsoluteFill style={{ background: C.linen, opacity: fadeIn }}>
+    <AbsoluteFill style={{ background: C.linen, opacity: 1 }}>
       <PageCam2D src="textures/watch-noai-full.png" pageH={W.pageH} keys={KEYS} bg={C.linen}>
         {/* live feed */}
         <div style={{ position: 'absolute', left: V.x, top: V.y, width: V.w, height: V.h, overflow: 'hidden', borderRadius: 16, background: '#EEEEEC' }}>

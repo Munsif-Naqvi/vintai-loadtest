@@ -45,7 +45,7 @@ const S = SHOTS
 // alternating two real card samples with a falling level, then hand the rest to one swoosh.
 const DEAL_CUE = (k: number) => 36 + 4 * k - 0.0458 * k * (k - 1)
 const dealCards: Sfx[] = Array.from({ length: 10 }, (_, k) =>
-  sfx(S.deal.from + DEAL_CUE(k) + 9, k % 2 ? 'fs-571581.mp3' : 'fs-84322.mp3', +(0.5 - k * 0.025).toFixed(3), `deal card ${k + 1} lands`),
+  sfx(S.deal.from + DEAL_CUE(k) + 9, k % 2 ? 'fs-571581.mp3' : 'fs-84322.mp3', +((k % 2 ? 1.5 : 0.75) * (1 - k * 0.05)).toFixed(3), `deal card ${k + 1} lands`),
 )
 
 // grading: each check fires when the scanline crosses its box's lower edge (GradeScan.tsx).
@@ -82,10 +82,10 @@ export const SFX: Sfx[] = [
   // title2
   sfx(S.title2.from + 25, 'fs-878247.mp3', 0.24, '"Buy now." presses in'),
   // buy
-  sfx(S.buy.from + 44, 'fs-687105.mp3', 0.75, 'click Buy now'),
+  sfx(S.buy.from + 44, 'fs-687105.mp3', 2.0, 'click Buy now (quiet source, -10.7 dB peak: gain > 1)'),
   sfx(S.buy.from + 56, 'fs-878247.mp3', 0.22, 'available rolls 4 → 3'),
   // orders
-  ...ORDER_LANDS.map((f, i) => sfx(S.orders.from + f, i % 2 ? 'fs-571581.mp3' : 'fs-84322.mp3', +(0.42 - i * 0.03).toFixed(3), `order row ${i + 1} lands`)),
+  ...ORDER_LANDS.map((f, i) => sfx(S.orders.from + f, i % 2 ? 'fs-571581.mp3' : 'fs-84322.mp3', +((i % 2 ? 1.3 : 0.65) * (1 - i * 0.06)).toFixed(3), `order row ${i + 1} lands`)),
   sfx(S.orders.from + 66, 'fs-878247.mp3', 0.24, 'new order glows'),
   // outro: riser into the wordmark, impact on it, sparkle on the rule
   sfx(S.outro.from + 6, 'fs-877978.mp3', 0.32, 'cast flies in'),

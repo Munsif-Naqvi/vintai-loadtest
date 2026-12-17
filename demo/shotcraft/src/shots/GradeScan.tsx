@@ -125,7 +125,6 @@ export const GradeScan: React.FC = () => {
   const push = 1 + 0.035 * ramp(frame, 0, GRADE_DURATION, EASE.swift)
   const statusIn = ramp(frame, 0, 10, EASE.out)
   const scanProg = Math.min(1, Math.max(0, (frame - SCAN0) / (SCAN1 - SCAN0)))
-  const fadeIn = ramp(frame, 0, 6, EASE.out)
 
   // AI card drop into its slot (app: video + 12px), at app scale × K
   const ai = layout.watch.ai
@@ -137,7 +136,7 @@ export const GradeScan: React.FC = () => {
   const AI_S = 1.2 // a touch larger than the app slot so the card reads at 1080p
 
   return (
-    <AbsoluteFill style={{ background: `radial-gradient(1400px 900px at 50% 40%, #FBFBF8, ${C.linen} 60%, #ECEBE5)`, opacity: fadeIn }}>
+    <AbsoluteFill style={{ background: `radial-gradient(1400px 900px at 50% 40%, #FBFBF8, ${C.linen} 60%, #ECEBE5)`, opacity: 1 }}>
       <div style={{ position: 'absolute', inset: 0, transform: `scale(${push.toFixed(5)})`, transformOrigin: '50% 50%' }}>
         {/* status row */}
         <div style={{ position: 'absolute', left: WX - 40, top: 92, width: WW + 80, height: 48, opacity: statusIn, font: `600 32px ${MONO}`, color: C.ink, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>

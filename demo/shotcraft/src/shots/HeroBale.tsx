@@ -40,9 +40,12 @@ const LAND = 142
 // The demo pushes to 2.6x; this card is 440px tall, so 2.2x keeps it whole in frame.
 const PUSH_ZOOM = 2.2
 
+// Opening zoom: 1.0 fills the frame (the demo's 0.8 left dark bars after the cut).
+const Z0 = 1.0
+
 const CAM_KEYS: CamKey2D[] = [
-  { frame: 0, cx: 960, cy: 600, zoom: 0.8, rotX: 0, rotY: 0, rotZ: 0, persp: 1200 },
-  { frame: PUSH0, cx: 960, cy: 600, zoom: 0.8, rotX: 0, rotY: 0, rotZ: 0, persp: 1200 },
+  { frame: 0, cx: 960, cy: 600, zoom: Z0, rotX: 0, rotY: 0, rotZ: 0, persp: 1200 },
+  { frame: PUSH0, cx: 960, cy: 600, zoom: Z0, rotX: 0, rotY: 0, rotZ: 0, persp: 1200 },
   { frame: PUSH1, cx: MCX - 105, cy: MCY - 10, zoom: PUSH_ZOOM, rotX: 8, rotY: 34, rotZ: 2, persp: 1200 },
   { frame: HERO_DURATION, cx: MCX - 105, cy: MCY - 10, zoom: PUSH_ZOOM, rotX: 8, rotY: 34, rotZ: 2, persp: 1200 },
 ]
@@ -51,9 +54,9 @@ const POP_EASE = Easing.bezier(0.2, 1.25, 0.3, 1)
 const RESEAT_EASE = Easing.bezier(0.4, 0, 0.3, 1.05)
 const clampOpt = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 
-// Where the bale sits on screen before the push (full page at zoom 0.8) and after it.
-const LOCK_X = ((960 + (MCX - 960) * 0.8) / 1920) * 100
-const LOCK_Y = ((540 + (MCY - 600) * 0.8) / 1080) * 100
+// Where the bale sits on screen before the push (full page at zoom Z0) and after it.
+const LOCK_X = ((960 + (MCX - 960) * Z0) / 1920) * 100
+const LOCK_Y = ((540 + (MCY - 600) * Z0) / 1080) * 100
 
 const camAt = (frame: number) => {
   let a = CAM_KEYS[0]
@@ -114,7 +117,8 @@ export const HeroBale: React.FC = () => {
   const press = interpolate(frame, [LAND - 4, LAND - 1, LAND], [1, 0.997, 1], clampOpt)
   const shadow = `${-10 * lift}px ${10 * lift}px ${12 + 12 * lift}px rgba(10,8,6,${0.35 * lift}), ${-36 * lift}px ${48 * lift}px ${90 * lift}px rgba(10,8,6,${0.42 * lift})`
 
-  const slotVis = Math.min(1, rise * 2) * (1 - reseat)
+  // Patch stays opaque until the card is down, or the page's own card shows through offset.
+  const slotVis = Math.min(1, rise * 2) * (frame < LAND ? 1 : 0)
   const landPulse = interpolate(frame, [LAND - 4, LAND, LAND + 14], [0, 1, 0], clampOpt)
   const slotEdge = Math.min(1, 0.45 * (1 - reseat)) + landPulse * 0.5
 

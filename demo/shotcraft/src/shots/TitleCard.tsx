@@ -91,7 +91,7 @@ const parseWords = (text: string): Word[] => {
 }
 
 export const TITLE_CARDS = {
-  title1: { text: 'Then suppliers go *live.*', sub: 'Every bale shown on camera', accent: C.live, dot: true },
+  title1: { text: 'Then suppliers go *live.*', sub: 'Bales shown on camera', accent: C.live, dot: true },
   title2: { text: 'Like the grade? / *Buy now.*', sub: 'Straight from the live room', accent: C.forest, dot: false },
 }
 
