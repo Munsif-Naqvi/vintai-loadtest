@@ -198,3 +198,55 @@ The `bgm: false` prop renders a version without music.
 npx remotion render src/index.ts SupplierMobile out/vintai-supplier-mobile.mp4
 npx remotion render src/index.ts SupplierMobile-ch1 out/vintai-supplier-mobile-ch1.mp4
 ```
+
+# Reseller tutorial: mobile browser
+
+The same format as the supplier tutorial (same engine, phone, captions, sound),
+for resellers: 1080×1920, about 3 min 32 s, captions only. Compositions are
+`ResellerMobile` and `ResellerMobile-ch1..3`.
+
+Agreed with the client:
+
+- **Chapters.** Finding bales (listings, filters, a listing's page,
+  suppliers); Watching live and buying (join a session, the AI grade, Buy now,
+  checkout, the order email); Your orders (status, the shipped email, Mark as
+  Completed, reviews).
+- **Payment.** The real shipping form is filled and Continue to Payment is
+  tapped, then it cuts to the real "Order confirmed" page. A caption says card
+  payment is handled securely by Stripe. No payment screen is mocked up.
+- **Reviews.** After completing the order, the reseller rates the listing and
+  the supplier and posts the review.
+- **Emails.** Notifications for the order confirmed (with receipt), shipped and
+  completed, and a caption that every stage emails the buyer.
+
+## How it is made
+
+1. `stage/reseller-state.mjs` (run from `demo/`, after the supplier capture)
+   resets Rewind Vintage Store's orders and reviews. It leaves VNT-1007
+   (Completed) and VNT-1008 (Shipped). It also puts Northern Rag Co. live,
+   presenting the leather bale (the session and presentation ids are fixed, so
+   cached pages keep pointing at them), already graded B (Match), and
+   publishes that grade to the live room.
+2. `scripts/capture-reseller.mjs` drives the real app at 390×740 (3x) as
+   Rewind Vintage Store and writes `src/tutorial/capture-reseller.json` and
+   `public/tut-res/`.
+   - The live video is a jacket photo laid over the player.
+   - Locally there is no Stripe, so after Continue to Payment the order
+     (VNT-1009) is recorded as Paid in the database, and the supplier
+     shipping it is a database update.
+   - Mark as Completed and posting the review are the real app.
+   - A bar pinned to the bottom of the screen (Buy now on phones) is saved
+     on its own, as the state's `foot`, and drawn fixed at the bottom of the
+     screen. Marks inside it are `fixed` (screen coordinates).
+3. The beats are in `src/tutorial/script-reseller.ts`. `src/tutorial/guides.ts`
+   holds each guide: its captures, chapters, email texts, intro label and
+   outro lines. `Tutorial` takes a `guide` prop (`supplier` or `reseller`).
+
+If the next.js fetch cache shows stale listings or sessions, delete
+`.next/cache/fetch-cache` and `.next/dev/cache/fetch-cache` and restart the dev
+server.
+
+```bash
+npx remotion render src/index.ts ResellerMobile out/vintai-reseller-mobile.mp4
+npx remotion render src/index.ts ResellerMobile-ch1 out/vintai-reseller-mobile-ch1.mp4
+```

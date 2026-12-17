@@ -1,0 +1,954 @@
+{
+ "viewport": {
+  "w": 390,
+  "h": 740
+ },
+ "dsf": 3,
+ "states": {
+  "r1-dash": {
+   "url": "/reseller",
+   "header": 57,
+   "marks": {
+    "menu": {
+     "x": 338,
+     "y": 6,
+     "w": 44,
+     "h": 44
+    },
+    "stats": {
+     "x": 16,
+     "y": 169,
+     "w": 358,
+     "h": 191
+    },
+    "recent": {
+     "x": 16,
+     "y": 392,
+     "w": 358,
+     "h": 191
+    }
+   },
+   "h": 927,
+   "tiles": [
+    {
+     "file": "r1-dash-0.jpg",
+     "y": 0,
+     "h": 927
+    }
+   ]
+  },
+  "r1-menu": {
+   "url": "/reseller",
+   "header": 57,
+   "marks": {
+    "link": {
+     "x": 8,
+     "y": 160,
+     "w": 374,
+     "h": 48
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "r1-menu.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "r1-listings": {
+   "url": "/listings",
+   "header": 57,
+   "marks": {
+    "search": {
+     "x": 16,
+     "y": 167,
+     "w": 358,
+     "h": 50
+    },
+    "filters": {
+     "x": 0,
+     "y": 237,
+     "w": 390,
+     "h": 48
+    },
+    "category": {
+     "x": 16,
+     "y": 237,
+     "w": 107,
+     "h": 44
+    },
+    "card": {
+     "x": 16,
+     "y": 341,
+     "w": 171,
+     "h": 324
+    },
+    "live": {
+     "x": 26,
+     "y": 351,
+     "w": 85,
+     "h": 24
+    }
+   },
+   "h": 3827,
+   "tiles": [
+    {
+     "file": "r1-listings-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r1-listings-1.jpg",
+     "y": 1300,
+     "h": 1300
+    },
+    {
+     "file": "r1-listings-2.jpg",
+     "y": 2600,
+     "h": 1227
+    }
+   ]
+  },
+  "r1-category": {
+   "url": "/listings",
+   "header": 57,
+   "marks": {
+    "option": {
+     "x": 16,
+     "y": 516,
+     "w": 358,
+     "h": 48
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "r1-category.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "r1-listing": {
+   "url": "/listings/e6e4c47c-1a5f-4ed1-a82e-485e01e90ddf",
+   "header": 57,
+   "marks": {
+    "photos": {
+     "x": 0,
+     "y": 137,
+     "w": 390,
+     "h": 390
+    },
+    "title": {
+     "x": 16,
+     "y": 743,
+     "w": 358,
+     "h": 65
+    },
+    "price": {
+     "x": 16,
+     "y": 873,
+     "w": 148,
+     "h": 84
+    },
+    "perpiece": {
+     "x": 16,
+     "y": 937,
+     "w": 117,
+     "h": 20
+    },
+    "available": {
+     "x": 308,
+     "y": 913,
+     "w": 66,
+     "h": 44
+    },
+    "grade": {
+     "x": 16,
+     "y": 994,
+     "w": 358,
+     "h": 84
+    },
+    "reviews": {
+     "x": 16,
+     "y": 1239,
+     "w": 358,
+     "h": 60
+    },
+    "more": {
+     "x": 16,
+     "y": 1388,
+     "w": 358,
+     "h": 32
+    },
+    "seller": {
+     "x": 16,
+     "y": 816,
+     "w": 358,
+     "h": 20
+    },
+    "buy": {
+     "x": 154,
+     "y": 652,
+     "w": 220,
+     "h": 48,
+     "fixed": true
+    },
+    "qty": {
+     "x": 16,
+     "y": 652,
+     "w": 130,
+     "h": 48,
+     "fixed": true
+    }
+   },
+   "foot": {
+    "file": "r1-listing-foot.jpg",
+    "h": 101
+   },
+   "h": 2904,
+   "tiles": [
+    {
+     "file": "r1-listing-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r1-listing-1.jpg",
+     "y": 1300,
+     "h": 1300
+    },
+    {
+     "file": "r1-listing-2.jpg",
+     "y": 2600,
+     "h": 304
+    }
+   ]
+  },
+  "r1-menu2": {
+   "url": "/listings/e6e4c47c-1a5f-4ed1-a82e-485e01e90ddf",
+   "header": 57,
+   "marks": {
+    "link": {
+     "x": 8,
+     "y": 208,
+     "w": 374,
+     "h": 48
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "r1-menu2.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "r1-suppliers": {
+   "url": "/suppliers",
+   "header": 57,
+   "marks": {
+    "search": {
+     "x": 16,
+     "y": 159,
+     "w": 358,
+     "h": 40
+    },
+    "livenow": {
+     "x": 16,
+     "y": 215,
+     "w": 83,
+     "h": 32
+    },
+    "card": {
+     "x": 16,
+     "y": 299,
+     "w": 358,
+     "h": 465
+    },
+    "name": {
+     "x": 27,
+     "y": 310,
+     "w": 336,
+     "h": 52
+    }
+   },
+   "h": 3015,
+   "tiles": [
+    {
+     "file": "r1-suppliers-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r1-suppliers-1.jpg",
+     "y": 1300,
+     "h": 1300
+    },
+    {
+     "file": "r1-suppliers-2.jpg",
+     "y": 2600,
+     "h": 415
+    }
+   ]
+  },
+  "r1-supplier": {
+   "url": "/suppliers/90dca1bf-cd08-4e0a-9e6d-40cfec9d6885",
+   "header": 57,
+   "marks": {
+    "head": {
+     "x": 16,
+     "y": 81,
+     "w": 358,
+     "h": 64
+    },
+    "session": {
+     "x": 16,
+     "y": 177,
+     "w": 358,
+     "h": 321
+    },
+    "listings": {
+     "x": 16,
+     "y": 530,
+     "w": 358,
+     "h": 28
+    }
+   },
+   "h": 2095,
+   "tiles": [
+    {
+     "file": "r1-supplier-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r1-supplier-1.jpg",
+     "y": 1300,
+     "h": 795
+    }
+   ]
+  },
+  "r2-menu": {
+   "url": "/suppliers/90dca1bf-cd08-4e0a-9e6d-40cfec9d6885",
+   "header": 57,
+   "marks": {
+    "link": {
+     "x": 8,
+     "y": 112,
+     "w": 374,
+     "h": 48
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "r2-menu.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "r2-live": {
+   "url": "/live",
+   "header": 57,
+   "marks": {
+    "session": {
+     "x": 16,
+     "y": 207,
+     "w": 286,
+     "h": 240
+    },
+    "browse": {
+     "x": 16,
+     "y": 483,
+     "w": 358,
+     "h": 32
+    }
+   },
+   "h": 1335,
+   "tiles": [
+    {
+     "file": "r2-live-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r2-live-1.jpg",
+     "y": 1300,
+     "h": 35
+    }
+   ]
+  },
+  "r2-watch": {
+   "url": "/live/cdb4c821-837f-44c3-937a-56c39912d2ef/watch",
+   "header": 57,
+   "marks": {
+    "video": {
+     "x": 0,
+     "y": 129,
+     "w": 390,
+     "h": 260
+    },
+    "grade": {
+     "x": 12,
+     "y": 141,
+     "w": 220,
+     "h": 248
+    },
+    "watching": {
+     "x": 296,
+     "y": 146,
+     "w": 82,
+     "h": 18
+    },
+    "onscreen": {
+     "x": 16,
+     "y": 413,
+     "w": 358,
+     "h": 296
+    },
+    "buy": {
+     "x": 154,
+     "y": 652,
+     "w": 220,
+     "h": 48,
+     "fixed": true
+    }
+   },
+   "foot": {
+    "file": "r2-watch-foot.jpg",
+    "h": 101
+   },
+   "h": 1178,
+   "tiles": [
+    {
+     "file": "r2-watch-0.jpg",
+     "y": 0,
+     "h": 1178
+    }
+   ]
+  },
+  "r2-checkout": {
+   "url": "/checkout/listing/e6e4c47c-1a5f-4ed1-a82e-485e01e90ddf",
+   "header": 57,
+   "marks": {
+    "summary": {
+     "x": 16,
+     "y": 177,
+     "w": 358,
+     "h": 98
+    },
+    "back": {
+     "x": 16,
+     "y": 141,
+     "w": 93,
+     "h": 20
+    },
+    "recipientName": {
+     "x": 16,
+     "y": 311,
+     "w": 358,
+     "h": 52
+    },
+    "country": {
+     "x": 16,
+     "y": 375,
+     "w": 358,
+     "h": 52
+    },
+    "phone": {
+     "x": 16,
+     "y": 439,
+     "w": 358,
+     "h": 52
+    },
+    "addressLine1": {
+     "x": 16,
+     "y": 503,
+     "w": 358,
+     "h": 52
+    },
+    "city": {
+     "x": 16,
+     "y": 631,
+     "w": 358,
+     "h": 52
+    },
+    "postalCode": {
+     "x": 16,
+     "y": 759,
+     "w": 358,
+     "h": 52
+    }
+   },
+   "h": 1211,
+   "tiles": [
+    {
+     "file": "r2-checkout-0.jpg",
+     "y": 0,
+     "h": 1211
+    }
+   ]
+  },
+  "r2-checkout-who": {
+   "url": "/checkout/listing/e6e4c47c-1a5f-4ed1-a82e-485e01e90ddf",
+   "header": 57,
+   "marks": {},
+   "h": 1211,
+   "tiles": [
+    {
+     "file": "r2-checkout-who-0.jpg",
+     "y": 0,
+     "h": 1211
+    }
+   ]
+  },
+  "r2-checkout-filled": {
+   "url": "/checkout/listing/e6e4c47c-1a5f-4ed1-a82e-485e01e90ddf",
+   "header": 57,
+   "marks": {
+    "recipientName": {
+     "x": 16,
+     "y": 311,
+     "w": 358,
+     "h": 52
+    },
+    "country": {
+     "x": 16,
+     "y": 375,
+     "w": 358,
+     "h": 52
+    },
+    "phone": {
+     "x": 16,
+     "y": 439,
+     "w": 358,
+     "h": 52
+    },
+    "addressLine1": {
+     "x": 16,
+     "y": 503,
+     "w": 358,
+     "h": 52
+    },
+    "city": {
+     "x": 16,
+     "y": 631,
+     "w": 358,
+     "h": 52
+    },
+    "postalCode": {
+     "x": 16,
+     "y": 759,
+     "w": 358,
+     "h": 52
+    },
+    "continue": {
+     "x": 16,
+     "y": 827,
+     "w": 358,
+     "h": 40
+    }
+   },
+   "h": 1211,
+   "tiles": [
+    {
+     "file": "r2-checkout-filled-0.jpg",
+     "y": 0,
+     "h": 1211
+    }
+   ]
+  },
+  "r2-confirmed": {
+   "url": "/checkout/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {
+    "result": {
+     "x": 16,
+     "y": 81,
+     "w": 358,
+     "h": 134
+    },
+    "back": {
+     "x": 16,
+     "y": 231,
+     "w": 147,
+     "h": 20
+    }
+   },
+   "h": 740,
+   "tiles": [
+    {
+     "file": "r2-confirmed-0.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "r3-menu": {
+   "url": "/checkout/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {
+    "link": {
+     "x": 8,
+     "y": 256,
+     "w": 374,
+     "h": 48
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "r3-menu.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "r3-orders": {
+   "url": "/reseller/orders",
+   "header": 57,
+   "marks": {
+    "filters": {
+     "x": 0,
+     "y": 165,
+     "w": 390,
+     "h": 48
+    },
+    "search": {
+     "x": 16,
+     "y": 225,
+     "w": 358,
+     "h": 50
+    },
+    "new": {
+     "x": 17,
+     "y": 343,
+     "w": 356,
+     "h": 83
+    },
+    "status": {
+     "x": 304,
+     "y": 385,
+     "w": 49,
+     "h": 24
+    }
+   },
+   "h": 968,
+   "tiles": [
+    {
+     "file": "r3-orders-0.jpg",
+     "y": 0,
+     "h": 968
+    }
+   ]
+  },
+  "r3-orders-shipped": {
+   "url": "/reseller/orders",
+   "header": 57,
+   "marks": {
+    "new": {
+     "x": 17,
+     "y": 343,
+     "w": 356,
+     "h": 83
+    },
+    "status": {
+     "x": 282,
+     "y": 385,
+     "w": 71,
+     "h": 24
+    }
+   },
+   "h": 968,
+   "tiles": [
+    {
+     "file": "r3-orders-shipped-0.jpg",
+     "y": 0,
+     "h": 968
+    }
+   ]
+  },
+  "r3-order": {
+   "url": "/reseller/orders/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {
+    "head": {
+     "x": 16,
+     "y": 117,
+     "w": 358,
+     "h": 366
+    },
+    "timeline": {
+     "x": 16,
+     "y": 499,
+     "w": 358,
+     "h": 286
+    },
+    "shipto": {
+     "x": 16,
+     "y": 801,
+     "w": 358,
+     "h": 232
+    },
+    "completion": {
+     "x": 16,
+     "y": 1049,
+     "w": 358,
+     "h": 142
+    },
+    "complete": {
+     "x": 37,
+     "y": 1138,
+     "w": 316,
+     "h": 32
+    }
+   },
+   "h": 1535,
+   "tiles": [
+    {
+     "file": "r3-order-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r3-order-1.jpg",
+     "y": 1300,
+     "h": 235
+    }
+   ]
+  },
+  "r3-confirm": {
+   "url": "/reseller/orders/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {
+    "confirm": {
+     "x": 51,
+     "y": 1096,
+     "w": 205,
+     "h": 40
+    },
+    "dialog": {
+     "x": 35,
+     "y": 977,
+     "w": 320,
+     "h": 223
+    }
+   },
+   "view": true,
+   "scrollY": 718,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "r3-confirm.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "r3-completed": {
+   "url": "/reseller/orders/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {
+    "head": {
+     "x": 16,
+     "y": 117,
+     "w": 358,
+     "h": 366
+    },
+    "timeline": {
+     "x": 16,
+     "y": 499,
+     "w": 358,
+     "h": 286
+    },
+    "review": {
+     "x": 16,
+     "y": 1049,
+     "w": 358,
+     "h": 618
+    },
+    "lstars": {
+     "x": 37,
+     "y": 1118,
+     "w": 316,
+     "h": 54
+    },
+    "ltext": {
+     "x": 37,
+     "y": 1204,
+     "w": 316,
+     "h": 90
+    },
+    "sstars": {
+     "x": 37,
+     "y": 1336,
+     "w": 316,
+     "h": 54
+    },
+    "stext": {
+     "x": 37,
+     "y": 1422,
+     "w": 316,
+     "h": 90
+    },
+    "l5": {
+     "x": 169,
+     "y": 1144,
+     "w": 29,
+     "h": 28
+    },
+    "s5": {
+     "x": 169,
+     "y": 1362,
+     "w": 29,
+     "h": 28
+    }
+   },
+   "h": 2011,
+   "tiles": [
+    {
+     "file": "r3-completed-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r3-completed-1.jpg",
+     "y": 1300,
+     "h": 711
+    }
+   ]
+  },
+  "r3-review-lstar": {
+   "url": "/reseller/orders/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {},
+   "h": 2011,
+   "tiles": [
+    {
+     "file": "r3-review-lstar-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r3-review-lstar-1.jpg",
+     "y": 1300,
+     "h": 711
+    }
+   ]
+  },
+  "r3-review-listing": {
+   "url": "/reseller/orders/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {},
+   "h": 2011,
+   "tiles": [
+    {
+     "file": "r3-review-listing-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r3-review-listing-1.jpg",
+     "y": 1300,
+     "h": 711
+    }
+   ]
+  },
+  "r3-review-sstar": {
+   "url": "/reseller/orders/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {},
+   "h": 2011,
+   "tiles": [
+    {
+     "file": "r3-review-sstar-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r3-review-sstar-1.jpg",
+     "y": 1300,
+     "h": 711
+    }
+   ]
+  },
+  "r3-review-filled": {
+   "url": "/reseller/orders/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {
+    "post": {
+     "x": 37,
+     "y": 1606,
+     "w": 110,
+     "h": 40
+    },
+    "lstars": {
+     "x": 37,
+     "y": 1118,
+     "w": 316,
+     "h": 54
+    },
+    "sstars": {
+     "x": 37,
+     "y": 1336,
+     "w": 316,
+     "h": 54
+    }
+   },
+   "h": 2011,
+   "tiles": [
+    {
+     "file": "r3-review-filled-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r3-review-filled-1.jpg",
+     "y": 1300,
+     "h": 711
+    }
+   ]
+  },
+  "r3-reviewed": {
+   "url": "/reseller/orders/ec22962d-2e80-4ad5-a822-99e5eb6dafed",
+   "header": 57,
+   "marks": {
+    "posted": {
+     "x": 16,
+     "y": 1049,
+     "w": 358,
+     "h": 263
+    }
+   },
+   "h": 1656,
+   "tiles": [
+    {
+     "file": "r3-reviewed-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "r3-reviewed-1.jpg",
+     "y": 1300,
+     "h": 356
+    }
+   ]
+  }
+ },
+ "order": "VNT-1009"
+}

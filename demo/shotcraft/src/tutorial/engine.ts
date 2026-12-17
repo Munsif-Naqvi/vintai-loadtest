@@ -1,12 +1,11 @@
 // Pure timeline maths for the tutorial: which beat is on screen, where the
 // page is scrolled and where the camera points, as functions of the frame.
-import capture from './capture.json'
-import { CHAPTERS, type Beat, type Box, type MarkRef, type Segment } from './script'
+import type { Beat, Box, MarkRef, Segment } from './script'
+import type { Guide } from './guides'
 import { EASE, mix, ramp } from '../fx/Polish'
 
 export type Tile = { file: string; y: number; h: number }
-export type State = { url: string; header: number; view?: boolean; scrollY?: number; h: number; tiles: Tile[]; marks: Record<string, Box> }
-export const STATES = capture.states as unknown as Record<string, State>
+export type State = { url: string; header: number; view?: boolean; scrollY?: number; h: number; tiles: Tile[]; foot?: { file: string; h: number }; marks: Record<string, Box> }
 
 // Phone geometry (css px of the captured page; S = output px per css px).
 export const S = 1.5
@@ -23,22 +22,25 @@ export const SCREEN_TOP = PHONE_TOP + BEZEL
 export const VIEW_TOP = SCREEN_TOP + (STATUS + ADDR) * S
 const VISIBLE_CENTRE = 57 + (VH - 57) / 2 // below the sticky header
 
-export const state = (name: string): State => {
-  const s = STATES[name]
+export const state = (g: Guide, name: string): State => {
+  const s = g.states[name]
   if (!s) throw new Error(`No captured state ${name}`)
   return s
 }
 
-export const resolve = (ref: MarkRef, stateName: string): Box => {
+export const resolve = (g: Guide, ref: MarkRef, stateName: string): Box => {
   if (typeof ref !== 'string') return ref
   const [st, key] = ref.includes(':') ? ref.split(':') : [stateName, ref]
-  const box = state(st).marks[key]
+  const box = state(g, st).marks[key]
   if (!box) throw new Error(`No mark ${key} on ${st}`)
   return box
 }
 
-export const focusBoxes = (beat: Beat): Box[] =>
-  beat.focus === undefined ? [] : (Array.isArray(beat.focus) ? beat.focus : [beat.focus]).map((r) => resolve(r, beat.state))
+export const focusBoxes = (g: Guide, beat: Beat): Box[] =>
+  beat.focus === undefined ? [] : (Array.isArray(beat.focus) ? beat.focus : [beat.focus]).map((r) => resolve(g, r, beat.state))
+
+// A box's y on the page at a scroll (a fixed box moves with the screen).
+export const pageY = (b: Box, scroll: number) => (b.fixed ? b.y + scroll : b.y)
 
 const union = (boxes: Box[]): Box => {
   const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y))
@@ -49,48 +51,53 @@ const union = (boxes: Box[]): Box => {
 const maxScroll = (s: State) => (s.view ? s.scrollY ?? 0 : Math.max(0, s.h - VH))
 const clampScroll = (s: State, y: number) => (s.view ? s.scrollY ?? 0 : Math.min(Math.max(0, y), maxScroll(s)))
 
-// Target scroll and camera of every beat, per chapter.
+// Target scroll and camera of every beat, per chapter, per guide.
 type Plan = { target: number; startScroll: number; z: number; px: number; py: number }
-const PLANS: Plan[][] = CHAPTERS.map((ch) => {
+const plansOf = (g: Guide): Plan[][] => g.chapters.map((ch) => {
+  const st = (n: string) => state(g, n)
   const targets: number[] = []
   ch.beats.forEach((b, i) => {
-    const s = state(b.state)
+    const s = st(b.state)
     const prev = i > 0 ? ch.beats[i - 1] : null
+    const onPage = focusBoxes(g, b).filter((x) => !x.fixed)
     let y: number
     if (s.view) y = s.scrollY ?? 0
     else if (b.scroll !== undefined) y = b.scroll
-    else if (b.focus !== undefined) { const u = union(focusBoxes(b)); y = u.y + u.h / 2 - VISIBLE_CENTRE }
-    else if (prev && state(prev.state).url === s.url && !state(prev.state).view) y = targets[i - 1]
+    else if (onPage.length) { const u = union(onPage); y = u.y + u.h / 2 - VISIBLE_CENTRE }
+    else if (prev && st(prev.state).url === s.url && !st(prev.state).view) y = targets[i - 1]
     else y = 0
     targets.push(clampScroll(s, y))
   })
   // A menu or dialog was captured at some scroll: arrive there first.
   ch.beats.forEach((b, i) => {
     const next = ch.beats[i + 1]
-    if (next && state(next.state).view && !state(b.state).view && b.scroll === undefined && state(next.state).url === state(b.state).url) {
-      targets[i] = clampScroll(state(b.state), state(next.state).scrollY ?? 0)
+    if (next && st(next.state).view && !st(b.state).view && b.scroll === undefined && st(next.state).url === st(b.state).url) {
+      targets[i] = clampScroll(st(b.state), st(next.state).scrollY ?? 0)
     }
   })
   return ch.beats.map((b, i) => {
-    const s = state(b.state)
+    const s = st(b.state)
     const prev = i > 0 ? ch.beats[i - 1] : null
-    const sameUrl = prev && state(prev.state).url === s.url
+    const sameUrl = prev && st(prev.state).url === s.url
     const startScroll = s.view ? targets[i] : sameUrl ? Math.min(targets[i - 1], maxScroll(s)) : 0
     const z = b.zoom ?? 1
     let px = 540, py = VIEW_TOP + (VH * S) / 2
     if (b.focus !== undefined) {
-      const u = union(focusBoxes(b))
+      const u = union(focusBoxes(g, b).map((x) => ({ ...x, y: pageY(x, targets[i]) })))
       px = SCREEN_LEFT + (u.x + u.w / 2) * S
       py = VIEW_TOP + (u.y + u.h / 2 - targets[i]) * S
     }
     return { target: targets[i], startScroll, z, px, py }
   })
 })
+const PLANS = new Map<string, Plan[][]>()
+export const plan = (g: Guide, chapter: number, index: number) => {
+  if (!PLANS.has(g.key)) PLANS.set(g.key, plansOf(g))
+  return PLANS.get(g.key)![chapter][index]
+}
 
-export const plan = (chapter: number, index: number) => PLANS[chapter][index]
-
-export const scrollAt = (chapter: number, index: number, t: number) => {
-  const p = plan(chapter, index)
+export const scrollAt = (g: Guide, chapter: number, index: number, t: number) => {
+  const p = plan(g, chapter, index)
   return mix(p.startScroll, p.target, ramp(t, 2, 30, EASE.smooth))
 }
 
@@ -108,14 +115,14 @@ const camOf = (p: { z: number; px: number; py: number }): Cam => {
 }
 const IDENT: Cam = { z: 1, tx: 0, ty: 0 }
 
-export const camAt = (seg: Segment, frame: number): Cam => {
+export const camAt = (g: Guide, seg: Segment, frame: number): Cam => {
   if (seg.kind !== 'beat') return IDENT
   const t = frame - seg.start
-  const cur = camOf(plan(seg.chapter, seg.index))
-  const prev = seg.index > 0 ? camOf(plan(seg.chapter, seg.index - 1)) : IDENT
+  const cur = camOf(plan(g, seg.chapter, seg.index))
+  const prev = seg.index > 0 ? camOf(plan(g, seg.chapter, seg.index - 1)) : IDENT
   const k = ramp(t, 0, 28, EASE.smooth)
   // Ease back out before the chapter ends.
-  const last = seg.index === CHAPTERS[seg.chapter].beats.length - 1
+  const last = seg.index === g.chapters[seg.chapter].beats.length - 1
   const out = last ? ramp(t, seg.dur - 24, 22, EASE.smooth) : 0
   const c = { z: mix(prev.z, cur.z, k), tx: mix(prev.tx, cur.tx, k), ty: mix(prev.ty, cur.ty, k) }
   return { z: mix(c.z, 1, out), tx: mix(c.tx, 0, out), ty: mix(c.ty, 0, out) }

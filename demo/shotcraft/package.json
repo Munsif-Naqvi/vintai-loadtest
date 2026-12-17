@@ -8,7 +8,10 @@
     "render:nobgm": "remotion render src/index.ts VintaiPromo out/vintai-promo-nobgm.mp4 --props=props-nobgm.json",
     "render:tutorial": "remotion render src/index.ts SupplierMobile out/vintai-supplier-mobile.mp4",
     "render:tutorial:nobgm": "remotion render src/index.ts SupplierMobile out/vintai-supplier-mobile-nobgm.mp4 --props=props-nobgm.json",
-    "capture:tutorial": "node scripts/capture-tutorial.mjs"
+    "capture:tutorial": "node scripts/capture-tutorial.mjs",
+    "render:reseller": "remotion render src/index.ts ResellerMobile out/vintai-reseller-mobile.mp4",
+    "render:reseller:nobgm": "remotion render src/index.ts ResellerMobile out/vintai-reseller-mobile-nobgm.mp4 --props=props-nobgm.json",
+    "capture:reseller": "node scripts/capture-reseller.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.484",

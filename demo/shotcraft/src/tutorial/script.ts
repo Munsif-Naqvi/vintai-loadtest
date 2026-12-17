@@ -4,7 +4,8 @@
 // tap it, swap to the next captured state mid-beat, or drop an email
 // notification from the top of the screen.
 
-export type Box = { x: number; y: number; w: number; h: number }
+// fixed: in screen coordinates (a bar pinned to the bottom of the screen).
+export type Box = { x: number; y: number; w: number; h: number; fixed?: boolean }
 // A mark key on the beat's state, "state:key" for another state's mark, or a box.
 export type MarkRef = string | Box
 
@@ -18,11 +19,11 @@ export type Beat = {
   zoom?: number // camera zoom on the focus (1 = whole phone)
   scroll?: number // css px; default: centre the focus, or keep the scroll
   swap?: { state: string; at: number } // crossfade to another state mid-beat
-  notify?: { kind: 'placed' | 'shipped'; at: number; hold?: number }
+  notify?: { kind: string; at: number; hold?: number } // a key of the guide's notes
 }
 
 export type Chapter = {
-  key: 'listings' | 'live' | 'orders'
+  key: string
   number: number
   title: string
   short: string
@@ -141,11 +142,11 @@ export type Segment =
   | { kind: 'outro'; start: number; dur: number }
 
 // The full film; chapter = only that chapter (card + beats), for the per-chapter cuts.
-export const buildSegments = (only?: number): Segment[] => {
+export const buildSegments = (chapters: Chapter[], only?: number): Segment[] => {
   const out: Segment[] = []
   let t = 0
   if (only === undefined) { out.push({ kind: 'intro', start: t, dur: INTRO_DUR }); t += INTRO_DUR }
-  CHAPTERS.forEach((ch, ci) => {
+  chapters.forEach((ch, ci) => {
     if (only !== undefined && only !== ci) return
     out.push({ kind: 'card', start: t, dur: CARD_DUR, chapter: ci }); t += CARD_DUR
     ch.beats.forEach((beat, i) => {

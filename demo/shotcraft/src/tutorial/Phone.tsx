@@ -4,6 +4,7 @@
 import React from 'react'
 import { Img, staticFile } from 'remotion'
 import { ADDR, BEZEL, PHONE_TOP, S, SCREEN_H, SCREEN_LEFT, STATUS, TOOL, VH, VW, state } from './engine'
+import type { Guide } from './guides'
 import { BODY, C } from '../theme'
 
 const ICON = '#3C4540'
@@ -52,21 +53,22 @@ const Toolbar: React.FC = () => {
 }
 
 // One captured page state at a scroll position (css px), with the sticky
-// header kept on top.
-export const Page: React.FC<{ name: string; scroll: number; opacity?: number }> = ({ name, scroll, opacity = 1 }) => {
-  const s = state(name)
+// header kept on top and any bar pinned to the bottom of the screen.
+export const Page: React.FC<{ g: Guide; name: string; scroll: number; opacity?: number }> = ({ g, name, scroll, opacity = 1 }) => {
+  const s = state(g, name)
   const y0 = s.view ? 0 : scroll
   const first = s.tiles[0]
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', opacity, background: '#FFFFFF' }}>
       {s.tiles.filter((t) => t.y + t.h > y0 - 4 && t.y < y0 + VH + 4).map((t) => (
-        <Img key={t.file} src={staticFile(`tut/${t.file}`)} style={{ position: 'absolute', left: 0, top: t.y - y0, width: VW, height: t.h }} />
+        <Img key={t.file} src={staticFile(`${g.dir}/${t.file}`)} style={{ position: 'absolute', left: 0, top: t.y - y0, width: VW, height: t.h }} />
       ))}
       {!s.view && y0 > 0 && (
         <div style={{ position: 'absolute', left: 0, top: 0, width: VW, height: s.header, overflow: 'hidden' }}>
-          <Img src={staticFile(`tut/${first.file}`)} style={{ position: 'absolute', left: 0, top: 0, width: VW, height: first.h }} />
+          <Img src={staticFile(`${g.dir}/${first.file}`)} style={{ position: 'absolute', left: 0, top: 0, width: VW, height: first.h }} />
         </div>
       )}
+      {s.foot && <Img src={staticFile(`${g.dir}/${s.foot.file}`)} style={{ position: 'absolute', left: 0, top: VH - s.foot.h, width: VW, height: s.foot.h }} />}
     </div>
   )
 }

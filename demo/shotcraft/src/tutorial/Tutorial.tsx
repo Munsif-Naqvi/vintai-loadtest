@@ -1,33 +1,35 @@
-// Supplier tutorial, mobile browser (1080×1920). Captions on top, the phone
-// in the middle, chapter progress at the bottom. See script.ts for the beats.
+// Mobile-browser tutorials (1080×1920): supplier and reseller guides.
+// Captions on top, the phone in the middle, chapter progress at the bottom.
+// See guides.ts, script.ts and script-reseller.ts for the beats.
 import React from 'react'
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion'
 import { EASE, mix, ramp } from '../fx/Polish'
 import { BODY, C, HEADING, useFontsReady } from '../theme'
 import { AddressBar, Page, Phone } from './Phone'
-import { CHAPTERS, buildSegments, type Beat, type Box, type Segment } from './script'
-import { STATUS, VH, VW, camAt, focusBoxes, plan, resolve, scrollAt, segmentAt, state } from './engine'
+import { buildSegments, type Beat, type Box, type Segment } from './script'
+import { STATUS, VH, VW, camAt, focusBoxes, pageY, plan, resolve, scrollAt, segmentAt, state } from './engine'
+import { GUIDES, type Guide } from './guides'
 import { TUT_SFX, TUT_BGM } from './sound'
 
-export type TutorialProps = { chapter?: number; bgm?: boolean }
+export type TutorialProps = { guide?: Guide['key']; chapter?: number; bgm?: boolean }
 
 const FADE = 10
 
 // ------------------------------------------------------------------ screen
 const lastStateOf = (b: Beat) => b.swap?.state ?? b.state
 
-const BeatScreen: React.FC<{ seg: Extract<Segment, { kind: 'beat' }>; t: number }> = ({ seg, t }) => {
+const BeatScreen: React.FC<{ g: Guide; seg: Extract<Segment, { kind: 'beat' }>; t: number }> = ({ g, seg, t }) => {
   const { beat, prev, chapter, index } = seg
-  const scroll = scrollAt(chapter, index, t)
+  const scroll = scrollAt(g, chapter, index, t)
   const layers: React.ReactNode[] = []
   const prevName = prev ? lastStateOf(prev) : null
   if (prevName && prevName !== beat.state && t < FADE) {
-    layers.push(<Page key="prev" name={prevName} scroll={plan(chapter, index - 1).target} />)
+    layers.push(<Page key="prev" g={g} name={prevName} scroll={plan(g, chapter, index - 1).target} />)
   }
   const inK = prevName && prevName !== beat.state ? ramp(t, 0, FADE, EASE.out) : 1
-  layers.push(<Page key="cur" name={beat.state} scroll={scroll} opacity={inK} />)
+  layers.push(<Page key="cur" g={g} name={beat.state} scroll={scroll} opacity={inK} />)
   if (beat.swap && t >= beat.swap.at) {
-    layers.push(<Page key="swap" name={beat.swap.state} scroll={scroll} opacity={ramp(t, beat.swap.at, 8, EASE.out)} />)
+    layers.push(<Page key="swap" g={g} name={beat.swap.state} scroll={scroll} opacity={ramp(t, beat.swap.at, 8, EASE.out)} />)
   }
   const tapAt = beat.tapAt ?? beat.dur - 18
   const focusEnd = beat.dur
@@ -35,8 +37,8 @@ const BeatScreen: React.FC<{ seg: Extract<Segment, { kind: 'beat' }>; t: number 
   return (
     <>
       {layers}
-      {beat.focus !== undefined && fk > 0.001 && <Focus boxes={focusBoxes(beat)} scroll={scroll} k={fk} />}
-      {beat.tap && <Tap box={resolve(beat.tap, beat.state)} scroll={scroll} t={t - tapAt} />}
+      {beat.focus !== undefined && fk > 0.001 && <Focus boxes={focusBoxes(g, beat)} scroll={scroll} k={fk} />}
+      {beat.tap && <Tap box={resolve(g, beat.tap, beat.state)} scroll={scroll} t={t - tapAt} />}
     </>
   )
 }
@@ -47,12 +49,12 @@ const Focus: React.FC<{ boxes: Box[]; scroll: number; k: number }> = ({ boxes, s
     <defs>
       <mask id="holes">
         <rect width={VW} height={VH} fill="white" />
-        {boxes.map((b, i) => <rect key={i} x={b.x - PAD} y={b.y - scroll - PAD} width={b.w + PAD * 2} height={b.h + PAD * 2} rx={12} fill="black" />)}
+        {boxes.map((b, i) => <rect key={i} x={b.x - PAD} y={pageY(b, scroll) - scroll - PAD} width={b.w + PAD * 2} height={b.h + PAD * 2} rx={12} fill="black" />)}
       </mask>
     </defs>
     <rect width={VW} height={VH} fill={C.ink} opacity={0.26 * k} mask="url(#holes)" />
     {boxes.map((b, i) => (
-      <rect key={i} x={b.x - PAD} y={b.y - scroll - PAD} width={b.w + PAD * 2} height={b.h + PAD * 2} rx={12} fill="none" stroke={C.gold} strokeWidth={2.5} opacity={k} />
+      <rect key={i} x={b.x - PAD} y={pageY(b, scroll) - scroll - PAD} width={b.w + PAD * 2} height={b.h + PAD * 2} rx={12} fill="none" stroke={C.gold} strokeWidth={2.5} opacity={k} />
     ))}
   </svg>
 )
@@ -61,7 +63,7 @@ const Focus: React.FC<{ boxes: Box[]; scroll: number; k: number }> = ({ boxes, s
 const Tap: React.FC<{ box: Box; scroll: number; t: number }> = ({ box, scroll, t }) => {
   if (t < -12 || t > 16) return null
   const x = box.x + box.w / 2
-  const y = box.y + box.h / 2 - scroll
+  const y = pageY(box, scroll) + box.h / 2 - scroll
   const show = ramp(t, -12, 8, EASE.out) * (1 - ramp(t, 8, 8, EASE.swift))
   const press = t < 0 ? mix(1, 0.82, ramp(t, -4, 4, EASE.swift)) : mix(0.82, 1, ramp(t, 0, 6, EASE.out))
   const ring = ramp(t, 0, 14, EASE.out)
@@ -74,17 +76,14 @@ const Tap: React.FC<{ box: Box; scroll: number; t: number }> = ({ box, scroll, t
 }
 
 // ------------------------------------------------------------------ notification
-const NOTES = {
-  placed: { title: 'New order VNT-1006', body: 'Rewind Vintage Store bought Leather bombers & flight jackets, 80s–90s for £690.00. Your receipt and the full order details are inside.' },
-  shipped: { title: 'Order VNT-1006 shipped', body: 'You marked VNT-1006 as shipped. Rewind Vintage Store has been emailed too.' },
-}
 
-const Notification: React.FC<{ kind: 'placed' | 'shipped'; t: number; hold: number }> = ({ kind, t, hold }) => {
+const Notification: React.FC<{ g: Guide; kind: string; t: number; hold: number }> = ({ g, kind, t, hold }) => {
   if (t < 0 || t > hold + 20) return null
   const inK = ramp(t, 0, 16, EASE.overshoot)
   const outK = ramp(t, hold, 14, EASE.exit)
   const y = mix(-140, 8, inK) + mix(0, -150, outK)
-  const n = NOTES[kind]
+  const n = g.notes[kind]
+  if (!n) throw new Error(`No note ${kind}`)
   return (
     <div style={{ position: 'absolute', left: 8, right: 8, top: y, borderRadius: 18, background: 'rgba(250,250,248,0.97)', boxShadow: '0 10px 30px rgba(19,32,26,0.28), 0 0 0 1px rgba(19,32,26,0.06)', padding: '11px 13px 12px', display: 'flex', gap: 11, fontFamily: BODY }}>
       <div style={{ width: 38, height: 38, borderRadius: 10, background: '#2F6FDE', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -116,8 +115,8 @@ const CaptionArea: React.FC<{ chapterLabel: string | null; text: string; k: numb
   </>
 )
 
-const Progress: React.FC<{ chapter: number; frac: number; k: number; only?: number }> = ({ chapter, frac, k, only }) => {
-  const chs = only === undefined ? CHAPTERS.map((c, i) => ({ c, i })) : [{ c: CHAPTERS[only], i: only }]
+const Progress: React.FC<{ g: Guide; chapter: number; frac: number; k: number; only?: number }> = ({ g, chapter, frac, k, only }) => {
+  const chs = only === undefined ? g.chapters.map((c, i) => ({ c, i })) : [{ c: g.chapters[only], i: only }]
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 1720, height: 200, background: `linear-gradient(rgba(246,246,242,0) 0, ${C.linen} 50px)`, opacity: k }}>
       <div style={{ position: 'absolute', top: 76, left: 90, right: 90, display: 'flex', gap: 24 }}>
@@ -142,13 +141,13 @@ const Wordmark: React.FC<{ size: number }> = ({ size }) => (
   <span style={{ fontFamily: HEADING, fontWeight: 800, fontSize: size, letterSpacing: -size * 0.03, color: C.ink }}>Vint<span style={{ color: C.gold }}>AI</span></span>
 )
 
-const ChapterCard: React.FC<{ chapter: number; t: number; dur: number }> = ({ chapter, t, dur }) => {
-  const ch = CHAPTERS[chapter]
+const ChapterCard: React.FC<{ g: Guide; chapter: number; t: number; dur: number }> = ({ g, chapter, t, dur }) => {
+  const ch = g.chapters[chapter]
   const k = ramp(t, 0, 12, EASE.out) * (1 - ramp(t, dur - 12, 12, EASE.swift))
   return (
     <AbsoluteFill style={{ background: C.linen, opacity: k, alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ width: 860, transform: `translateY(${(1 - ramp(t, 0, 18, EASE.out)) * 24}px)` }}>
-        <div style={{ fontFamily: BODY, fontSize: 36, fontWeight: 600, color: C.goldInk, letterSpacing: 1.5 }}>CHAPTER {ch.number} OF {CHAPTERS.length}</div>
+        <div style={{ fontFamily: BODY, fontSize: 36, fontWeight: 600, color: C.goldInk, letterSpacing: 1.5 }}>CHAPTER {ch.number} OF {g.chapters.length}</div>
         <div style={{ fontFamily: HEADING, fontSize: 120, fontWeight: 800, color: C.ink, letterSpacing: -3, lineHeight: 1.02, marginTop: 18 }}>{ch.title}</div>
         <div style={{ height: 6, width: 120, background: C.gold, borderRadius: 3, margin: '46px 0 42px' }} />
         {ch.points.map((p, i) => (
@@ -162,16 +161,17 @@ const ChapterCard: React.FC<{ chapter: number; t: number; dur: number }> = ({ ch
   )
 }
 
-const Outro: React.FC<{ t: number; dur: number; only?: number }> = ({ t, dur, only }) => {
+const Outro: React.FC<{ g: Guide; t: number; dur: number; only?: number }> = ({ g, t, dur, only }) => {
+  const CHAPTERS = g.chapters
   const k = ramp(t, 0, 14, EASE.out) * (1 - ramp(t, dur - 14, 14, EASE.swift))
   const lines = only === undefined
-    ? ['List your bales', 'Go live and prove the grade', 'Ship your orders']
+    ? g.recap
     : [CHAPTERS[only + 1] ? `Next: ${CHAPTERS[only + 1].title}` : 'You’ve covered the whole guide.']
   return (
     <AbsoluteFill style={{ background: C.linen, opacity: k, alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ textAlign: 'center', transform: `translateY(${(1 - ramp(t, 0, 20, EASE.out)) * 20}px)` }}>
         <Wordmark size={150} />
-        <div style={{ fontFamily: HEADING, fontWeight: 700, fontSize: 76, color: C.ink, letterSpacing: -1.5, marginTop: 40 }}>{only === undefined ? 'You’re ready to sell.' : `That’s ${CHAPTERS[only].title.toLowerCase()}.`}</div>
+        <div style={{ fontFamily: HEADING, fontWeight: 700, fontSize: 76, color: C.ink, letterSpacing: -1.5, marginTop: 40 }}>{only === undefined ? g.ready : `That’s ${CHAPTERS[only].title.toLowerCase()}.`}</div>
         <div style={{ marginTop: 50 }}>
           {lines.map((l, i) => (
             <div key={l} style={{ fontFamily: BODY, fontSize: 46, color: C.ink2, marginTop: 16, opacity: ramp(t, 16 + i * 6, 12, EASE.out) }}>{l}</div>
@@ -186,13 +186,15 @@ const Outro: React.FC<{ t: number; dur: number; only?: number }> = ({ t, dur, on
 // ------------------------------------------------------------------ main
 const INTRO_URL = 'VintAI'
 
-export const Tutorial: React.FC<TutorialProps> = ({ chapter: only, bgm = true }) => {
+export const Tutorial: React.FC<TutorialProps> = ({ guide = 'supplier', chapter: only, bgm = true }) => {
   useFontsReady()
+  const g = GUIDES[guide]
+  const CHAPTERS = g.chapters
   const frame = useCurrentFrame()
-  const segs = buildSegments(only)
+  const segs = buildSegments(g.chapters, only)
   const seg = segmentAt(segs, frame)
   const t = frame - seg.start
-  const cam = camAt(seg, frame)
+  const cam = camAt(g, seg, frame)
 
   // Caption: text and its fade between beats.
   let caption = ''
@@ -215,7 +217,7 @@ export const Tutorial: React.FC<TutorialProps> = ({ chapter: only, bgm = true })
   // Address bar: load bar when the page changes.
   let load = 0
   if (seg.kind === 'beat' && seg.prev) {
-    const a = state(lastStateOf(seg.prev)), b = state(seg.beat.state)
+    const a = state(g, lastStateOf(seg.prev)), b = state(g, seg.beat.state)
     if (!b.view && !a.view && a.url !== b.url) load = ramp(t, 0, 16, EASE.out) * 0.999
   }
 
@@ -224,8 +226,8 @@ export const Tutorial: React.FC<TutorialProps> = ({ chapter: only, bgm = true })
   let address = <AddressBar text={INTRO_URL} load={load} />
   let phoneK = 1
   if (seg.kind === 'beat') {
-    screen = <BeatScreen seg={seg} t={t} />
-    if (seg.beat.notify) over = <Notification kind={seg.beat.notify.kind} t={t - seg.beat.notify.at} hold={seg.beat.notify.hold ?? 110} />
+    screen = <BeatScreen g={g} seg={seg} t={t} />
+    if (seg.beat.notify) over = <Notification g={g} kind={seg.beat.notify.kind} t={t - seg.beat.notify.at} hold={seg.beat.notify.hold ?? 110} />
   } else if (seg.kind === 'intro') {
     const typed = Math.floor(interpolate(t, [70, 100], [0, INTRO_URL.length], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }))
     const loaded = t >= 112
@@ -233,7 +235,7 @@ export const Tutorial: React.FC<TutorialProps> = ({ chapter: only, bgm = true })
     screen = (
       <>
         <div style={{ position: 'absolute', inset: 0, background: '#F4F4F1' }} />
-        {loaded && <Page name="c1-dash" scroll={0} opacity={ramp(t, 118, 12, EASE.out)} />}
+        {loaded && <Page g={g} name={g.introState} scroll={0} opacity={ramp(t, 118, 12, EASE.out)} />}
       </>
     )
     phoneK = ramp(t, 20, 26, EASE.out)
@@ -260,18 +262,18 @@ export const Tutorial: React.FC<TutorialProps> = ({ chapter: only, bgm = true })
         </AbsoluteFill>
       )}
       {seg.kind === 'beat' && <CaptionArea chapterLabel={chapterLabel} text={caption} k={capK} tagK={1} />}
-      {seg.kind === 'beat' && <Progress chapter={only === undefined ? chapterIdx : chapterIdx} frac={frac} k={1} only={only} />}
+      {seg.kind === 'beat' && <Progress g={g} chapter={only === undefined ? chapterIdx : chapterIdx} frac={frac} k={1} only={only} />}
       {seg.kind === 'intro' && (
         <>
           <CaptionArea chapterLabel={null} text={introCap} k={introK} tagK={0} />
           <div style={{ position: 'absolute', top: 48, left: 0, right: 0, textAlign: 'center', opacity: ramp(t, 0, 14, EASE.out) }}>
             <Wordmark size={64} />
-            <span style={{ fontFamily: BODY, fontSize: 40, color: C.ink2, marginLeft: 18, fontWeight: 500 }}>Supplier guide</span>
+            <span style={{ fontFamily: BODY, fontSize: 40, color: C.ink2, marginLeft: 18, fontWeight: 500 }}>{g.label}</span>
           </div>
         </>
       )}
-      {seg.kind === 'card' && <ChapterCard chapter={seg.chapter} t={t} dur={seg.dur} />}
-      {seg.kind === 'outro' && <Outro t={t} dur={seg.dur} only={only} />}
+      {seg.kind === 'card' && <ChapterCard g={g} chapter={seg.chapter} t={t} dur={seg.dur} />}
+      {seg.kind === 'outro' && <Outro g={g} t={t} dur={seg.dur} only={only} />}
       {TUT_SFX(segs).map((s, i) => (
         <Sequence key={i} from={s.from} durationInFrames={s.dur} layout="none">
           <Audio src={staticFile(s.src)} volume={s.volume} />
@@ -282,5 +284,5 @@ export const Tutorial: React.FC<TutorialProps> = ({ chapter: only, bgm = true })
   )
 }
 
-export const tutorialDuration = (chapter?: number) => buildSegments(chapter).reduce((a, s) => a + s.dur, 0)
+export const tutorialDuration = (guide: Guide['key'], chapter?: number) => buildSegments(GUIDES[guide].chapters, chapter).reduce((a, s) => a + s.dur, 0)
 export { STATUS }
