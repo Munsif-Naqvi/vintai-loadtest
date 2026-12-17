@@ -122,7 +122,9 @@ export async function installFakeCamera(context, app) {
   await context.addInitScript(fakeCameraScript)
   await context.route(`${app}/__demo-cam/**`, async (route) => {
     let file = path.join(PHOTOS_DIR, 'camera', path.basename(new URL(route.request().url()).pathname))
-    // No bale.jpg? Show the front shot instead of an empty title card.
+    // Not a camera shot? Try a listing photo (photos/<key>.jpg). Still nothing?
+    // Show the front shot instead of an empty title card.
+    if (!fs.existsSync(file)) file = path.join(PHOTOS_DIR, path.basename(file))
     if (!fs.existsSync(file)) file = path.join(PHOTOS_DIR, 'camera', 'front.jpg')
     if (fs.existsSync(file)) await route.fulfill({ path: file, contentType: 'image/jpeg' })
     else await route.fulfill({ status: 404, body: '' })
@@ -130,7 +132,9 @@ export async function installFakeCamera(context, app) {
 }
 
 export async function showOnCamera(page, app, scene, label) {
+  // scene: a CAMERA_SCENES name, or a listing key to show that listing's photo.
+  const file = CAMERA_SCENES[scene] ?? `${scene}.jpg`
   await page
-    .evaluate(([url, text]) => window.__demoCam?.show(url, text), [`${app}/__demo-cam/${CAMERA_SCENES[scene]}`, label])
+    .evaluate(([url, text]) => window.__demoCam?.show(url, text), [`${app}/__demo-cam/${file}`, label])
     .catch(() => {})
 }

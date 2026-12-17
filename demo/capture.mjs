@@ -181,6 +181,7 @@ try {
   // Something is on screen before any buyer arrives, so the Live page and the
   // watch page are never empty.
   log(`Supplier: presenting ${openerListing.title}`)
+  await showOnCamera(S, APP, openerListing.key, openerListing.title)
   await presentListing(openerListing)
   await shot(S, '08-supplier-live', 'supplier', 'Broadcasting, first bale on screen', {
     video: S.locator('video'),
@@ -206,6 +207,7 @@ try {
 
   // Switch to the hero listing ------------------------------------------------
   log('Supplier: switching to the hero bale')
+  await showOnCamera(S, APP, 'bale', heroListing.title)
   await presentListing(heroListing)
   await shot(S, '11-supplier-presenting', 'supplier', 'Presenting the hero bale', {
     video: S.locator('video'),
@@ -248,9 +250,18 @@ try {
     await shot(S, '15-supplier-grading-result', 'supplier', 'Grading result', {
       result: S.getByText(/Observed: Grade|Uncertain result/).locator('xpath=ancestor::div[2]'),
     })
-    await sleep(2000)
+    // The result reaches buyers through the live room; reload once if it's late.
+    const observed = B.getByText('Observed', { exact: true }).first()
+    if (!(await observed.isVisible({ timeout: 15000 }).catch(() => false))) {
+      log('  (grade not on the buyer page yet, reloading)')
+      await B.reload()
+      await waitForVideoPlaying(B, 20000).catch(() => {})
+      await observed.waitFor({ timeout: 15000 }).catch(() => log('  ⚠ buyer page never showed the grade'))
+    }
+    await sleep(1500)
     await shot(B, '16-buyer-grading-result', 'buyer', 'Buyers see the verified grade', {
-      result: B.getByText('Observed').locator('xpath=ancestor::div[2]'),
+      result: B.getByText('Observed', { exact: true }).locator('xpath=ancestor::div[3]'),
+      video: B.locator('video'),
       item: heroText(B),
     })
     await S.getByRole('button', { name: 'Done' }).click()

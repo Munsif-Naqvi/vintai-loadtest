@@ -54,7 +54,7 @@ export const INTRO = 34
 function TitleMorph({ kicker, text, dark, live }: { kicker?: string; text: string; dark: boolean; live: boolean }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const enter = spring({ frame: frame - 2, fps, config: { damping: 18, stiffness: 110 } })
+  const enter = spring({ frame, fps, config: { damping: 18, stiffness: 140 } })
   const move = spring({ frame: frame - (INTRO - 12), fps, config: { damping: 22, stiffness: 90 } })
   const scale = interpolate(move, [0, 1], [1.75, 1])
   const y = interpolate(move, [0, 1], [400, 44])
@@ -70,7 +70,7 @@ function TitleMorph({ kicker, text, dark, live }: { kicker?: string; text: strin
         </div>
         <div style={{ fontFamily: HEADING, fontWeight: 800, fontSize: 64, lineHeight: 1.05, letterSpacing: '-0.03em', color: dark ? C.white : C.ink }}>
           {words.map((w, i) => {
-            const p = spring({ frame: frame - 4 - i * 3, fps, config: { damping: 16, stiffness: 120 } })
+            const p = spring({ frame: frame - i * 2, fps, config: { damping: 16, stiffness: 160 } })
             return (
               <span key={i} style={{ display: 'inline-block', marginRight: '0.25em', opacity: p, transform: `translateY(${(1 - p) * 30}px)` }}>
                 {w}
@@ -92,8 +92,8 @@ export function BrowserScene({ duration, kicker, text, pane, live = false, dark 
     <AbsoluteFill>
       <Backdrop dark={dark} />
       <TitleMorph kicker={kicker} text={text} dark={dark} live={live} />
-      <Sequence from={INTRO - 6} layout="none">
-        <BrowserBody pane={pane} duration={inner + 6} />
+      <Sequence from={INTRO - 3} layout="none">
+        <BrowserBody pane={pane} duration={inner + 3} />
       </Sequence>
     </AbsoluteFill>
   )
@@ -122,8 +122,8 @@ export function SplitScene({ duration, kicker, text, left, right, live = false, 
     <AbsoluteFill>
       <Backdrop dark={dark} />
       <TitleMorph kicker={kicker} text={text} dark={dark} live={live} />
-      <Sequence from={INTRO - 6} layout="none">
-        <SplitBody left={left} right={right} duration={duration - INTRO + 6} />
+      <Sequence from={INTRO - 3} layout="none">
+        <SplitBody left={left} right={right} duration={duration - INTRO + 3} />
       </Sequence>
     </AbsoluteFill>
   )
@@ -155,7 +155,7 @@ function SplitBody({ left, right, duration }: { left: Pane; right: Pane; duratio
 export function ChapterScene({ kicker, text, live = false }: { duration: number; kicker?: string; text: string; live?: boolean }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const p = spring({ frame: frame - 2, fps, config: { damping: 14 } })
+  const p = spring({ frame, fps, config: { damping: 14, stiffness: 160 } })
   const words = text.split(' ')
   return (
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
@@ -169,7 +169,7 @@ export function ChapterScene({ kicker, text, live = false }: { duration: number;
         {kicker && <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: 30, letterSpacing: '0.18em', textTransform: 'uppercase', color: C.amber, opacity: p, marginBottom: 18 }}>{kicker}</div>}
         <div style={{ fontFamily: HEADING, fontWeight: 800, fontSize: 132, lineHeight: 1, letterSpacing: '-0.04em', color: C.white, maxWidth: 1600 }}>
           {words.map((w, i) => {
-            const q = spring({ frame: frame - 6 - i * 4, fps, config: { damping: 16, stiffness: 120 } })
+            const q = spring({ frame: frame - i * 3, fps, config: { damping: 16, stiffness: 160 } })
             return (
               <span key={i} style={{ display: 'inline-block', marginRight: '0.24em', opacity: q, transform: `translateY(${(1 - q) * 50}px)` }}>
                 {w}
@@ -222,7 +222,7 @@ export function FeaturesScene() {
       </div>
       <div style={{ position: 'absolute', left: 120, right: 120, top: 400, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 32 }}>
         {FEATURES.map((f, i) => (
-          <Appear key={f.title} delay={14 + i * 8} y={60}>
+          <Appear key={f.title} delay={6 + i * 5} y={60}>
             <div style={{ height: 380, borderRadius: 26, padding: 40, background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.14)', display: 'flex', flexDirection: 'column', gap: 20 }}>
               <div style={{ fontSize: 64 }}>{f.icon}</div>
               <div style={{ fontFamily: HEADING, fontWeight: 700, fontSize: 40, color: C.white }}>{f.title}</div>
