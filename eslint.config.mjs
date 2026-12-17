@@ -28,6 +28,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Wrangler's local build output for the live-rooms Worker.
     "live-rooms/.wrangler/**",
+    // Vendored Claude Code skills (third-party code).
+    ".claude/**",
   ]),
 ]);
 
