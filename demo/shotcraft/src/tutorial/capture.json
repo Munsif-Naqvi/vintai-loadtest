@@ -1,0 +1,1251 @@
+{
+ "viewport": {
+  "w": 390,
+  "h": 740
+ },
+ "dsf": 3,
+ "states": {
+  "c1-dash": {
+   "url": "/supplier",
+   "header": 57,
+   "marks": {
+    "menu": {
+     "x": 338,
+     "y": 6,
+     "w": 44,
+     "h": 44
+    }
+   },
+   "h": 1628,
+   "tiles": [
+    {
+     "file": "c1-dash-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c1-dash-1.jpg",
+     "y": 1300,
+     "h": 328
+    }
+   ]
+  },
+  "c1-menu": {
+   "url": "/supplier",
+   "header": 57,
+   "marks": {
+    "listings": {
+     "x": 8,
+     "y": 112,
+     "w": 374,
+     "h": 48
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "c1-menu.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "c1-listings": {
+   "url": "/supplier/listings",
+   "header": 57,
+   "marks": {
+    "new": {
+     "x": 16,
+     "y": 153,
+     "w": 111,
+     "h": 40
+    },
+    "tabs": {
+     "x": 0,
+     "y": 217,
+     "w": 390,
+     "h": 48
+    }
+   },
+   "h": 1374,
+   "tiles": [
+    {
+     "file": "c1-listings-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c1-listings-1.jpg",
+     "y": 1300,
+     "h": 74
+    }
+   ]
+  },
+  "c1-new": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {
+    "title": {
+     "x": 37,
+     "y": 234,
+     "w": 316,
+     "h": 52
+    },
+    "brand": {
+     "x": 37,
+     "y": 302,
+     "w": 316,
+     "h": 90
+    },
+    "category": {
+     "x": 37,
+     "y": 404,
+     "w": 316,
+     "h": 52
+    },
+    "pieces": {
+     "x": 37,
+     "y": 472,
+     "w": 316,
+     "h": 52
+    },
+    "bales": {
+     "x": 37,
+     "y": 536,
+     "w": 316,
+     "h": 52
+    },
+    "price": {
+     "x": 37,
+     "y": 604,
+     "w": 316,
+     "h": 52
+    },
+    "grade": {
+     "x": 37,
+     "y": 668,
+     "w": 316,
+     "h": 52
+    },
+    "description": {
+     "x": 37,
+     "y": 736,
+     "w": 316,
+     "h": 134
+    },
+    "draft": {
+     "x": 37,
+     "y": 886,
+     "w": 152,
+     "h": 40
+    },
+    "publish": {
+     "x": 201,
+     "y": 886,
+     "w": 152,
+     "h": 40
+    }
+   },
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-new-title": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {},
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-title-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-new-brand": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {},
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-brand-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-new-category": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {},
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-category-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-new-pieces": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {},
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-pieces-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-new-bales": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {},
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-bales-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-new-price": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {},
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-price-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-new-grade": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {},
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-grade-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-new-description": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {
+    "draft": {
+     "x": 37,
+     "y": 886,
+     "w": 152,
+     "h": 40
+    },
+    "publish": {
+     "x": 201,
+     "y": 886,
+     "w": 152,
+     "h": 40
+    }
+   },
+   "h": 1291,
+   "tiles": [
+    {
+     "file": "c1-new-description-0.jpg",
+     "y": 0,
+     "h": 1291
+    }
+   ]
+  },
+  "c1-published": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {
+    "status": {
+     "x": 37,
+     "y": 230,
+     "w": 316,
+     "h": 20
+    },
+    "photos": {
+     "x": 16,
+     "y": 283,
+     "w": 358,
+     "h": 626
+    }
+   },
+   "h": 1309,
+   "tiles": [
+    {
+     "file": "c1-published-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c1-published-1.jpg",
+     "y": 1300,
+     "h": 9
+    }
+   ]
+  },
+  "c1-photos": {
+   "url": "/supplier/listings/new",
+   "header": 57,
+   "marks": {
+    "photos": {
+     "x": 16,
+     "y": 283,
+     "w": 358,
+     "h": 530
+    },
+    "done": {
+     "x": 16,
+     "y": 829,
+     "w": 164,
+     "h": 40
+    }
+   },
+   "h": 1213,
+   "tiles": [
+    {
+     "file": "c1-photos-0.jpg",
+     "y": 0,
+     "h": 1213
+    }
+   ]
+  },
+  "c1-listings2": {
+   "url": "/supplier/listings",
+   "header": 57,
+   "marks": {
+    "row": {
+     "x": 17,
+     "y": 445,
+     "w": 356,
+     "h": 117
+    },
+    "edit": {
+     "x": 254,
+     "y": 525,
+     "w": 23,
+     "h": 16
+    },
+    "search": {
+     "x": 33,
+     "y": 282,
+     "w": 242,
+     "h": 40
+    }
+   },
+   "h": 1491,
+   "tiles": [
+    {
+     "file": "c1-listings2-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c1-listings2-1.jpg",
+     "y": 1300,
+     "h": 191
+    }
+   ]
+  },
+  "c1-edit": {
+   "url": "/supplier/listings/e6e4c47c-1a5f-4ed1-a82e-485e01e90ddf/edit",
+   "header": 57,
+   "marks": {
+    "title": {
+     "x": 37,
+     "y": 214,
+     "w": 316,
+     "h": 52
+    },
+    "save": {
+     "x": 37,
+     "y": 866,
+     "w": 127,
+     "h": 40
+    },
+    "lifecycle": {
+     "x": 16,
+     "y": 943,
+     "w": 358,
+     "h": 122
+    },
+    "photos": {
+     "x": 37,
+     "y": 1154,
+     "w": 316,
+     "h": 198
+    }
+   },
+   "h": 1923,
+   "tiles": [
+    {
+     "file": "c1-edit-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c1-edit-1.jpg",
+     "y": 1300,
+     "h": 623
+    }
+   ]
+  },
+  "c2-menu": {
+   "url": "/supplier/listings/e6e4c47c-1a5f-4ed1-a82e-485e01e90ddf/edit",
+   "header": 57,
+   "marks": {
+    "live": {
+     "x": 8,
+     "y": 160,
+     "w": 374,
+     "h": 48
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "c2-menu.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "c2-sessions": {
+   "url": "/supplier/live-sessions",
+   "header": 57,
+   "marks": {
+    "schedule": {
+     "x": 16,
+     "y": 153,
+     "w": 150,
+     "h": 40
+    },
+    "golive": {
+     "x": 37,
+     "y": 238,
+     "w": 316,
+     "h": 104
+    },
+    "tabs": {
+     "x": 16,
+     "y": 387,
+     "w": 358,
+     "h": 42
+    }
+   },
+   "h": 1035,
+   "tiles": [
+    {
+     "file": "c2-sessions-0.jpg",
+     "y": 0,
+     "h": 1035
+    }
+   ]
+  },
+  "c2-schedule": {
+   "url": "/supplier/live-sessions/new",
+   "header": 57,
+   "marks": {
+    "title": {
+     "x": 37,
+     "y": 214,
+     "w": 316,
+     "h": 52
+    },
+    "start": {
+     "x": 37,
+     "y": 282,
+     "w": 316,
+     "h": 74
+    }
+   },
+   "h": 777,
+   "tiles": [
+    {
+     "file": "c2-schedule-0.jpg",
+     "y": 0,
+     "h": 777
+    }
+   ]
+  },
+  "c2-schedule-filled": {
+   "url": "/supplier/live-sessions/new",
+   "header": 57,
+   "marks": {
+    "create": {
+     "x": 37,
+     "y": 372,
+     "w": 316,
+     "h": 40
+    }
+   },
+   "h": 777,
+   "tiles": [
+    {
+     "file": "c2-schedule-filled-0.jpg",
+     "y": 0,
+     "h": 777
+    }
+   ]
+  },
+  "c2-scheduled": {
+   "url": "/supplier/live-sessions",
+   "header": 57,
+   "marks": {},
+   "h": 1087,
+   "tiles": [
+    {
+     "file": "c2-scheduled-0.jpg",
+     "y": 0,
+     "h": 1087
+    }
+   ]
+  },
+  "c2-golive-typed": {
+   "url": "/supplier/live-sessions",
+   "header": 57,
+   "marks": {
+    "golive": {
+     "x": 37,
+     "y": 302,
+     "w": 316,
+     "h": 40
+    },
+    "field": {
+     "x": 37,
+     "y": 238,
+     "w": 316,
+     "h": 104
+    }
+   },
+   "h": 1087,
+   "tiles": [
+    {
+     "file": "c2-golive-typed-0.jpg",
+     "y": 0,
+     "h": 1087
+    }
+   ]
+  },
+  "c2-sessions-live": {
+   "url": "/supplier/live-sessions",
+   "header": 57,
+   "marks": {
+    "open": {
+     "x": 25,
+     "y": 448,
+     "w": 340,
+     "h": 64
+    }
+   },
+   "h": 955,
+   "tiles": [
+    {
+     "file": "c2-sessions-live-0.jpg",
+     "y": 0,
+     "h": 955
+    }
+   ]
+  },
+  "c2-present": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "enable": {
+     "x": 128,
+     "y": 464,
+     "w": 134,
+     "h": 40
+    },
+    "notice": {
+     "x": 16,
+     "y": 145,
+     "w": 358,
+     "h": 1685
+    }
+   },
+   "h": 2174,
+   "tiles": [
+    {
+     "file": "c2-present-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-present-1.jpg",
+     "y": 1300,
+     "h": 874
+    }
+   ]
+  },
+  "c2-camera": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "start": {
+     "x": 223,
+     "y": 676,
+     "w": 139,
+     "h": 32
+    },
+    "camera": {
+     "x": 28,
+     "y": 674,
+     "w": 143,
+     "h": 36
+    },
+    "mic": {
+     "x": 179,
+     "y": 674,
+     "w": 36,
+     "h": 36
+    }
+   },
+   "h": 2174,
+   "tiles": [
+    {
+     "file": "c2-camera-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-camera-1.jpg",
+     "y": 1300,
+     "h": 874
+    }
+   ]
+  },
+  "c2-live": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "badge": {
+     "x": 28,
+     "y": 199,
+     "w": 105,
+     "h": 20
+    },
+    "watching": {
+     "x": 280,
+     "y": 202,
+     "w": 82,
+     "h": 18
+    },
+    "status": {
+     "x": 16,
+     "y": 670,
+     "w": 186,
+     "h": 32
+    },
+    "end": {
+     "x": 346,
+     "y": 145,
+     "w": 28,
+     "h": 28
+    },
+    "upcoming": {
+     "x": 16,
+     "y": 1320,
+     "w": 358,
+     "h": 450
+    },
+    "add": {
+     "x": 293,
+     "y": 1422,
+     "w": 51,
+     "h": 32
+    }
+   },
+   "h": 2114,
+   "tiles": [
+    {
+     "file": "c2-live-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-live-1.jpg",
+     "y": 1300,
+     "h": 814
+    }
+   ]
+  },
+  "c2-upcoming": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "upcoming": {
+     "x": 16,
+     "y": 1320,
+     "w": 358,
+     "h": 458
+    },
+    "switch": {
+     "x": 16,
+     "y": 926,
+     "w": 358,
+     "h": 385
+    },
+    "present": {
+     "x": 284,
+     "y": 980,
+     "w": 73,
+     "h": 32
+    }
+   },
+   "h": 2122,
+   "tiles": [
+    {
+     "file": "c2-upcoming-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-upcoming-1.jpg",
+     "y": 1300,
+     "h": 822
+    }
+   ]
+  },
+  "c2-presenting": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "current": {
+     "x": 16,
+     "y": 832,
+     "w": 358,
+     "h": 93
+    },
+    "grade": {
+     "x": 31,
+     "y": 767,
+     "w": 328,
+     "h": 40
+    },
+    "gradePanel": {
+     "x": 16,
+     "y": 714,
+     "w": 358,
+     "h": 108
+    }
+   },
+   "h": 2152,
+   "tiles": [
+    {
+     "file": "c2-presenting-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-presenting-1.jpg",
+     "y": 1300,
+     "h": 852
+    }
+   ]
+  },
+  "c2-shot1": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "capture": {
+     "x": 31,
+     "y": 817,
+     "w": 328,
+     "h": 40
+    },
+    "panel": {
+     "x": 16,
+     "y": 714,
+     "w": 358,
+     "h": 158
+    }
+   },
+   "h": 2202,
+   "tiles": [
+    {
+     "file": "c2-shot1-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-shot1-1.jpg",
+     "y": 1300,
+     "h": 902
+    }
+   ]
+  },
+  "c2-shot2": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "capture": {
+     "x": 31,
+     "y": 833,
+     "w": 328,
+     "h": 40
+    },
+    "panel": {
+     "x": 16,
+     "y": 714,
+     "w": 358,
+     "h": 174
+    }
+   },
+   "h": 2218,
+   "tiles": [
+    {
+     "file": "c2-shot2-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-shot2-1.jpg",
+     "y": 1300,
+     "h": 918
+    }
+   ]
+  },
+  "c2-shot3": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "capture": {
+     "x": 31,
+     "y": 817,
+     "w": 328,
+     "h": 40
+    },
+    "panel": {
+     "x": 16,
+     "y": 714,
+     "w": 358,
+     "h": 158
+    }
+   },
+   "h": 2202,
+   "tiles": [
+    {
+     "file": "c2-shot3-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-shot3-1.jpg",
+     "y": 1300,
+     "h": 902
+    }
+   ]
+  },
+  "c2-analysis": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "analyse": {
+     "x": 31,
+     "y": 817,
+     "w": 328,
+     "h": 40
+    },
+    "panel": {
+     "x": 16,
+     "y": 714,
+     "w": 358,
+     "h": 158
+    }
+   },
+   "h": 2202,
+   "tiles": [
+    {
+     "file": "c2-analysis-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-analysis-1.jpg",
+     "y": 1300,
+     "h": 902
+    }
+   ]
+  },
+  "c2-analyzing": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {},
+   "view": true,
+   "scrollY": 626,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "c2-analyzing.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "c2-result": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {
+    "panel": {
+     "x": 16,
+     "y": 714,
+     "w": 358,
+     "h": 300
+    },
+    "grade": {
+     "x": 31,
+     "y": 729,
+     "w": 328,
+     "h": 36
+    },
+    "visible": {
+     "x": 31,
+     "y": 775,
+     "w": 328,
+     "h": 88
+    }
+   },
+   "h": 2344,
+   "tiles": [
+    {
+     "file": "c2-result-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c2-result-1.jpg",
+     "y": 1300,
+     "h": 1044
+    }
+   ]
+  },
+  "c2-ended": {
+   "url": "/supplier/live-sessions/cc10039f-42d9-4b08-92d2-851f7a47177c/present",
+   "header": 57,
+   "marks": {},
+   "h": 740,
+   "tiles": [
+    {
+     "file": "c2-ended-0.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "c3-dash": {
+   "url": "/supplier",
+   "header": 57,
+   "marks": {
+    "ship": {
+     "x": 16,
+     "y": 331,
+     "w": 358,
+     "h": 158
+    },
+    "stats": {
+     "x": 16,
+     "y": 521,
+     "w": 358,
+     "h": 191
+    },
+    "upcoming": {
+     "x": 16,
+     "y": 744,
+     "w": 358,
+     "h": 28
+    },
+    "recent": {
+     "x": 16,
+     "y": 878,
+     "w": 358,
+     "h": 28
+    },
+    "menu": {
+     "x": 338,
+     "y": 6,
+     "w": 44,
+     "h": 44
+    }
+   },
+   "h": 1628,
+   "tiles": [
+    {
+     "file": "c3-dash-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c3-dash-1.jpg",
+     "y": 1300,
+     "h": 328
+    }
+   ]
+  },
+  "c3-menu": {
+   "url": "/supplier",
+   "header": 57,
+   "marks": {
+    "orders": {
+     "x": 8,
+     "y": 208,
+     "w": 374,
+     "h": 48
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "c3-menu.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "c3-orders": {
+   "url": "/supplier/orders",
+   "header": 57,
+   "marks": {
+    "awaiting": {
+     "x": 69,
+     "y": 161,
+     "w": 154,
+     "h": 30
+    }
+   },
+   "h": 1284,
+   "tiles": [
+    {
+     "file": "c3-orders-0.jpg",
+     "y": 0,
+     "h": 1284
+    }
+   ]
+  },
+  "c3-awaiting": {
+   "url": "/supplier/orders",
+   "header": 57,
+   "marks": {
+    "order": {
+     "x": 17,
+     "y": 246,
+     "w": 356,
+     "h": 121
+    },
+    "link": {
+     "x": 85,
+     "y": 258,
+     "w": 272,
+     "h": 52
+    }
+   },
+   "h": 832,
+   "tiles": [
+    {
+     "file": "c3-awaiting-0.jpg",
+     "y": 0,
+     "h": 832
+    }
+   ]
+  },
+  "c3-order": {
+   "url": "/supplier/orders/de6b6eca-4e87-4dc8-b929-aa3d5cdad8ea",
+   "header": 57,
+   "marks": {
+    "ship": {
+     "x": 37,
+     "y": 1195,
+     "w": 316,
+     "h": 40
+    },
+    "status": {
+     "x": 16,
+     "y": 548,
+     "w": 358,
+     "h": 286
+    },
+    "shipto": {
+     "x": 16,
+     "y": 850,
+     "w": 358,
+     "h": 232
+    },
+    "shipping": {
+     "x": 16,
+     "y": 1098,
+     "w": 358,
+     "h": 158
+    }
+   },
+   "h": 1600,
+   "tiles": [
+    {
+     "file": "c3-order-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c3-order-1.jpg",
+     "y": 1300,
+     "h": 300
+    }
+   ]
+  },
+  "c3-confirm": {
+   "url": "/supplier/orders/de6b6eca-4e87-4dc8-b929-aa3d5cdad8ea",
+   "header": 57,
+   "marks": {
+    "confirm": {
+     "x": 51,
+     "y": 1163,
+     "w": 88,
+     "h": 40
+    }
+   },
+   "view": true,
+   "scrollY": 775,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "c3-confirm.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "c3-shipped": {
+   "url": "/supplier/orders/de6b6eca-4e87-4dc8-b929-aa3d5cdad8ea",
+   "header": 57,
+   "marks": {
+    "shipped": {
+     "x": 77,
+     "y": 729,
+     "w": 54,
+     "h": 24
+    },
+    "status": {
+     "x": 16,
+     "y": 548,
+     "w": 358,
+     "h": 286
+    },
+    "account": {
+     "x": 290,
+     "y": 8,
+     "w": 40,
+     "h": 40
+    }
+   },
+   "h": 1516,
+   "tiles": [
+    {
+     "file": "c3-shipped-0.jpg",
+     "y": 0,
+     "h": 1300
+    },
+    {
+     "file": "c3-shipped-1.jpg",
+     "y": 1300,
+     "h": 216
+    }
+   ]
+  },
+  "c3-account": {
+   "url": "/supplier/orders/de6b6eca-4e87-4dc8-b929-aa3d5cdad8ea",
+   "header": 57,
+   "marks": {
+    "settings": {
+     "x": 107,
+     "y": 118,
+     "w": 222,
+     "h": 40
+    }
+   },
+   "view": true,
+   "scrollY": 0,
+   "h": 740,
+   "tiles": [
+    {
+     "file": "c3-account.jpg",
+     "y": 0,
+     "h": 740
+    }
+   ]
+  },
+  "c3-settings": {
+   "url": "/settings",
+   "header": 57,
+   "marks": {
+    "account": {
+     "x": 16,
+     "y": 149,
+     "w": 358,
+     "h": 20
+    },
+    "name": {
+     "x": 16,
+     "y": 181,
+     "w": 358,
+     "h": 14
+    },
+    "avatar": {
+     "x": 16,
+     "y": 344,
+     "w": 358,
+     "h": 20
+    },
+    "upload": {
+     "x": 96,
+     "y": 392,
+     "w": 109,
+     "h": 32
+    },
+    "password": {
+     "x": 16,
+     "y": 525,
+     "w": 358,
+     "h": 20
+    },
+    "current": {
+     "x": 16,
+     "y": 557,
+     "w": 358,
+     "h": 14
+    }
+   },
+   "h": 1133,
+   "tiles": [
+    {
+     "file": "c3-settings-0.jpg",
+     "y": 0,
+     "h": 1133
+    }
+   ]
+  }
+ }
+}

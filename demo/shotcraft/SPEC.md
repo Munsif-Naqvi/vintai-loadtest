@@ -132,3 +132,69 @@ Total 1150 frames (38.3 s). Captions, SFX and the workbench manifest are all der
 - Picked from metadata (source match, ratings, measured peak/RMS); not auditioned by ear.
 - Two masters: `npm run render` (with BGM) and `npm run render:nobgm` (SFX only).
 
+
+---
+
+# Supplier tutorial: mobile browser
+
+A calm walkthrough for new suppliers: what each screen is for and how to get
+around. It is not a promo. It is 1080×1920 at 30 fps, about 3 min 54 s, with
+captions only (no voiceover).
+
+Agreed with the client:
+
+- **Mobile browser, not an app.** The intro says "No app to install. Open
+  VintAI in your phone's browser." and that an app is on its way. The phone
+  shows a generic mobile browser: a status bar, an address bar with a neutral
+  "VintAI" placeholder (no real domain), and a browser toolbar.
+- **Scope.** Listings, Going live, Orders & settings. Sign-up and approval are
+  out of scope.
+- **Emails.** These appear only as notifications dropping in from the top of
+  the screen: a new order (VNT-1006) while the supplier is on air, and the
+  shipped update. A caption says every stage (placed, shipped, completed)
+  emails both the supplier and the buyer.
+- **No real camera.** The supplier's camera is a canvas showing jacket photos
+  (`scripts/fake-media.js`).
+- **Deliverables.** The full film, plus one cut per chapter:
+  `SupplierMobile-ch1..3` (chapter card, beats, closing card).
+- **Re-capture later.** Once the real mobile screens are built, re-run the
+  capture. The beats, captions and timing stay as they are.
+
+## How it is made
+
+1. `demo/shotcraft/stage/tutorial-state.mjs` resets the local demo data. Northern Rag Co. ends up
+   with no sessions, its seeded listings, and orders VNT-1001 to VNT-1005.
+2. `scripts/capture-tutorial.mjs` drives the real app at 390×740 (3x) as
+   Northern Rag Co. Every step is captured as page tiles plus the boxes of what
+   gets tapped, in `src/tutorial/capture.json` and `public/tut/`. Locally there
+   is no Cloudflare or OpenAI, so three server answers are stood in for:
+   - Go Live Now: the session row is inserted directly.
+   - The broadcast connection: faked, so the app reaches its own
+     "Broadcasting" state.
+   - The AI grade: the same result the promo shows.
+
+   Everything else is the real app. That includes creating the listing,
+   uploading photos, scheduling, presenting, the three grading captures, and
+   marking the order shipped. Re-run it with `ONLY_CH3=1` to redo only
+   chapter 3.
+3. The beats are in `src/tutorial/script.ts`: state, caption, focus, tap,
+   zoom, swap and notify. `src/tutorial/engine.ts` turns them into scroll and
+   camera moves. `Phone.tsx` draws the phone and browser, and `Tutorial.tsx`
+   draws the rest: captions, focus dimming, the tap ripple, notifications,
+   chapter cards, progress and the outro.
+
+## Sound
+
+All sound is CC0 from Freesound (credits are in `public/audio/sfx/FREESOUND-CREDITS.md`):
+
+- a soft click on every tap (fs-528561);
+- a chime when an email notification lands (fs-380482);
+- "Calm background Music" by Bertsz (fs-671900) at a low level, laid end to
+  end every 98 s.
+
+The `bgm: false` prop renders a version without music.
+
+```bash
+npx remotion render src/index.ts SupplierMobile out/vintai-supplier-mobile.mp4
+npx remotion render src/index.ts SupplierMobile-ch1 out/vintai-supplier-mobile-ch1.mp4
+```

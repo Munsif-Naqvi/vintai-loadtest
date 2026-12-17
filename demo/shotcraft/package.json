@@ -5,7 +5,10 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts VintaiPromo out/vintai-promo.mp4",
-    "render:nobgm": "remotion render src/index.ts VintaiPromo out/vintai-promo-nobgm.mp4 --props=props-nobgm.json"
+    "render:nobgm": "remotion render src/index.ts VintaiPromo out/vintai-promo-nobgm.mp4 --props=props-nobgm.json",
+    "render:tutorial": "remotion render src/index.ts SupplierMobile out/vintai-supplier-mobile.mp4",
+    "render:tutorial:nobgm": "remotion render src/index.ts SupplierMobile out/vintai-supplier-mobile-nobgm.mp4 --props=props-nobgm.json",
+    "capture:tutorial": "node scripts/capture-tutorial.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.484",
