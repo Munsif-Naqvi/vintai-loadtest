@@ -51,7 +51,7 @@ export const LiveWatch: React.FC = () => {
           <div
             style={{
               position: 'absolute', right: 12, top: 15, height: 18, padding: '0 7px', borderRadius: 9, display: 'flex', alignItems: 'center',
-              background: 'rgba(40,40,40,0.72)', color: '#fff', fontFamily: MONO, fontSize: 11, fontWeight: 500,
+              background: '#4B4B4B', color: '#fff', fontFamily: MONO, fontSize: 11, fontWeight: 500,
               transform: `scale(${bump})`, transformOrigin: 'right center',
             }}
           >
