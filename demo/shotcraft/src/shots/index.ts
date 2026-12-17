@@ -2,8 +2,15 @@ import type React from 'react'
 import type { ShotKey } from '../timeline'
 import { BrandOpen } from './BrandOpen'
 import { HeroBale } from './HeroBale'
+import { DeckDeal } from './DeckDeal'
+import { LiveWatch } from './LiveWatch'
+import { TitleBuy, TitleLive } from './TitleCard'
 
 export const SHOT_COMPONENTS: Partial<Record<ShotKey, React.FC>> = {
   open: BrandOpen,
   hero: HeroBale,
+  deal: DeckDeal,
+  title1: TitleLive,
+  live: LiveWatch,
+  title2: TitleBuy,
 }
