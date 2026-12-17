@@ -35,7 +35,7 @@ export function storyboard(m: Manifest): Scene[] {
   scenes.push({ key: 'intro', duration: s(2.8), render: () => <IntroScene /> })
   add([buyerItem], {
     key: 'teaser',
-    duration: s(2),
+    duration: s(3.5),
     enter: 'cut',
     render: (d) => <TeaserScene duration={d} shot={buyerItem!} from={stream(buyerItem!)} to={(() => { const v = stream(buyerItem!); return around(buyerItem!, v.x + v.w / 2, v.y + (v.w * 9) / 32, v.w * 0.92) })()} />,
   })
@@ -64,12 +64,13 @@ export function storyboard(m: Manifest): Scene[] {
     duration: s(3.8),
     render: (d) => {
       const shot = (supListings ?? supDash)!
-      return <BrowserScene duration={d} kicker="For suppliers" text="Manage every bale in one place." pane={{ shot, url: '/supplier/listings', views: [whole(shot), shot.boxes.hero ? focus(shot, 'hero', { minW: 1000, pad: 1.4 }) : down(shot, 200)] }} />
+      // Zoom stays wide enough to keep the status and action columns in frame.
+      return <BrowserScene duration={d} kicker="For suppliers" text="Manage every bale in one place." pane={{ shot, url: '/supplier/listings', views: [whole(shot), shot.boxes.hero ? around(shot, shot.page.w / 2, shot.boxes.hero.y, 1140) : down(shot, 200)] }} />
     },
   })
 
   // Live selling --------------------------------------------------------------
-  scenes.push({ key: 'live-chapter', duration: s(1.8), enter: 'cut', render: (d) => <ChapterScene duration={d} live text="Then go live." /> })
+  scenes.push({ key: 'live-chapter', duration: s(1.5), enter: 'cut', render: (d) => <ChapterScene duration={d} live text="Then go live." /> })
 
   // Click Go Live, and the broadcast is running.
   add([goLive, supLive], {
@@ -120,45 +121,47 @@ export function storyboard(m: Manifest): Scene[] {
       ),
     })
   }
+  // The supplier captures the frames and the result comes back; buyers see the
+  // grade arrive on their own screen a beat later.
+  const gradeCapture = by('13')
   add([supResult, gradeStart ?? buyerResult], {
     key: 'grade',
-    duration: s(6),
+    duration: s(6.5),
     render: (d) => {
       const r = supResult!.boxes.result
-      const buyer = (buyerResult ?? gradeStart)!
-      return (
-        <SplitScene dark live duration={d} kicker="AI grade check" text="AI checks the grade, live on camera." left={{ shot: supResult!, url: '/present', views: [stream(supResult!), r ? around(supResult!, r.x + r.w / 2 - 120, r.y + 170, 760) : stream(supResult!)], highlight: 'result' }} right={{ shot: buyer, url: '/live/…/watch', views: [stream(buyer), buyer.boxes.result ? focus(buyer, 'result', { minW: 760, pad: 1.6 }) : stream(buyer)] }} />
-      )
+      const resultView = r ? around(supResult!, r.x + r.w / 2 - 120, r.y + 170, 760) : stream(supResult!)
+      const before = gradeStart ?? buyerResult!
+      const after = buyerResult && buyerResult !== before ? buyerResult : undefined
+      const left = gradeCapture?.boxes.panel
+        ? { shot: gradeCapture, url: '/present', views: [stream(gradeCapture)], click: 'panel', after: { shot: supResult!, view: resultView, highlight: 'result' } }
+        : { shot: supResult!, url: '/present', views: [stream(supResult!), resultView], highlight: 'result' }
+      const right = { shot: before, url: '/live/…/watch', views: [stream(before)], after: after ? { shot: after, highlight: after.boxes.result ? 'result' : undefined, lag: 16 } : undefined }
+      return <SplitScene dark live duration={d} kicker="AI grade check" text="AI checks the grade, live on camera." left={left} right={right} />
     },
   })
-  // Buy Now opens checkout.
-  add([buyerItem, checkout], {
+  // Buy Now, and the stock drops for everyone in the room. (The after shot is
+  // the same room once the purchase has gone through.)
+  add([buyerItem], {
     key: 'buy',
     duration: s(4.5),
     render: (d) => (
-      <BrowserScene dark live duration={d} kicker="Buy Now" text="Fixed price. No bidding." pane={{ shot: buyerItem!, url: '/live/…/watch', views: [stream(buyerItem!)], click: 'buy', after: { shot: checkout!, start: whole(checkout!), view: whole(checkout!) } }} />
+      <BrowserScene dark live duration={d} kicker="Buy Now" text="Fixed price. No bidding." pane={{ shot: buyerItem!, url: '/live/…/watch', views: [stream(buyerItem!)], click: 'buy', after: stockAfter ? { shot: stockAfter, view: focus(stockAfter, 'stock', { minW: 820, pad: 3 }), highlight: 'stock', lag: 4 } : undefined }} />
     ),
   })
 
   // Checkout and orders -------------------------------------------------------
   add([checkout, confirmed], {
     key: 'checkout',
-    duration: s(4),
+    duration: s(3.5),
     enter: 'cut',
     render: (d) => (
-      <BrowserScene duration={d} kicker="Checkout" text="Checkout in seconds." pane={{ shot: checkout!, url: '/checkout', views: [focus(checkout!, 'next', { minW: 1000, pad: 1.4 })], click: 'next', after: { shot: confirmed!, start: whole(confirmed!), view: focus(confirmed!, 'confirmed', { minW: 1000, pad: 2.6 }), highlight: 'confirmed' } }} />
-    ),
-  })
-  add([buyerItem, stockAfter], {
-    key: 'stock',
-    duration: s(3.8),
-    render: (d) => (
-      <BrowserScene dark live duration={d} kicker="Live stock" text="Stock updates for every buyer." pane={{ shot: buyerItem!, url: '/live/…/watch', views: [focus(buyerItem!, 'stock', { minW: 760, pad: 3 })], highlight: 'stock', after: { shot: stockAfter!, highlight: 'stock', lag: 6 } }} />
+      <BrowserScene duration={d} kicker="Checkout" text="Checkout in seconds." pane={{ shot: checkout!, url: '/checkout', views: [checkout!.boxes.next ? around(checkout!, checkout!.page.w / 2, checkout!.boxes.next.y - 190, 1220) : whole(checkout!)], click: 'next', after: { shot: confirmed!, start: whole(confirmed!), view: focus(confirmed!, 'confirmed', { minW: 1000, pad: 2.6 }), highlight: 'confirmed' } }} />
     ),
   })
   add([newOrder], {
     key: 'order',
     duration: s(5),
+    enter: 'cut',
     render: (d) => {
       const right = (buyerOrders ?? confirmed ?? newOrder)!
       const ship = newOrder!.boxes.ship

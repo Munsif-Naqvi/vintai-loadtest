@@ -116,7 +116,7 @@ export function BrowserFrame({
               width: afterShot.page.w * s,
               maxWidth: 'none',
               transform: `translate(${-view.x * s}px, ${-view.y * s}px)`,
-              opacity: interpolate(frame, [swapAt, swapAt + 4], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+              opacity: interpolate(frame, [swapAt, swapAt + 1], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
             }}
           />
         )}
@@ -145,8 +145,8 @@ export function BrowserFrame({
 export function Headline({ kicker, text, dark = false, align = 'left' }: { kicker?: string; text: string; dark?: boolean; align?: 'left' | 'center' }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const enter = spring({ frame: frame - 4, fps, config: { damping: 200 } })
-  const kick = spring({ frame, fps, config: { damping: 200 } })
+  const enter = spring({ frame, fps, config: { damping: 20, stiffness: 160 } })
+  const kick = spring({ frame, fps, config: { damping: 20, stiffness: 160 } })
   return (
     <div style={{ textAlign: align }}>
       {kicker && (
