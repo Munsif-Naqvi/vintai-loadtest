@@ -12,6 +12,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -128,7 +129,19 @@ const textEl = (page, text) => page.locator(`text=${text}`).first()
   await page.screenshot({ path: `${OUT}/listings-empty.png`, fullPage: true })
   layout.listings = entry
   await page.context().close()
+
+  // The hero bale again at 4x: the spotlight pushes in to 2.6x (Q2).
+  const ctx4 = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 4, locale: 'en-GB' })
+  await ctx4.addInitScript((css) => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s) }), CLEAN_CSS)
+  const p4 = await ctx4.newPage()
+  await open(p4, '/listings', 800)
+  await p4.locator('main a[href^="/listings/"]').first().screenshot({ path: `${OUT}/card-0-4x.png` })
+  await ctx4.close()
 }
+
+// The full listings page is 5756px tall at 2x, over the 4096px texture limit:
+// keep a sharp 2x top for the spotlight and a 1.4x whole page for the deal.
+execFileSync('python3', ['-I', path.join(HERE, 'split-listings.py'), OUT], { stdio: 'inherit' })
 
 // 2. Buyer in the live room -----------------------------------------------
 {
