@@ -7,7 +7,7 @@ import * as S from './scenes'
 export const SHOTS: { name: string; dur: number; el: React.ReactNode; flash?: boolean }[] = [
   { name: 'Brand open', dur: 90, el: <S.OpenScene /> },
   { name: 'Hero: live buy panel', dur: 172, el: <S.HeroScene />, flash: true },
-  { name: 'Title: verified suppliers', dur: 55, el: <S.TitleCard words={['Bales', 'from', 'verified', 'UK', 'suppliers.']} accent={2} dur={55} /> },
+  { name: 'Title: verified suppliers', dur: 55, el: <S.TitleCard words={['Bales', 'from', 'verified', 'suppliers.']} accent={2} dur={55} /> },
   { name: 'Listing wall', dur: 135, el: <S.WallScene /> },
   { name: 'Listing detail', dur: 120, el: <S.ListingScene /> },
   { name: 'Title: go live', dur: 55, el: <S.TitleCard words={['Then', 'go', 'live.']} accent={2} dur={55} /> },

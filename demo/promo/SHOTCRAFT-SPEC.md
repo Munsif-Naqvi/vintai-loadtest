@@ -47,4 +47,4 @@ Freesound is unreachable from both the container and the user's PC, so the SFX a
 ## Build
 - Textures: `node scripts/prepare-v6.mjs <shots dir>` → 2x JPEG pages (≤4080px tall) and 2x cutouts in `public/v6`.
 - Stills: `node scripts/stills-v6.mjs <frames…>`.
-- Render: `npx remotion render src/index.ts PromoV6 out.mp4 --gl=swangle`.
+- Render: `npx remotion render src/index.ts PromoV6 out.mp4 --gl=swangle --concurrency=1` (concurrency 2 gives broken alternate frames on the wall and outro).
