@@ -73,19 +73,31 @@ const TitleCard: React.FC<{ words: Word[]; accent: string; sub: string; dot?: bo
   )
 }
 
-export const TitleLive: React.FC = () => (
-  <TitleCard
-    words={[{ text: 'Then' }, { text: 'suppliers' }, { text: 'go' }, { text: 'live.', accent: true }]}
-    accent={C.live}
-    dot
-    sub="Every bale shown on camera"
-  />
+// Text DSL for the workbench: *accent words*, and " / " forces a line break.
+const parseWords = (text: string): Word[] => {
+  const out: Word[] = []
+  let open = false // inside a *…* phrase
+  for (const tok of text.split(/\s+/).filter(Boolean)) {
+    if (tok === '/') { if (out.length) out[out.length - 1].br = true; continue }
+    const starts: boolean = !open && tok.startsWith('*')
+    const ends: boolean = tok.endsWith('*') && (open || tok.length > 1)
+    const clean = tok.replace(/^\*|\*$/g, '')
+    const prev = out[out.length - 1]
+    if (open && prev?.accent && !prev.br) prev.text += ` ${clean}` // one accent phrase = one unit
+    else out.push({ text: clean, accent: open || starts || undefined })
+    open = (open || starts) && !ends
+  }
+  return out
+}
+
+export const TITLE_CARDS = {
+  title1: { text: 'Then suppliers go *live.*', sub: 'Every bale shown on camera', accent: C.live, dot: true },
+  title2: { text: 'Like the grade? / *Buy now.*', sub: 'Straight from the live room', accent: C.forest, dot: false },
+}
+
+export const TitleCardUnit: React.FC<{ text: string; sub: string; accent: string; dot: boolean }> = ({ text, sub, accent, dot }) => (
+  <TitleCard words={parseWords(text)} accent={accent} sub={sub} dot={dot} />
 )
 
-export const TitleBuy: React.FC = () => (
-  <TitleCard
-    words={[{ text: 'Like' }, { text: 'the' }, { text: 'grade?', br: true }, { text: 'Buy now.', accent: true }]}
-    accent={C.forest}
-    sub="Straight from the live room"
-  />
-)
+export const TitleLive: React.FC = () => <TitleCardUnit {...TITLE_CARDS.title1} />
+export const TitleBuy: React.FC = () => <TitleCardUnit {...TITLE_CARDS.title2} />

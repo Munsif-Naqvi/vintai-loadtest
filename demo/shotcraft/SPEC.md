@@ -87,22 +87,48 @@ are kept simple (one camera move and one action each) and checked on stills.
 
 | # | Time | Shot | Key motion |
 |---|---|---|---|
-| 1 | 0.0–3.0 | Brand open | Forest crosshair draws; "Vint" + gold "AI" stamp in letter by letter; kicker types "Live wholesale vintage · UK & Europe"; 1 s hold; rises away |
-| 2 | 3.0–8.7 | Hero bale | Listings page goes dark; spotlight sweeps and locks on the leather-jacket bale; side push-in; card rises, gold beam laps twice, reseats. Annotation: "Every bale, / *graded* & priced." |
-| 3 | 8.7–13.7 | The marketplace | A stack of bale cards deals into the listings grid, faster and faster; camera rises to a runway view; tagline "Bales from verified UK suppliers." + counter "18 bales · 5 suppliers" |
-| 4 | 13.7–15.4 | Title card | "Then suppliers go *live*." (accent: live red) |
-| 5 | 15.4–19.4 | Live room | Real watch page; camera pushes from the full page to the player and "On screen now"; LIVE badge; the camera picture in the player |
-| 6 | 19.4–24.4 | AI grade | Push into the player; green scanline sweeps the jacket; brackets lock on collar, zip, pockets, cuffs, hem with typed labels; status "VINTAI GRADING 05/05 → GRADE B · MATCHES DECLARED"; the real AI verification card drops into its slot |
-| 7 | 24.4–26.1 | Title card | "Like the grade? *Buy now.*" |
-| 8 | 26.1–29.4 | Buy now | Push to the buy panel; cursor taps Buy now (press); Available 4 → 3 rolls; caption |
-| 9 | 29.4–32.4 | Orders | Supplier's Orders page; order rows drop in and embed, newest first; forest seam flash |
-| 10 | 32.4–38.2 | Outro | Bale card, LIVE badge, AI card, Buy now button, order row and the "Switch presentation" list fly in around the wordmark; crane, stage light, gold dust; "Source better vintage, live."; 1 s hold |
+| 1 | 0.0–3.5 | Brand open | Forest crosshair draws; "Vint" + gold "AI" stamp in letter by letter; kicker types "Live wholesale vintage · UK & Europe"; 1 s hold; rises away |
+| 2 | 3.5–9.2 | Hero bale | Listings page goes dark; spotlight sweeps and locks on the leather-jacket bale; side push-in (2.2x so the whole card stays in frame); card rises, gold beam laps twice, reseats. Annotation: "Every bale, / *graded* & priced." |
+| 3 | 9.2–14.2 | The marketplace | On dark forest felt, the 18 real bale cards deal from a pile into the listings page, faster and faster; the board lights up; camera rises to a runway view; "Bales from verified / UK suppliers." + counter "18 BALES · 5 SUPPLIERS" |
+| 4 | 14.2–15.9 | Title card | "Then suppliers go ● live." (live red, pulsing dot); sub "Every bale shown on camera". The BGM drop lands here |
+| 5 | 15.9–19.9 | Live room | Real watch page drifts in from a side angle and pushes to the player + "On screen now" panel; the camera feed sways like a handheld stream; LIVE badge pulses; watching 1 → 18 |
+| 6 | 19.9–24.9 | AI grade | The supplier's feed in a 3:2 window; green scanline sweeps the jacket; brackets lock on collar, zips, elbows, pockets, cuffs with typed labels; status "VINTAI GRADING · CHECKS 05/05 → GRADE B · MATCHES DECLARED"; the real AI verification card drops into its slot |
+| 7 | 24.9–26.7 | Title card | "Like the grade? / Buy now." (forest); sub "Straight from the live room" |
+| 8 | 26.7–30.0 | Buy now | Push to the buy panel; cursor glides in and taps Buy now (press + ripple); Available 4 → 3 with a gold flash |
+| 9 | 30.0–33.0 | Orders | Supplier's Orders page; six rows drop in and embed (gold seam), newest first; the leather order glows gold |
+| 10 | 33.0–38.3 | Outro | Order row, bale card, AI card, item switch, a second bale, Buy now, the LIVE badge and the grading control fly in around the wordmark; crane, stage light, gold dust; "Source better vintage, live."; ~1.2 s hold, fade to ink |
 
 Captions (bottom bar): shot 5 "Suppliers present each bale on camera.",
-shot 6 "VintAI checks the grade, live, against what the supplier declared.",
+shot 6 "AI checks every bale against its declared grade." (shortened so it fits one 60px line),
 shot 8 "Fixed price. No bidding. One tap.", shot 9 "Orders land with the
 supplier, ready to ship." No caption on the brand open, title cards or outro.
 
 ## 4. Frame-level timeline
 
 The single source of truth is `SHOTS` in `src/timeline.ts`.
+
+| Shot | from | frames |
+|---|---|---|
+| open | 0 | 104 |
+| hero | 104 | 172 |
+| deal | 276 | 150 |
+| title1 | 426 | 52 |
+| live | 478 | 120 |
+| grade | 598 | 150 |
+| title2 | 748 | 52 |
+| buy | 800 | 100 |
+| orders | 900 | 90 |
+| outro | 990 | 160 |
+
+Total 1150 frames (38.3 s). Captions, SFX and the workbench manifest are all derived from it.
+
+## 5. Sound
+
+- BGM: `bgm-tech-house.mp3` (Mixkit, ~124 BPM) at 0.3, from frame 0. Its pre-drop gap
+  ends at 14.25 s, on the "Then suppliers go live." card (14.2 s). Fade out over the last 40 frames.
+- SFX: 14 CC0 Freesound previews in `public/audio/sfx/` (manifest + credits alongside).
+  The cue table is `src/sound.ts`: each cue names the frame its peak should hit; the
+  file's measured peak lag and the pipeline's output offset are subtracted (sound-design §4.6).
+- Picked from metadata (source match, ratings, measured peak/RMS); not auditioned by ear.
+- Two masters: `npm run render` (with BGM) and `npm run render:nobgm` (SFX only).
+
