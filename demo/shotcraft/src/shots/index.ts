@@ -3,6 +3,7 @@ import type { ShotKey } from '../timeline'
 import { BrandOpen } from './BrandOpen'
 import { HeroBale } from './HeroBale'
 import { DeckDeal } from './DeckDeal'
+import { GradeScan } from './GradeScan'
 import { LiveWatch } from './LiveWatch'
 import { TitleBuy, TitleLive } from './TitleCard'
 
@@ -12,5 +13,6 @@ export const SHOT_COMPONENTS: Partial<Record<ShotKey, React.FC>> = {
   deal: DeckDeal,
   title1: TitleLive,
   live: LiveWatch,
+  grade: GradeScan,
   title2: TitleBuy,
 }
