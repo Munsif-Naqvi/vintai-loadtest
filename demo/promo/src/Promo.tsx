@@ -24,7 +24,7 @@ export function Promo({ manifest }: PromoProps) {
       <TransitionSeries>
         {scenes.flatMap((scene, i) => {
           const items = [
-            <TransitionSeries.Sequence key={scene.key} durationInFrames={scene.duration}>
+            <TransitionSeries.Sequence key={scene.key} name={scene.key} durationInFrames={scene.duration}>
               {scene.render(scene.duration)}
             </TransitionSeries.Sequence>,
           ]
