@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     // live-rooms/ is the Cloudflare Worker: its tests run inside the
     // Workers runtime with its own config (cd live-rooms && npm test).
-    exclude: [...configDefaults.exclude, 'live-rooms/**'],
+    exclude: [...configDefaults.exclude, 'live-rooms/**', '.claude/**'],
     setupFiles: ['./src/test/setup.ts'],
   },
 })
