@@ -1,6 +1,7 @@
 import { AbsoluteFill, Sequence } from 'remotion'
 import { SHOT_COMPONENTS } from './shots'
 import { SHOTS, type ShotKey } from './timeline'
+import { Captions } from './Captions'
 
 export type MainProps = { bgm: boolean }
 
@@ -14,5 +15,6 @@ export const Main: React.FC<MainProps> = () => (
         </Sequence>
       )
     })}
+    <Captions />
   </AbsoluteFill>
 )

@@ -240,7 +240,7 @@ export const DeckDeal: React.FC = () => {
       <div
         style={{
           position: 'absolute', left: 124, top: 606, display: 'flex', alignItems: 'center', gap: 14, opacity: statIn,
-          fontFamily: MONO, fontSize: 30, fontWeight: 500, letterSpacing: '0.14em', color: alpha(C.linen, 0.72),
+          fontFamily: MONO, fontSize: 32, fontWeight: 500, letterSpacing: '0.14em', color: alpha(C.linen, 0.72),
         }}
       >
         <span style={{ width: 12, height: 12, borderRadius: 6, background: C.gold }} />

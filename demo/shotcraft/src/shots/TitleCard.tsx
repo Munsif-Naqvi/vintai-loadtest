@@ -65,7 +65,7 @@ const TitleCard: React.FC<{ words: Word[]; accent: string; sub: string; dot?: bo
           })}
         </div>
         <div style={{ height: 6, width: 220, margin: '40px auto 0', borderRadius: 3, background: accent, transform: `scaleX(${underline})` }} />
-        <div style={{ fontFamily: MONO, fontSize: 28, fontWeight: 500, letterSpacing: '0.14em', color: C.ink2, marginTop: 34, opacity: subT, textTransform: 'uppercase' }}>
+        <div style={{ fontFamily: MONO, fontSize: 32, fontWeight: 500, letterSpacing: '0.14em', color: C.ink2, marginTop: 34, opacity: subT, textTransform: 'uppercase' }}>
           {sub}
         </div>
       </div>

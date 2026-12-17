@@ -81,7 +81,7 @@ const Bracket: React.FC<{ t: Target; frame: number }> = ({ t, frame }) => {
 }
 
 const TAG_H = 50
-const CHAR_W = 0.6 * 30
+const CHAR_W = 0.6 * 32
 const tagWidth = (t: Target) => Math.round((t.head.length + 3 + t.detail.length) * CHAR_W + 34)
 
 const Label: React.FC<{ t: Target; frame: number }> = ({ t, frame }) => {
@@ -107,7 +107,7 @@ const Label: React.FC<{ t: Target; frame: number }> = ({ t, frame }) => {
       boxShadow: `0 10px 22px -10px ${alpha('#052e16', 0.6)}, inset 0 1px 0 rgba(255,255,255,0.22)`,
       opacity: pop, overflow: 'hidden', transform: `translateY(${((1 - rise) * 8).toFixed(2)}px)`,
       display: 'flex', alignItems: 'center', paddingLeft: 17, boxSizing: 'border-box',
-      font: `600 30px ${MONO}`, whiteSpace: 'pre', color: '#ffffff',
+      font: `600 32px ${MONO}`, whiteSpace: 'pre', color: '#ffffff',
     }}>
       <span style={{ fontWeight: 600 }}>{head}</span>
       <span style={{ color: 'rgba(255,255,255,0.8)', fontWeight: 400 }}>{rest}</span>
@@ -140,11 +140,11 @@ export const GradeScan: React.FC = () => {
     <AbsoluteFill style={{ background: `radial-gradient(1400px 900px at 50% 40%, #FBFBF8, ${C.linen} 60%, #ECEBE5)`, opacity: fadeIn }}>
       <div style={{ position: 'absolute', inset: 0, transform: `scale(${push.toFixed(5)})`, transformOrigin: '50% 50%' }}>
         {/* status row */}
-        <div style={{ position: 'absolute', left: WX, top: 92, width: WW, height: 48, opacity: statusIn, font: `600 28px ${MONO}`, color: C.ink, display: 'flex', alignItems: 'center' }}>
+        <div style={{ position: 'absolute', left: WX - 40, top: 92, width: WW + 80, height: 48, opacity: statusIn, font: `600 32px ${MONO}`, color: C.ink, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
           <div style={{ width: 14, height: 14, borderRadius: 7, marginRight: 16, background: done > 0.5 ? TAG_BG : alpha(TAG_BG, 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(frame / 3))), boxShadow: `0 0 0 6px ${alpha(MACHINE, 0.16)}` }} />
-          <span style={{ color: done > 0.5 ? TAG_BG : C.ink, letterSpacing: '0.06em' }}>{done > 0.5 ? 'GRADE B · MATCHES DECLARED' : 'VINTAI GRADING'}</span>
+          <span style={{ color: done > 0.5 ? TAG_BG : C.ink, letterSpacing: '0.03em' }}>{done > 0.5 ? 'GRADE B · MATCHES DECLARED' : 'VINTAI GRADING'}</span>
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 20 }}>
-            <div style={{ width: 200, height: 6, borderRadius: 3, background: alpha(C.ink, 0.1), overflow: 'hidden' }}>
+            <div style={{ width: 140, height: 6, borderRadius: 3, background: alpha(C.ink, 0.1), overflow: 'hidden' }}>
               <div style={{ width: `${(scanProg * 100).toFixed(2)}%`, height: '100%', background: TAG_BG, borderRadius: 3 }} />
             </div>
             <span style={{ fontVariantNumeric: 'tabular-nums', letterSpacing: '0.04em' }}>
