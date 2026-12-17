@@ -166,7 +166,7 @@ const Outro: React.FC<{ t: number; dur: number; only?: number }> = ({ t, dur, on
   const k = ramp(t, 0, 14, EASE.out) * (1 - ramp(t, dur - 14, 14, EASE.swift))
   const lines = only === undefined
     ? ['List your bales', 'Go live and prove the grade', 'Ship your orders']
-    : ['Next: ' + (CHAPTERS[only + 1]?.title ?? 'you’re all set')]
+    : [CHAPTERS[only + 1] ? `Next: ${CHAPTERS[only + 1].title}` : 'You’ve covered the whole guide.']
   return (
     <AbsoluteFill style={{ background: C.linen, opacity: k, alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ textAlign: 'center', transform: `translateY(${(1 - ramp(t, 0, 20, EASE.out)) * 20}px)` }}>
