@@ -17,7 +17,7 @@ export function Root() {
       defaultProps={{ manifest: null }}
       calculateMetadata={calculatePromoMetadata}
     />
-    <Composition id="PromoV6" component={PromoV6} width={W} height={H} fps={FPS} durationInFrames={TOTAL} />
+    <Composition id="PromoV6" component={PromoV6} width={W} height={H} fps={FPS} durationInFrames={TOTAL} defaultProps={{ bgm: true }} />
     </>
   )
 }

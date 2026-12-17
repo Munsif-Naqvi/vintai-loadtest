@@ -1,5 +1,5 @@
 import React from 'react'
-import { AbsoluteFill, Audio, Sequence, staticFile } from 'remotion'
+import { AbsoluteFill, Audio, Sequence, interpolate, staticFile } from 'remotion'
 import { FlashCut } from './lib/FlashCut'
 import * as S from './scenes'
 
@@ -43,8 +43,15 @@ export const SFX: [number, string, number][] = [
   [at('Outro', -48), 'riser', 0.45], [at('Outro', 4), 'whoosh', 0.45], [at('Outro', 50), 'impact', 0.75], [at('Outro', 58), 'chime', 0.3],
 ]
 
-export const PromoV6: React.FC = () => (
+// Music bed: "House Vibez" by Lily J (Mixkit Stock Music Free License, no
+// attribution needed, commercial use OK), ~123 BPM. Off with --props='{"bgm":false}'.
+const BGM_VOL = 0.2
+export const PromoV6: React.FC<{ bgm?: boolean }> = ({ bgm = true }) => (
   <AbsoluteFill style={{ background: '#000' }}>
+    {bgm && (
+      <Audio src={staticFile('v6/bgm/house-vibez.mp3')} volume={(f) =>
+        BGM_VOL * interpolate(f, [0, 20, TOTAL - 60, TOTAL - 4], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })} />
+    )}
     {SHOTS.map((s, i) => (
       <Sequence key={s.name} name={s.name} from={START[i]} durationInFrames={s.dur}>{s.el}</Sequence>
     ))}

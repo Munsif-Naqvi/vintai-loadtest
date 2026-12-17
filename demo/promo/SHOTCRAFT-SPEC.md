@@ -48,3 +48,6 @@ Freesound is unreachable from both the container and the user's PC, so the SFX a
 - Textures: `node scripts/prepare-v6.mjs <shots dir>` → 2x JPEG pages (≤4080px tall) and 2x cutouts in `public/v6`.
 - Stills: `node scripts/stills-v6.mjs <frames…>`.
 - Render: `npx remotion render src/index.ts PromoV6 out.mp4 --gl=swangle --concurrency=1` (concurrency 2 gives broken alternate frames on the wall and outro).
+
+## Music (v6.2)
+"House Vibez" by Lily J, from the video-shotcraft skill's bundled BGM (Mixkit Stock Music Free License: commercial use, no attribution required; source https://assets.mixkit.co/music/745/745.mp3). Bed at volume 0.2 with a 20f fade-in and 60f fade-out. The music-free cut renders with `--props='{"bgm":false}'`. Delivery is loudness-normalised afterwards: `ffmpeg -i in.mp4 -c:v copy -af loudnorm=I=-16:TP=-1.5:LRA=11 -c:a aac -b:a 192k out.mp4` (≈ -15 LUFS).
